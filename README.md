@@ -6,14 +6,15 @@ run simulator that estimates how long a challenge takes with your real progressi
 
 Live: https://rev.home.etma.dk
 
-The page has nine tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
+The page has ten tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
 Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
 (Supernova plan), **EP farming** (RP build and Eternity length with the most EP per second in ordinary
 Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, how many AP the best Score and IP peaks of a run buy, and which
 animals to buy for a chosen goal, by simulation),
 **Laboratory** (LP rate, time to next RP, best EP purchase and an RP projection from your EP income),
 **Automation** (searches prestige, promotion, auto-slowdown and auto-Infinity settings for a goal),
-**Save** (import, plus the game speed used by every simulation, with how long your stored Time Flux lasts at that
+**Dilation** (Dilation Upgrades, Dilation Tree, penalties, DP income and the best Dilated run; EC10 is simulated with the
+cubed penalties), **Save** (import, plus the game speed used by every simulation, with how long your stored Time Flux lasts at that
 speed) and **About**.
 
 ## Evidence levels shown on the page
@@ -24,7 +25,7 @@ speed) and **About**.
   fastest build" searches RP splits by simulated time to clear (coarse grid, probes, then pairwise transfers down
   to 1 RP). Validation so far: simulating a real player's ordinary Eternity reproduced IP, Infinities, generator
   power and stardust within 0.3% and score within 4%, and a predicted clear of an uncleared challenge (EC6 D3)
-  succeeded in the game. Assumes 60 fps and game speed 1; EC10 (Dilation) and Unity-era systems are not modelled.
+  succeeded in the game. Assumes 60 fps and the chosen game speed; Dilation and EC10 follow the game's formulas but are not yet checked against a Dilated save; Unity-era systems are not modelled.
 - **Supernova plan** (with an imported save). For each next Supernova level, the fastest RP build found by
   simulating an ordinary Eternity until the Supernova Score requirement, chained level by level (stronger bonuses,
   higher requirement) until a level is not reachable with the current progression. Assumes auto-Eternity off during the

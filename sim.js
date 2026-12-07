@@ -42,8 +42,9 @@ const SN_REQ = [50000, 60000, 70000, 80000, 96000, 108000, 120000, 135000, 15000
   230000, 250000, 280000, 300000, 330000, 360000, 400000, 500000, 600000, 1000000, 1200000, 1300000, 1500000,
   1600000, 1750000, 1900000, 2000000, 2200000, 3000000, 3500000, 4000000, 5000000, 6500000, 8000000, 10000000,
   11000000, 12000000, 15000000];
-function supernovaReqL(lv) {
+function supernovaReqL(lv, treeExp = 1) {
   let E = lv < 42 ? SN_REQ[lv] : Math.round(16500000 * 1.1 ** (lv - 42));
+  E = E ** treeExp;   // Dilation Tree Top-3 lowers the requirement exponent
   if (lv >= 100) {
     E *= 1 + .1 * (lv - 99); E = E ** (1 + .01 * (lv - 99));
     if (lv > 179) { E *= 1 + .1 * (lv - 179); E = E ** (1 + .015 * (lv - 179)); }
@@ -72,7 +73,9 @@ function derive(p) {
   const reward = p.ecDone.map((c, k) => EC_REWARD[k][Math.min(c, 5)]);   // indexed by completed difficulty
   const inEC = k => k === ec;
   const sn = p.supernova;
-  const SN = [1 + .5 * sn, 1 + .4 * sn, 2 ** sn, 3 ** sn, Math.round(2 * sn)];
+  const dil = dilationState(p);
+  // Supernova bonuses are raised to Dilation Upgrade 5 × Dilation Tree Middle-3
+  const SN = [(1 + .5 * sn) ** dil.snPow, (1 + .4 * sn) ** dil.snPow, 2 ** (sn * dil.snPow), 3 ** (sn * dil.snPow), Math.round((2 * sn) ** dil.snPow)];
   // Eternity bonuses (log10)
   const s = sigma;
   let b = [s + 1, s + 1, s / 10 + 1, Math.floor((s + 1) ** 1.2), (s + 1) ** 1.1];
@@ -90,7 +93,7 @@ function derive(p) {
   if (ecMil[4]) k = Math.floor(sn * .25);
   if (ecMil[5]) k = Math.floor(sn * .5);
   if (ecMil[6]) k = sn;
-  if (!aniMil[2]) free = 0; else free += k;
+  if (!aniMil[2]) free = 0; else free += k + dil.freeRP;
   const N = p.rp.map(v => v + free);
   let rpE = [N[0] * L(4), 1 + .25 * N[1], 1 + .15 * N[2], 1 + .5 * N[3], .02 * N[4], .01 * N[5]];
   if (rpE[5] > 5) rpE[5] = 5 * (rpE[5] / 5) ** .5;
@@ -108,7 +111,8 @@ function derive(p) {
     A, has, sigma, compChallenges, etrMil, aniMil, ecMil, etrMilAmo: count(etrMil), aniMilAmo: count(aniMil), SN, bonusL, free, rpE,
     reward, ec, d, inEC, ach, achBonusL, icDone, ctt, ic9Best: p.ic9Best,
     penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1,
-    goalL: p.target === 'supernova' ? supernovaReqL(sn) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
+    dil, inDil: !!p.dilated,
+    goalL: p.target === 'supernova' ? supernovaReqL(sn, dil.snReqExp) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
     spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
     sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
   };
@@ -216,9 +220,11 @@ function multipliers(r, c) {
   if (has(9)) ascL += .016 * infs1L;
   if (c.icDone) ascL += L(1.2);
   if (has(28)) ascL += L(infs1L / L(8) / 10 + 1);
-  ascL += c.bonusL[2] + L(c.rpE[1]) + L(c.reward[4]);
+  ascL += c.bonusL[2] + L(c.rpE[1]) + L(c.reward[4]) + L(c.dil.du8);
   if (A(36)) ascL += LOG2;
   if (c.inEC(4)) ascL *= c.penalty;
+  if (c.inDil) ascL *= c.dil.pen.asc;
+  if (c.inEC(9)) ascL *= Math.max(0, c.dil.pen.asc ** 3);
   // lap speed
   let lapL = L(r.promos[1].eff) + (c.ach(10) ? L(1.05) : 0) + (has(3) ? L(1.1) : 0) + (has(4) ? L(1.2) : 0) + (has(38) ? L(3) : 0) + c.bonusL[1];
   if (A(22)) lapL += L(1.4);
@@ -226,6 +232,8 @@ function multipliers(r, c) {
   if (A(24)) lapL += L(3);
   if (A(25)) lapL += L(5);
   lapL += c.inEC(0) ? -L(c.penalty) : L(c.reward[0]);
+  if (c.inDil) { if (lapL >= 0) lapL *= c.dil.pen.lap1; lapL -= L(c.dil.pen.lap2); }
+  if (c.inEC(9)) { if (lapL >= 0) lapL *= c.dil.pen.lap1 ** 3; lapL -= 3 * L(c.dil.pen.lap2); }
   r.baseL = base; r.ascL = ascL; r.lapL = lapL;
 }
 
@@ -250,6 +258,9 @@ function exponent(r, c) {
   if (A(27)) e *= 1.005;
   for (let id = 81; id <= 89; id++) if (A(id)) e *= 1.001;
   if (c.inEC(1)) e *= c.penalty;
+  e *= c.dil.du4;
+  if (c.inDil) e /= c.dil.pen.power;
+  if (c.inEC(9)) e /= c.dil.pen.power ** 3;
   r.expon = e;
 }
 
@@ -273,6 +284,9 @@ function genExponent(r, c) {
   for (let id = 71; id <= 79; id++) if (A(id)) g *= 1.01;
   if (c.inEC(3)) g /= c.penalty; else g *= c.reward[3];
   g *= c.reward[8];
+  g *= c.dil.du6;
+  if (c.inDil) g /= c.dil.pen.genExp;
+  if (c.inEC(9)) g /= c.dil.pen.genExp ** 3;
   r.genExp = g;
 }
 
@@ -388,6 +402,8 @@ function stars(r, c, dt) {
   if (A(46)) e += .05;
   for (const [id, f] of [[56, 1.05], [37, 1.03], [47, 1.02], [57, 1.01], [19, 1.01], [29, 1.01], [39, 1.01], [49, 1.01], [59, 1.01]]) if (A(id)) e *= f;
   for (let id = 91; id <= 98; id++) if (A(id)) e *= 1.01;
+  if (c.inDil) e /= c.dil.pen.starExp;
+  if (c.inEC(9)) e /= c.dil.pen.starExp ** 3;
   r.starExp = e;
   if (dustL !== NEG) r.stardustL = lAdd(r.stardustL, dustL + L(dt * c.gameSpeed));
   r.sdEffL = e * lAdd(r.stardustL, 0);
@@ -401,7 +417,7 @@ function epGainL(r, c) {
   if (c.A(44)) g += L(Math.floor(Math.sqrt(c.sigma + 1)));
   if (c.A(51)) g += LOG2;
   if (r.IPL >= 330) g += LOG2 + LOG2 * (r.IPL - 330) / 3;
-  g += L(c.rpE[3]) + c.sn * L(3);
+  g += L(c.rpE[3]) + L(c.SN[3]) + c.dil.du7L;
   for (const [T, q] of EP_SOFT) if (g > T) g = T + (g - T) * q;
   if (g > 10000) g = 10000 * (g / 10000) ** .2;
   if (g > L(1.084) + 2466) g = L(1.084) + 2466;
@@ -440,6 +456,8 @@ function gains(r, c) {
   let ip = lFloor(a + brk);
   if (c.inEC(7)) ip = lFloor(ip * c.penalty);
   ip = lFloor(ip * c.reward[7]);
+  if (c.inDil) ip = lFloor(ip * c.dil.pen.ip);
+  if (c.inEC(9)) ip = lFloor(ip * c.dil.pen.ip ** 3);
   if (!c.eterBroken && ip > MAXL) ip = MAXL;
   r.IPGainL = ip;
   let g = 0;
@@ -589,7 +607,7 @@ function simulate(profile, settings = {}, onProgress) {
   const snaps = [];
   const farming = profile.target === 'ep', farm = { first: 0, best: null };
   let nextSnap = 0;
-  const unsupported = c.ec === 9 ? 'EC10 depends on Dilation, which this simulator does not model.' : null;
+  const unsupported = null;
   if (unsupported) return { reached: false, unsupported, c };
   while (r.t < s.maxTime) {
     // one game frame (60 fps) while things change fast; longer steps later in long runs
@@ -639,7 +657,8 @@ function simulate(profile, settings = {}, onProgress) {
     if (onProgress && ++steps % 20000 === 0) onProgress(r.t, r.scoreL);
     // stall detection: stop when the best score has not risen by 0.1% for as long as the run took to get there
     if (r.scoreL > bestL * 1.001 + 1e-9) { bestL = r.scoreL; bestT = r.t; }
-    else if (s.stopOnStall && !farming && r.t > 30 && r.t > 2 * bestT + 30) { stalled = true; break; }
+    // only once there is a score: slow starts (EC10, Dilation) can take minutes before the first lap
+    else if (s.stopOnStall && !farming && bestL > 0 && r.t > 30 && r.t > 2 * bestT + 30) { stalled = true; break; }
   }
   trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
   return {
@@ -690,6 +709,13 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
     fastestInf: bigN(save.fastestInf) || 1,
     apFrom: [Number(e.APFromEP) || 0, Number(e.APFromIP) || 0, Number(e.APFromSC) || 0],
     currency: [bigL(e.EP), bigL(inf.IP), bigL(save.score)],
+    dil: {
+      du: (e.dilationUpgrades || []).map(x => Number(x.level) || 0),
+      tree: e.dilationTree ? { c: Number(e.dilationTree.center?.level) || 0, t: (e.dilationTree.top || []).map(x => Number(x.level) || 0).concat([0, 0, 0, 0]).slice(0, 4),
+        m: (e.dilationTree.mid || []).map(x => Number(x.level) || 0).concat([0, 0, 0, 0]).slice(0, 4), b: (e.dilationTree.bot || []).map(x => Number(x.level) || 0).concat([0, 0, 0, 0]).slice(0, 4) } : undefined,
+      maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
+    },
+    maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -814,7 +840,6 @@ function nextSteps(profile, settings = {}, onProgress) {
   cands.push({ kind: 'supernova', level: profile.supernova + 1 });
   const out = [];
   cands.forEach((c, i) => {
-    if (c.kind === 'ec' && c.ec === 10) { out.push({ ...c, unsupported: true }); return; }
     const p = c.kind === 'ec' ? { ...profile, ec: c.ec, difficulty: c.difficulty } : { ...profile, ec: 0, target: 'supernova' };
     const o = optimizeRP(p, settings, 250, q => onProgress && onProgress({ done: i, total: cands.length, current: c, runs: q.runs }));
     const goalL = c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(profile.supernova);
@@ -932,10 +957,11 @@ function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress) {
 // Lab Points per second = (Base·Mult)^Power with Base = 0.2·2^Supernova·level, Mult = 1 + 0.6·level, Power = 1 + 0.01·level.
 // Each Lab level costs 40·1.1^n LP (n = RP already earned) with extra growth past 200, 500, 1000, 2500, 5000 and 10000.
 const LAB_SCALING = [[200, 1.02], [500, 1.1], [1000, 1.2], [2500, 1.5], [5000, 2], [10000, 10]];
-function lpRateL(levels, sn) {
+// mods: Dilation Upgrade 5 × Tree Middle-3 raise the Supernova Lab Base bonus; Dilation Upgrade 9 strengthens Power.
+function lpRateL(levels, sn, mods = {}) {
   const [b, m, p] = levels;
   if (b <= 0) return NEG;
-  return (1 + .01 * p) * (L(.2 * b) + sn * LOG2 + L(1 + .6 * m));
+  return (1 + .01 * (mods.du9 || 1) * p) * (L(.2 * b) + sn * (mods.snPow || 1) * LOG2 + L(1 + .6 * m));
 }
 // EP price (log10) of the next level of Lab upgrade i from level lv
 function labCostL(i, lv) {
@@ -952,8 +978,8 @@ function rpCostL(n) {
 // Cheapest total price (log10) of k more levels of upgrade i from level lv
 function labBatchL(i, lv, k) { let t = NEG; for (let j = 0; j < k; j++) t = lAdd(t, labCostL(i, lv + j)); return t; }
 // Best way to spend an EP amount on Base/Mult/Power for the highest LP per second (exhaustive over level counts).
-function bestLabPurchase(levels, epL, sn) {
-  let best = { add: [0, 0, 0], rateL: lpRateL(levels, sn), costL: NEG };
+function bestLabPurchase(levels, epL, sn, mods = {}) {
+  let best = { add: [0, 0, 0], rateL: lpRateL(levels, sn, mods), costL: NEG };
   const maxK = i => { let k = 0; while (k < 400 && labBatchL(i, levels[i], k + 1) <= epL) k++; return k; };
   const kb = maxK(0), km = maxK(1);
   for (let b = 0; b <= kb; b++) {
@@ -964,7 +990,7 @@ function bestLabPurchase(levels, epL, sn) {
       let p = 0, cp = cbm;
       while (p < 400) { const next = lAdd(cp, labCostL(2, levels[2] + p)); if (next > epL) break; cp = next; p++; }
       const lv = [levels[0] + b, levels[1] + m, levels[2] + p];
-      const r = lpRateL(lv, sn);
+      const r = lpRateL(lv, sn, mods);
       if (r > best.rateL + 1e-12 || (Math.abs(r - best.rateL) <= 1e-12 && cp < best.costL)) best = { add: [b, m, p], rateL: r, costL: cp };
     }
   }
@@ -976,16 +1002,16 @@ function timeToNextRP(ptsL, maxRP, rateL) {
   return need === NEG ? 0 : 10 ** (need - rateL);
 }
 // Lab projection: EP comes in at epRateL per second and is spent on the best Lab purchase every step.
-function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24], gameSpeed = 1) {
+function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24], gameSpeed = 1, mods = {}) {
   let levels = lab.levels.slice(), epL = lab.epL, ptsL = lab.ptsL, rp = lab.maxRP, t = 0;
   const out = [], end = hours * 3600;
   let mi = 0;
   while (t < end) {
     const dt = t < 3600 ? 30 : 300;
     if (epRateL > NEG) epL = lAdd(epL, epRateL + L(dt));
-    const buy = bestLabPurchase(levels, epL, sn);
+    const buy = bestLabPurchase(levels, epL, sn, mods);
     if (buy.add.some(Boolean)) { levels = levels.map((v, i) => v + buy.add[i]); epL = lSub(epL, buy.costL); }
-    ptsL = lAdd(ptsL, lpRateL(levels, sn) + L(dt * gameSpeed));
+    ptsL = lAdd(ptsL, lpRateL(levels, sn, mods) + L(dt * gameSpeed));
     while (ptsL >= rpCostL(rp)) { ptsL = lSub(ptsL, rpCostL(rp)); rp++; }
     t += dt;
     while (mi < marks.length && t >= marks[mi] * 3600) { out.push({ hours: marks[mi], rp, gained: rp - lab.maxRP, levels: levels.slice(), epL }); mi++; }
@@ -1049,18 +1075,98 @@ function planAP(profile, settings = {}, cap = 60, onProgress) {
   return out;
 }
 
+// ---------------------------------------------------------------- dilation
+// Dilation Upgrades (DU1..DU9) and the Dilation Tree, as the game computes them every frame.
+const DU_COST = [[500, 1.1], [1e4, 1.2], [1e6, 1.3], [2e7, 1.4], [1e9, 1.5], [1e10, 1.6], [1e12, 1.7], [1e13, 1.8], [1e16, 2]];
+const DU_INFO = ['Weakens all Dilation penalties', 'Dilation Points gain', 'Free levels for every Lab RP upgrade', 'Common exponent multiplier',
+  'Power of Supernova bonuses', 'Generator exponent multiplier', 'EP gain', 'Ascension power multiplier', 'Lab Power upgrade strength'];
+// EP price (log10) of Dilation Upgrade level n (1-based) in DP
+function duCostL(i, n) {
+  let c = L(DU_COST[i][0]) + (n - 1) * L(DU_COST[i][1]);
+  if (n > 1000) c *= 1 + .0025 * (n - 1000);
+  if (n > 4000) c *= 1 + .01 * (n - 4000);
+  if (n > 10000) c *= 1 + .025 * (n - 10000);
+  return c;
+}
+const DTP_SCALING = [[0, 27, 6, 1], [5, 75, 9, 1], [10, 130, 14, 1], [16, 240, 25, 1], [33, 650, 15, 1], [40, 880, 40, 1], [48, 1200, 160, 1], [55, 2320, 80, 2]];
+function dtpCostL(n) {
+  if (n >= 65) return 10320 * 1.125 ** (n - 65) * L(n - 55);
+  let sc = DTP_SCALING[0];
+  for (const x of DTP_SCALING) if (x[0] <= n) sc = x;
+  return sc[1] + sc[2] * (n - sc[0]) ** sc[3];
+}
+function dilationState(p) {
+  const d = p.dil || {};
+  const du = (d.du || []).concat(Array(9).fill(0)).slice(0, 9);
+  const tr = d.tree || { c: 0, t: [0, 0, 0, 0], m: [0, 0, 0, 0], b: [0, 0, 0, 0] };
+  const achHas = n => p.achList ? p.achList.includes(n) : p.achievements >= n;
+  // unspent AP, softcapped, drives Center and Bottom-2
+  let ap = p.apFrom && typeof apStatus === 'function' ? Math.max(0, apStatus(p).free) : 0;
+  if (ap > 5e5) ap = (ap / 5e5) ** .45 * 5e5;
+  if (ap > 1e6) ap = 10 ** ((L(ap) / 6) ** .2 * 6);
+  // index-4 upgrades boost each other; steady state of the per-frame update
+  const a = .1 * (achHas(29) && achHas(140) ? 1.3 : 1);
+  const LT = tr.t[3], LM = tr.m[3], LB = tr.b[3];
+  const M4 = 1 / (1 - a * LM), T4 = (1 + a * LT) / (1 - a * a * LT * LB), B4 = 1 + a * LB * T4;
+  const lv = (x, f, zero) => x > 0 ? f(x) : zero;
+  const tree = {
+    center: lv(tr.c, l => (1 + .0005 * (l + 1)) ** ap, 1),
+    top1: lv(tr.t[0], l => 1 + .15 + .15 * B4 * l, 1), mid1: lv(tr.m[0], l => 1 + .1 * M4 + .1 * M4 * l, 1), bot1: lv(tr.b[0], l => 1 + .2 * T4 + .2 * T4 * l, 1),
+    top2L: lv(tr.t[1], l => (1.75 + .25 * B4 * l) * L((p.eternities || 0) + 1), 0),
+    mid2: lv(tr.m[1], l => 5 * (2 * M4) ** l / Math.max(.01, p.fastestEter || 1), 0),
+    bot2: lv(tr.b[1], l => .01 * T4 * l * ap, 0),
+    top3: lv(tr.t[2], l => .9 ** B4 * (.95 ** B4) ** (l - 1), 1), mid3: lv(tr.m[2], l => 1 + .075 * M4 * l, 1),
+    bot3L: lv(tr.b[2], l => (p.supernova || 0) * L(1.75 * T4 + .25 * T4 * l), 0), T4, M4, B4
+  };
+  const M = achHas(129) ? 1.1 : 1;
+  const cap = (e, t, q) => e > t ? (e / t) ** q * t : e;
+  let du4 = (1 + .001 * M) ** du[3];
+  if (du4 > 1.2) { du4 = (du4 / 1.2) ** .3 * 1.2; if (du4 > 40) du4 = (du4 / 40) ** .001 * 40; }
+  const eff = {
+    du1: 1 + .03 * tree.top1 * M * du[0], du2L: du[1] * L(1 + .07 * tree.mid1 * M), du3: 3 * tree.bot1 * M * du[2], du4,
+    du5: cap(1 + .02 * M * du[4], 3, .25), du6: 1 + .01 * M * du[5], du7L: du[6] * L(10 * M), du8: 1 + M * du[7], du9: cap(1 + .01 * M * du[8], 2, .25)
+  };
+  const q = eff.du1;
+  const pen = { power: 24 / q + 1, genExp: 999 / q + 1, starExp: 99 / q + 1, asc: 1 - .9 ** q, lap1: 1 - .9 ** q, lap2: 9 / q + 1, ip: 1 - .99 ** q };
+  const ec10 = EC_REWARD[9][Math.min((p.ecDone || [])[9] || 0, 5)];
+  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3, freeRP: Math.floor(eff.du3 + tree.bot2),
+    dpMultL: eff.du2L + L(ec10) + L(tree.center) + tree.top2L + tree.bot3L, unlocked: (p.maxAnimals || (p.animals || []).length) >= 81,
+    treeUnlocked: (p.ecDone || []).reduce((x, y) => x + y, 0) >= 50, maxScoreL: d.maxScoreL ?? NEG, dpL: d.dpL ?? NEG, dtpBought: d.dtpBought || 0, dtpSpent: d.dtpSpent || 0 };
+}
+// Dilation Points per second (log10) from the best Score banked in Dilation
+function dpIncomeL(dil, maxScoreL) {
+  if (!(maxScoreL > 0)) return NEG;
+  const Ls = maxScoreL;
+  let x = Ls / 5;
+  if (x >= 3000) x = (x / 3000) ** .6 * 3000;
+  if (x >= 20000) x = (x / 20000) ** .4 * 20000;
+  return 1.7 * L(Ls / 18) + x * L(1.0006) + L(12.5) + dil.dpMultL;
+}
+// Dilated run: the RP build with the highest Score inside Dilation within `cap` seconds, and the DP income it banks.
+function planDilation(profile, settings = {}, cap = 60, onProgress) {
+  const p = { ...profile, ec: 0, target: 'score', dilated: true };
+  const s = { ...settings, maxTime: cap, stopOnStall: false };
+  const o = optimizeRP(p, s, 150, q => onProgress && onProgress({ runs: q.runs }));
+  const r = simulate({ ...p, rp: o.rp }, s);
+  const dil = dilationState(profile);
+  const banked = Math.max(dil.maxScoreL, r.scoreL);
+  return { rp: o.rp, peakL: r.scoreL, time: r.time, dpNowL: dpIncomeL(dil, dil.maxScoreL), dpAfterL: dpIncomeL(dil, banked), improves: r.scoreL > dil.maxScoreL };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'ap') {
+    if (kind === 'dilation') {
+      root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'ap') {
       root.postMessage({ id, result: planAP(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tune') {
       root.postMessage({ id, result: tuneAutomation(profile, settings, e.data.goal, p => root.postMessage({ id, progress: p })) });

@@ -16,7 +16,7 @@ const PICK = {
   version: true, score: true, expon: true, pMult: true, fastestInf: true, fastestEter: true, unlockedAch: true,
   slowdownPower: true, buyAmmoBuyable: true, gameSpeedBonus: true, infBroken: true, eterBroken: true,
   revolutions: true, promotions: true, prestigeExp: true, prestigeMult: true,
-  timeFlux: true, tfCustomSpeed: true, tfCapacityLevel: true, tfGainLevel: true,
+  timeFlux: true, tfCustomSpeed: true, tfCapacityLevel: true, tfGainLevel: true, fastestEter: true,
   automation: {
     autoAll: true, autoPrestige: true, autoInfinity: true, autoInfinityIP: true, autoEternity: true, autoInfTree: true, autoSlowdown: true,
     autoPromote: true, buyables: true, ascends: true, promotions: true, generators: true, stars: true, prestigeMinExpGain: true,
@@ -27,7 +27,8 @@ const PICK = {
   eternity: {
     EP: true, eters: true, ownedAnimals: true, maxOwnedAnimalsCount: true, challenges: true, maxChalDiff: true, labPtsNow: true,
     spendRP: true, maximumRP: true, laboratoryUpgrades: true, RsPUpgrades: true, supernovaLv: true, slowdown: true,
-    APFromEP: true, APFromIP: true, APFromSC: true, inDilation: true
+    APFromEP: true, APFromIP: true, APFromSC: true, inDilation: true,
+    DP: true, maxDP: true, dilationMaxScore: true, dilationUpgrades: true, dilationTree: true, dtpBought: true, dtpSpent: true
   }
 };
 

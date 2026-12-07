@@ -31,7 +31,7 @@ assert.equal(st.infinityIPMult, 1000);
 const a = S.simulate(base, { maxTime: 600 }), b = S.simulate(base, { maxTime: 600 });
 assert.equal(a.time, b.time);
 assert.equal(a.goalL, 30000);
-assert.equal(S.simulate({ ...base, ec: 10 }).unsupported.includes('Dilation'), true);
+assert.equal(S.simulate({ ...base, ec: 10 }, { maxTime: 60 }).goalL, 6);
 // EC7 disables Lab upgrades: every build gives the same run
 const e7a = S.simulate({ ...base, ec: 7, rp: [358, 0, 0, 0, 0, 0] }, { maxTime: 300 });
 const e7b = S.simulate({ ...base, ec: 7, rp: [0, 0, 0, 0, 0, 358] }, { maxTime: 300 });
@@ -105,4 +105,17 @@ assert.ok(S.objective(fast) >= S.objective(slow));
 const lp1 = S.labProject({ levels: [10, 10, 10], epL: -Infinity, ptsL: 1, maxRP: 0 }, 0, -Infinity, 6, [6], 1)[0].rp;
 const lp5 = S.labProject({ levels: [10, 10, 10], epL: -Infinity, ptsL: 1, maxRP: 0 }, 0, -Infinity, 6, [6], 5)[0].rp;
 assert.ok(lp5 >= lp1);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP and game speed checks.');
+// dilation
+const dz = S.dilationState(base);
+assert.deepEqual([dz.pen.power, dz.pen.genExp, dz.pen.starExp, dz.pen.lap2], [25, 1000, 100, 10]);
+assert.ok(Math.abs(dz.pen.asc - .1) < 1e-12 && Math.abs(dz.pen.ip - .01) < 1e-12);
+assert.equal(dz.snPow, 1); assert.equal(dz.freeRP, 0); assert.equal(dz.du4, 1);
+const dd = S.dilationState({ ...base, dil: { du: [10, 0, 2, 0, 0, 0, 0, 0, 0] } });
+assert.ok(dd.pen.power < 25 && dd.freeRP === 6);
+assert.equal(S.dtpCostL(0), 27); assert.equal(S.dtpCostL(5), 75); assert.equal(S.dtpCostL(64), 2320 + 80 * 81);
+assert.ok(Math.abs(S.duCostL(0, 1) - Math.log10(500)) < 1e-12);
+assert.equal(S.dpIncomeL(dz, -Infinity), -Infinity);
+assert.ok(S.dpIncomeL(dz, 100) > S.dpIncomeL(dz, 50));
+const plain = S.simulate({ ...base, ec: 0 }, { maxTime: 60, stopOnStall: false }), dilated = S.simulate({ ...base, ec: 0, dilated: true }, { maxTime: 60, stopOnStall: false });
+assert.ok(dilated.scoreL < plain.scoreL);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');

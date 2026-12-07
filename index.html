@@ -21,6 +21,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-animals" aria-controls="panel-animals">Animals</button>
 <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
 <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
+<button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -136,6 +137,19 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="scroll"><table class="num" id="autoTableWrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="autoTable"></tbody></table></div>
 </section>
 </div>
+<div role="tabpanel" id="panel-dil" aria-labelledby="tab-dil" hidden>
+<section aria-labelledby="dilTitle">
+<div class="row spread"><h2 id="dilTitle">Dilation</h2><span id="dilStatus" class="status"></span></div>
+<p id="dilInfo">Import your save on the Save tab first.</p>
+<div id="dilNow"></div>
+<div class="scroll"><table class="num" id="duTableWrap" hidden><thead><tr><th>Upgrade</th><th>Level</th><th>Effect now</th><th>Next level costs</th></tr></thead><tbody id="duTable"></tbody></table></div>
+<h3>Dilated run</h3>
+<p>Dilation Points come from the best Score you bank while Dilated (any Eternity ends Dilation and banks it). This finds the RP build with the highest Score in one Dilated Eternity and the DP income that Score would give.</p>
+<div class="form"><label>Run length<select id="dilCap"><option value="60">1 minute</option><option value="600" selected>10 minutes</option><option value="3600">1 hour</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="dilPlan">Plan Dilated run</button></div>
+<div id="dilOut" role="status"></div>
+</section>
+</div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
 <section id="importSec" aria-labelledby="importTitle">
 <div class="row spread"><h2 id="importTitle">Your progression</h2><span class="row"><span id="profileStatus" class="status"></span><button type="button" id="forgetBtn">Forget</button></span></div>
@@ -161,7 +175,7 @@ $n = (Get-Item $k).Property | Where-Object { $_ -like 'game_data_h*' }
 <p><strong>Starting-build model.</strong> The wiki documents income per revolution as the base multiplier raised to the common exponent. The seed models a fixed snapshot as <code>log₁₀(income/rev) = (B + log₁₀(GP) × ΔG) × (C + ΔC)</code>. Here B and C include your zero-paid-RP bonuses if supplied. Uncalibrated values use 1 for the starting log multiplier, log₁₀(GP), and common exponent, then add modeled free-level effects and apply the relevant exponent penalty. The optimizer solves for the integer maximum of this piecewise quadratic over every possible 5/6 split by testing the break point, interval endpoints and the nearest integers to each stationary point. Common growth above 500 total levels uses a flat lower-bound approximation in the seed. The seed omits generator softcap curvature, purchase and reset feedback, and EC10's changing Dilation state. A guide reports an e1000 generator-multiplier softcap during Dilation. The run search measures both softcaps directly through their effect on Score.</p>
 <p><strong>Measured search.</strong> The first rounds compare the seed, endpoint builds and mixed builds with RP in every enabled upgrade. Once measured, the best build is compared to pairwise RP transfers of decreasing size down to one RP. An improvement restarts the search around the new best. The result is the highest recorded score. A finished search can establish a tested one-transfer neighborhood; a global optimum would require the full game simulation or exhaustive trials.</p>
 <p><strong>Handicaps.</strong> EC3, EC7 and EC9 remove the relevant paths. EC4 and EC2 affect the exponent model. The probe order gives less priority to the penalized Ascend Power path in EC5 and IP path in EC8. EC1 changes laps over the test window, EC6 removes promotion/prestige bonuses and EC10 changes multiple Dilation penalties. The measured search ranks those builds within the actual handicap. Difficulty also selects the documented Score target. D6 uses the outside-Insane-Trial-4 settings.</p>
-<p><strong>Simulated runs.</strong> With an imported save, the page reimplements the game's per-frame update for the Eternity stage: circles, prestige, promotions, Infinity, generators, stars, Eternity bonuses, animals, Supernova, Lab RP upgrades, challenge penalties and rewards, and your own automation settings. The formulas were taken from the game itself and checked against a real save. Simulating that player's Eternity reproduced their IP, Infinities, generator power and stardust within 0.3% and their score within 4%, and a predicted clear of a challenge they had not yet cleared succeeded in the game. The simulator assumes 60 frames per second and the game speed chosen on the Save tab (1× by default; Time Flux speeds it up), and does not model Dilation (EC10) or Unity-era systems. "Find fastest build" searches RP splits by simulated time to clear, or by the highest score reached when no split clears.</p>
+<p><strong>Simulated runs.</strong> With an imported save, the page reimplements the game's per-frame update for the Eternity stage: circles, prestige, promotions, Infinity, generators, stars, Eternity bonuses, animals, Supernova, Lab RP upgrades, challenge penalties and rewards, and your own automation settings. The formulas were taken from the game itself and checked against a real save. Simulating that player's Eternity reproduced their IP, Infinities, generator power and stardust within 0.3% and their score within 4%, and a predicted clear of a challenge they had not yet cleared succeeded in the game. The simulator assumes 60 frames per second and the game speed chosen on the Save tab (1× by default; Time Flux speeds it up), and models Dilation and EC10 from the game's Dilation Upgrade and Dilation Tree formulas (not yet checked against a Dilated save); Unity-era systems are not modelled. "Find fastest build" searches RP splits by simulated time to clear, or by the highest score reached when no split clears.</p>
 <p><strong>Sources.</strong> Official wiki pages document most formulas and handicaps; where the game's code differs (for example Cat, Parrot and Fish give one more than the wiki says, Cow gives EP ×floor(√(Σ+1)), animals 91-98 raise the stardust exponent, and Lab Mult gives +0.6 per level), the simulator follows the game. The Dilation guide links an AngelCat spreadsheet and gives context-specific lab tables. Community reports give different splits across stages.</p>
 <ul>
 <li><a href="https://revolutionidle.wiki.gg/wiki/Laboratory">Laboratory</a> · <a href="https://revolutionidle.wiki.gg/wiki/Eternity_Challenges">Eternity Challenges</a> · <a href="https://revolutionidle.wiki.gg/wiki/Revolution">Revolution</a> · <a href="https://revolutionidle.wiki.gg/wiki/Infinity">Infinity</a> · <a href="https://revolutionidle.wiki.gg/wiki/Dilation">Dilation</a></li>
@@ -355,6 +369,7 @@ function render() {
  if (typeof renderAuto === 'function') renderAuto();
  if (typeof renderAP === 'function') renderAP();
  if (typeof renderSpeed === 'function') renderSpeed();
+ if (typeof renderDil === 'function') renderDil();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -401,7 +416,7 @@ function render() {
   const entrySim = imported && entry.sim && entry.sim.rp.reduce((a,b) => a+b, 0) === rp ? entry.sim : null;
  for (const amount of measured?.build || entrySim?.rp || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
   row.insertCell().textContent = id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed';
- row.insertCell().textContent = id === 10 ? 'Not simulated (Dilation)' : entrySim ? simText(entrySim) : '';
+ row.insertCell().textContent = entrySim ? simText(entrySim) : '';
   return row;
  }));
 }
@@ -498,8 +513,7 @@ function renderSim(current, rp, ec, d) {
  for (const id of ['simBest', 'simCurrent', 'simAll']) el(id).disabled = !on || simBusy;
  if (on && imported.profile.rp.reduce((a, b) => a + b, 0) !== rp) el('simCurrent').disabled = true;
  if (!on) { setText('simStatus', ''); setText('simInfo', 'Import your save to simulate this challenge with your progression.'); return; }
- if (ec === 10) { setText('simInfo', 'EC10 depends on Dilation, which the simulator does not model.'); el('simBest').disabled = el('simCurrent').disabled = true; }
- else setText('simInfo', 'Simulates EC' + ec + ' D' + d + ' from a fresh Eternity with your imported progression and automation settings, at 60 frames per second and game speed ' + (imported.profile.gameSpeed || 1) + '× (set on the Save tab).');
+ setText('simInfo', 'Simulates EC' + ec + ' D' + d + ' from a fresh Eternity with your imported progression and automation settings, at 60 frames per second and game speed ' + (imported.profile.gameSpeed || 1) + '× (set on the Save tab).');
  setText('simStatus', current.sim ? 'Simulated' : '');
  if (!simBusy) setText('simOut', current.sim ? 'Fastest build found: ' + buildText(current.sim.rp) + ' · ' + simText(current.sim) + ' (' + current.sim.runs + ' simulated runs)' : '');
 }
@@ -529,8 +543,8 @@ el('simCurrent').onclick = () => withBusy(async () => {
 });
 el('simAll').onclick = () => withBusy(async () => {
  const { rp, d } = settings();
- for (let ec = 1; ec <= 9; ec++) { if (ec !== 7) await optimizeCase(ec, d, rp, 'EC' + ec + ' D' + d); else await optimizeCase(7, d, rp, 'EC7'); render(); }
- setText('simOut', 'Simulated EC1-EC9 at D' + d + '. See the table below.');
+ for (let ec = 1; ec <= 10; ec++) { await optimizeCase(ec, d, rp, 'EC' + ec + ' D' + d); render(); }
+ setText('simOut', 'Simulated EC1-EC10 at D' + d + '. See the table below.');
 });
 async function importSave() {
  let text = el('saveText').value.trim();
@@ -628,7 +642,7 @@ el('farmBest').onclick = () => withBusy(async () => {
 // ---------------------------------------------------------------- animals
 function goalOptions() {
  const p = imported.profile, out = [];
- for (let k = 0; k < 9; k++) if ((k === 0 || p.ecDone[k - 1] >= 2) && p.ecDone[k] < 5)
+ for (let k = 0; k < 10; k++) if ((k === 0 || p.ecDone[k - 1] >= 2) && p.ecDone[k] < 5)
   out.push({ key: 'ec' + (k + 1), label: 'EC' + (k + 1) + ' D' + (p.ecDone[k] + 1) + ' · ' + challenges[k][0], goal: { kind: 'ec', ec: k + 1, difficulty: p.ecDone[k] + 1 } });
  out.push({ key: 'sn', label: 'Supernova ' + (p.supernova + 1), goal: { kind: 'supernova' } });
  out.push({ key: 'farm60', label: 'EP farming, Eternities up to 1 minute', goal: { kind: 'farm', cap: 60 } });
@@ -728,9 +742,10 @@ function renderLab() {
  const hint = rates.length ? 'From your EP farming results: ' + rates.map(r => (r.current ? 'current setup ' + scoreFmt(Math.floor(r.current.rateL * 100) / 100) + ', ' : '') + 'best ' + (r.cap >= 3600 ? Math.round(r.cap / 3600) + ' h' : r.cap >= 60 ? r.cap / 60 + ' min' : r.cap + ' s') + ' build ' + scoreFmt(Math.floor(r.best.rateL * 100) / 100)).join(' · ') + ' EP per second.' :
   'Run EP farming to fill in your EP income, or type it (for example e53.3). Leave it empty for no income.';
  setText('labEpHint', hint);
- const rate = lab.levels[0] ? RISim.lpRateL(lab.levels, sn) : -Infinity;
+ const mods = RISim.dilationState(p);
+ const rate = lab.levels[0] ? RISim.lpRateL(lab.levels, sn, mods) : -Infinity;
  const epL = parseScore(el('labEp').value || '') ?? lab.epL;
- const buy = RISim.bestLabPurchase(lab.levels, epL, sn);
+ const buy = RISim.bestLabPurchase(lab.levels, epL, sn, mods);
  const names = ['Base', 'Mult', 'Power'];
  const nodes = [];
  const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
@@ -743,7 +758,7 @@ function renderLab() {
  } else line('Your EP does not buy any Lab level yet.', 'best');
  el('labNow').replaceChildren(...nodes);
  const epRate = el('labEpRate').value.trim() ? parseScore(el('labEpRate').value) : null;
- const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24], p.gameSpeed || 1);
+ const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24], p.gameSpeed || 1, mods);
  el('labTable').replaceChildren(...proj.map(x => {
   const tr = document.createElement('tr');
   for (const v of [x.hours + ' h', '+' + x.gained, format(x.rp), x.levels[0], x.levels[1], x.levels[2], scoreFmt(Math.floor(x.epL * 100) / 100)]) tr.insertCell().textContent = v;
@@ -831,8 +846,58 @@ el('apUse').onclick = () => {
  if (r) { el('animalBudget').value = r.total; render(); el('animalAdvise').focus(); }
 };
 
+// ---------------------------------------------------------------- dilation
+const dpText = l => l === -Infinity ? '0' : scoreFmt(Math.floor(l * 100) / 100);
+function duEffectText(i, d) {
+ const x = v => format(Math.round(v * 1000) / 1000);
+ return [ 'penalties: exponent ÷' + x(d.pen.power) + ', generator exponent ÷' + x(d.pen.genExp) + ', IP gain ^' + x(d.pen.ip),
+  'DP ×' + dpText(d.du2L), '+' + x(d.du3) + ' free RP levels', 'common exponent ×' + x(d.du4), 'Supernova bonuses ^' + x(d.du5),
+  'generator exponent ×' + x(d.du6), 'EP ×' + dpText(d.du7L), 'ascension power ×' + x(d.du8), 'Lab Power ×' + x(d.du9) ][i];
+}
+function renderDil() {
+ const on = !!imported && !!imported.profile?.dil;
+ el('dilPlan').disabled = !on || simBusy;
+ if (!on) {
+  setText('dilInfo', imported ? 'This save was imported before Dilation tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
+  el('dilNow').replaceChildren(); el('duTableWrap').hidden = true; setText('dilStatus', ''); return;
+ }
+ const p = imported.profile, d = RISim.dilationState(p);
+ const animals = Math.max(p.maxAnimals || 0, p.animals.length), comp = p.ecDone.reduce((a, b) => a + b, 0);
+ setText('dilStatus', d.unlocked ? 'Unlocked' : 'Locked');
+ setText('dilInfo', (d.unlocked ? 'Dilation is unlocked. ' : 'Dilation unlocks at 81 animals; you have ' + animals + '. The numbers below preview what it would give with your current progression. ') +
+  (d.treeUnlocked ? 'The Dilation Tree is unlocked. ' : 'The Dilation Tree unlocks at 50 Eternity Challenge completions; you have ' + comp + '. ') +
+  'While Dilated, the common exponent, generator and star exponents, ascension power, lap speed and IP gain are penalized; EC10 applies the same penalties cubed without Dilating you. Dilation Upgrade 1 weakens all of them.');
+ const lines = [
+  'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? scoreFmt(Math.floor(d.maxScoreL * 100) / 100) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
+  'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + scoreFmt(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
+ ];
+ el('dilNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ el('duTableWrap').hidden = false;
+ el('duTable').replaceChildren(...RISim.DU_INFO.map((name, i) => {
+  const tr = document.createElement('tr');
+  for (const v of ['DU' + (i + 1) + ' · ' + name, format(d.du[i]), duEffectText(i, d), scoreFmt(Math.floor(RISim.duCostL(i, d.du[i] + 1) * 100) / 100) + ' DP']) tr.insertCell().textContent = v;
+  return tr;
+ }));
+ if (simBusy) return;
+ const r = data['dil/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.dil;
+ if (!r) { el('dilOut').replaceChildren(); return; }
+ const a = document.createElement('p'), b = document.createElement('p');
+ a.className = 'best';
+ a.textContent = 'Best Dilated run: ' + buildText(r.rp) + ' reaches Score ' + scoreFmt(Math.floor(r.peakL * 100) / 100) + ' in ' + timeText(r.time) + '.';
+ b.textContent = r.improves ? 'Banking it gives ' + dpText(r.dpAfterL) + ' DP per second (now ' + dpText(r.dpNowL) + ').' : 'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second.';
+ el('dilOut').replaceChildren(a, b);
+}
+el('dilCap').addEventListener('input', () => render());
+el('dilPlan').onclick = () => withBusy(async () => {
+ const key = 'dil/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value;
+ const r = await runJob({ kind: 'dilation', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, cap: Number(el('dilCap').value) },
+  q => setText('dilOut', 'Searching builds for a Dilated run · ' + q.runs + ' runs'));
+ (data[key] ||= emptyCase()).dil = r;
+ persist();
+});
+
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -853,7 +918,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {
