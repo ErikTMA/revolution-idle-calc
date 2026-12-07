@@ -6,10 +6,11 @@ run simulator that estimates how long a challenge takes with your real progressi
 
 Live: https://rev.home.etma.dk
 
-The page has six tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
+The page has seven tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
 Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
 (Supernova plan), **EP farming** (RP build and Eternity length with the most EP per second in ordinary
-Eternities, optionally capped in length, compared with your current setup), **Save** (import) and **About**.
+Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, and which animal to buy next for a chosen goal, by simulation),
+**Save** (import) and **About**.
 
 ## Evidence levels shown on the page
 

@@ -64,4 +64,19 @@ assert.ok(farm.best.time > 0 && farm.best.time <= 121 && Number.isFinite(farm.be
 assert.ok(farm.current && farm.best.rateL >= farm.current.rateL - 1e-9);
 const capped = S.farmEP({ ...base, ec: 0 }, { maxTime: 10 });
 assert.ok(capped.best.time <= 11 && capped.best.rateL <= farm.best.rateL + 1e-9);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan and EP farming checks.');
+// animals
+assert.equal(S.ANIMALS.length, 81);
+assert.equal(S.ANIMALS.reduce((x, a) => x + a[2], 0), 1524);
+assert.ok(S.animalUnlocked(new Set(), 11));
+assert.ok(!S.animalUnlocked(new Set(), 12));
+assert.ok(S.animalUnlocked(new Set([11]), 12) && S.animalUnlocked(new Set([11]), 21));
+assert.ok(!S.animalUnlocked(new Set([89]), 99) && S.animalUnlocked(new Set([89, 98]), 99));
+assert.equal(S.apAffordable(0, 0, -1), 0);
+assert.ok(S.apAffordable(0, 90, 53.16) >= 7 && S.apAffordable(0, 90, 53.16) <= 9);
+const ap = S.apStatus({ ...base, animals: [11, 12], apFrom: [5, 0, 0], supernova: 1, currency: [-Infinity, -Infinity, -Infinity] });
+assert.equal(ap.spent, 3);
+assert.equal(ap.total, 5 + 11 + 2);
+const adv = S.adviseAnimals({ ...base, animals: all.slice(0, 20) }, { maxTime: 300 }, { kind: 'farm', cap: 30 }, 20);
+assert.ok(adv.singles.every(c => c.cost <= 20));
+assert.ok(adv.plan.reduce((x, c) => x + c.cost, 0) <= 20);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming and animal checks.');

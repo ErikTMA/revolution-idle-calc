@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 </style>
 </head>
 <body>
@@ -18,6 +18,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-challenges" aria-controls="panel-challenges">Challenges</button>
 <button type="button" role="tab" id="tab-supernova" aria-controls="panel-supernova">Supernova</button>
 <button type="button" role="tab" id="tab-farm" aria-controls="panel-farm">EP farming</button>
+<button type="button" role="tab" id="tab-animals" aria-controls="panel-animals">Animals</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -94,6 +95,17 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option><option value="7200" selected>2 hours</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="farmBest">Find fastest EP build</button></div>
 <div id="farmOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-animals" aria-labelledby="tab-animals" hidden>
+<section aria-labelledby="animalsTitle">
+<div class="row spread"><h2 id="animalsTitle">Animals</h2><span id="animalsStatus" class="status"></span></div>
+<p id="apInfo">Import your save on the Save tab first.</p>
+<div id="animalGrid" class="agrid" aria-label="Animal grid"></div>
+<p class="legend"><span class="owned">Owned</span> <span class="avail">Within AP to spend</span> <span class="open">Unlocked, needs more AP</span> <span>Locked</span></p>
+<div class="form" style="margin-top:12px"><label>Goal<select id="animalGoal"></select></label><label>AP to spend<input id="animalBudget" type="number" min="0" step="1"></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="animalAdvise">Recommend animals</button></div>
+<div id="animalOut" role="status"></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -307,6 +319,7 @@ function render() {
  if (typeof renderSupernova === 'function') renderSupernova();
  if (typeof renderNext === 'function') renderNext();
  if (typeof renderFarm === 'function') renderFarm();
+ if (typeof renderAnimals === 'function') renderAnimals();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -577,8 +590,81 @@ el('farmBest').onclick = () => withBusy(async () => {
  persist();
 });
 
+// ---------------------------------------------------------------- animals
+function goalOptions() {
+ const p = imported.profile, out = [];
+ for (let k = 0; k < 9; k++) if ((k === 0 || p.ecDone[k - 1] >= 2) && p.ecDone[k] < 5)
+  out.push({ key: 'ec' + (k + 1), label: 'EC' + (k + 1) + ' D' + (p.ecDone[k] + 1) + ' · ' + challenges[k][0], goal: { kind: 'ec', ec: k + 1, difficulty: p.ecDone[k] + 1 } });
+ out.push({ key: 'sn', label: 'Supernova ' + (p.supernova + 1), goal: { kind: 'supernova' } });
+ out.push({ key: 'farm60', label: 'EP farming, Eternities up to 1 minute', goal: { kind: 'farm', cap: 60 } });
+ out.push({ key: 'farm7200', label: 'EP farming, Eternities up to 2 hours', goal: { kind: 'farm', cap: 7200 } });
+ return out;
+}
+function goalText(x) {
+ if ('rateL' in x) return x.rateL == null ? 'no Eternity' : scoreFmt(Math.floor(x.rateL * 100) / 100) + ' EP per second';
+ return x.reached ? 'clears in ' + timeText(x.time) : 'reaches ' + scoreFmt(Math.floor(x.scoreL));
+}
+let animalSig = '';
+function renderAnimals() {
+ const on = !!imported;
+ el('animalAdvise').disabled = !on || simBusy;
+ if (!on) { setText('apInfo', 'Import your save on the Save tab first.'); el('animalGrid').replaceChildren(); setText('animalsStatus', ''); return; }
+ if (!imported.profile.apFrom) { setText('apInfo', 'This save was imported before AP tracking existed. Import it again on the Save tab.'); el('animalGrid').replaceChildren(); el('animalAdvise').disabled = true; return; }
+ const p = imported.profile, ap = RISim.apStatus(p);
+ const nextCost = k => scoreFmt(Math.floor(RISim.apCostL(k, (p.apFrom || [0, 0, 0])[k] + 1) * 10) / 10);
+ setText('apInfo', format(ap.free) + ' AP unspent (' + format(ap.total) + ' earned, ' + format(ap.spent) + ' in animals). At the time of your save, your EP buys ' + ap.buy[0] +
+  ' more AP (next costs ' + nextCost(0) + ' EP), your IP ' + ap.buy[1] + ' (next ' + nextCost(1) + ' IP) and your Score ' + ap.buy[2] + ' (next ' + nextCost(2) +
+  ' Score). Score and IP peak during a run, so a strong run can buy more. EP spent on AP is not available for the Lab.');
+ const opts = goalOptions(), sig = imported.at + '|' + opts.map(o => o.key).join(',');
+ if (sig !== animalSig) {
+  const prev = el('animalGoal').value;
+  el('animalGoal').replaceChildren(...opts.map(o => new Option(o.label, o.key)));
+  el('animalGoal').value = opts.some(o => o.key === prev) ? prev : 'farm60';
+  el('animalBudget').value = ap.free + ap.buy[0];
+  animalSig = sig;
+ }
+ const budgetAP = Math.max(0, Math.floor(Number(el('animalBudget').value) || 0));
+ const cells = [];
+ for (let r = 1; r <= 9; r++) for (let c = 1; c <= 9; c++) {
+  const a = RISim.ANIMALS.find(x => x[0] === r * 10 + c);
+  const d = document.createElement('div');
+  const owned = ap.owned.has(a[0]), open = RISim.animalUnlocked(ap.owned, a[0]);
+  d.className = owned ? 'owned' : open && a[2] <= budgetAP ? 'avail' : open ? 'open' : '';
+  const b = document.createElement('b'); b.textContent = a[1];
+  d.append(b, a[2] + ' AP');
+  d.title = a[1] + ' (' + a[0] + ', ' + a[2] + ' AP): ' + a[3] + (owned ? ' · owned' : open ? '' : ' · needs the animal above or to the left');
+  cells.push(d);
+ }
+ el('animalGrid').replaceChildren(...cells);
+ if (simBusy) return;
+ const res = data['animals/' + imported.at + '/' + el('animalGoal').value + '/' + el('animalBudget').value]?.animals;
+ setText('animalsStatus', res ? 'Simulated' : '');
+ if (!res) { el('animalOut').replaceChildren(); return; }
+ const nodes = [];
+ const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ line('Now: ' + goalText(res.base) + ' with ' + buildText(res.base.rp) + '.');
+ if (res.plan.length) {
+  line('Buy ' + res.plan.map(x => x.name + ' (' + x.cost + ' AP)').join(', then ') + ' → ' + goalText(res.planResult) + ' with RP ' + buildText(res.planRP) + '.', 'best');
+ } else line('No animal within ' + res.budget + ' AP improves this goal.', 'best');
+ if (res.singles.length) {
+  line('Each animal you can buy, on its own:');
+  const ol = document.createElement('ol');
+  for (const x of res.singles.slice(0, 8)) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP, ' + x.effect + '): ' + goalText(x); ol.append(li); }
+  nodes.push(ol);
+ }
+ el('animalOut').replaceChildren(...nodes);
+}
+for (const id of ['animalGoal', 'animalBudget']) el(id).addEventListener('input', () => render());
+el('animalAdvise').onclick = () => withBusy(async () => {
+ const key = el('animalGoal').value, opt = goalOptions().find(o => o.key === key), budget = Math.max(0, Math.floor(Number(el('animalBudget').value) || 0));
+ const r = await runJob({ kind: 'animals', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal, apBudget: budget },
+  p => setText('animalOut', p.stage === 'single' ? 'Simulating each animal · ' + p.done + ' of ' + p.total : 'Planning purchases · step ' + p.done));
+ (data['animals/' + imported.at + '/' + key + '/' + el('animalBudget').value] ||= emptyCase()).animals = r;
+ persist();
+});
+
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

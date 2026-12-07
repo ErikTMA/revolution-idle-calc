@@ -688,6 +688,8 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
     icTimeTotal: fast.reduce((a, b) => a + b, 0) || 9,
     ic9Best: fast[8] || 1,
     fastestInf: bigN(save.fastestInf) || 1,
+    apFrom: [Number(e.APFromEP) || 0, Number(e.APFromIP) || 0, Number(e.APFromSC) || 0],
+    currency: [bigL(e.EP), bigL(inf.IP), bigL(save.score)],
     gameSpeed: 1
   };
 }
@@ -838,18 +840,106 @@ function farmEP(profile, settings = {}, onProgress) {
   return { best: { rp: best.rp, ...(bestRun.farm.best || {}), firstEternity: bestRun.farm.first }, current, runs: best.runs };
 }
 
+// ---------------------------------------------------------------- animals
+// [id, name, AP cost, effect as the game applies it]; id = row*10 + column on the 9x9 grid
+const ANIMALS = [[11, "Cat", 1, "IP gain × (Eternities + 1)"], [12, "Dog", 2, "Score Exponent + 0.03"], [13, "Parrot", 2, "IP gain × (animals owned + 1)"], [14, "Fish", 2, "IP gain × (EC completions + 1)"], [15, "Ferret", 2, "IP gain × 100"], [16, "Gopher", 12, "Score Exponent × 1.01"], [17, "Rabbit", 14, "Star Base × 1.3"], [18, "Hedgehog", 16, "Score Exponent + 0.01"], [19, "Meta-Cat", 18, "Stardust Exponent × 1.01"], [21, "Mouse", 2, "Score Exponent + 0.02"], [22, "Hamster", 3, "Lap Speed × 1.4"], [23, "Guinea Pig", 3, "Lap Speed × 2"], [24, "Jerboa", 2, "Lap Speed × 3"], [25, "Chinchilla", 3, "Lap Speed × 5"], [26, "Squirrel", 12, "Generator Exponent × 1.05"], [27, "Rat", 14, "Score Exponent × 1.005"], [28, "Mole", 16, "Score Exponent + 0.01"], [29, "Jackalope", 18, "Stardust Exponent × 1.01"], [31, "Chicken", 4, "IP gain × (Eternity milestones + 1)"], [32, "Pigeon", 4, "Infinities gained × (Animal milestones + 1)"], [33, "Rooster", 2, "Promo 4 Power × 1.45"], [34, "Duck", 3, "Promo 3 Power × 1.5"], [35, "Goose", 4, "Generator Exponent × 1.1"], [36, "Pheasant", 12, "Ascension Power × 2"], [37, "Peacock", 14, "Stardust Exponent × 1.03"], [38, "Owl", 16, "Score Exponent + 0.01"], [39, "Phoenix", 18, "Stardust Exponent × 1.01"], [41, "Pig", 4, "+1 Star Base"], [42, "Goat", 2, "Generator Multiplier × 3"], [43, "Sheep", 3, "Promo 1 Power × 10"], [44, "Cow", 4, "EP gain × floor(√(Eternities + 1))"], [45, "Horse", 4, "Star Base × 1.3"], [46, "Bull", 12, "Stardust Exponent + 0.05"], [47, "Llama", 14, "Stardust Exponent × 1.02"], [48, "Alpaca", 16, "Score Exponent + 0.01"], [49, "Unicorn", 18, "Stardust Exponent × 1.01"], [51, "Snake", 10, "EP Gain × 2"], [52, "Frog", 12, "Generator Exponent × 1.1"], [53, "Toad", 14, "Score Exponent + 0.05"], [54, "Turtle", 16, "Stardust Exponent + 0.1"], [55, "Chameleon", 18, "Star Base × 1.5"], [56, "Sea Turtle", 20, "Stardust Exponent × 1.05"], [57, "Lizard", 22, "Stardust Exponent × 1.01"], [58, "Crocodile", 24, "Score Exponent + 0.01"], [59, "Hydra", 26, "Stardust Exponent × 1.01"], [61, "Zebra", 14, "Score Exponent × 1.01"], [62, "Giraffe", 16, "IP gain × 1e10"], [63, "Lion", 18, "IP gain × 1e7"], [64, "Hippo", 20, "IP Gain × 1M (1e6)"], [65, "Rhino", 22, "IP Gain × 1M (1e6)"], [66, "Elephant", 24, "IP Gain × 1M (1e6)"], [67, "Anteater", 26, "IP Gain × 1M (1e6)"], [68, "Koala", 28, "IP Gain × 1M (1e6)"], [69, "Pegasus", 30, "IP Gain × 1M (1e6)"], [71, "Bunny", 18, "Generator Exponent × 1.01"], [72, "Fox", 20, "Generator Exponent × 1.01"], [73, "Wolf", 22, "Generator Exponent × 1.01"], [74, "Bear", 24, "Generator Exponent × 1.01"], [75, "Raccoon", 26, "Generator Exponent × 1.01"], [76, "Badger", 28, "Generator Exponent × 1.01"], [77, "Panda", 30, "Generator Exponent × 1.01"], [78, "Wombat", 32, "Generator Exponent × 1.01"], [79, "Hippogriff", 34, "Generator Exponent × 1.01"], [81, "Boar", 22, "Score Exponent × 1.001"], [82, "Panther", 24, "Score Exponent × 1.001"], [83, "Beaver", 26, "Score Exponent × 1.001"], [84, "Yak", 28, "Score Exponent × 1.001"], [85, "Bobcat", 30, "Score Exponent × 1.001"], [86, "Tiger", 32, "Score Exponent × 1.001"], [87, "Hyena", 34, "Score Exponent × 1.001"], [88, "Monkey", 36, "Score Exponent × 1.001"], [89, "Dragon", 38, "Score Exponent × 1.001"], [91, "Penguin", 26, "Stardust exponent × 1.01"], [92, "Polar Bear", 28, "Stardust exponent × 1.01"], [93, "Seal", 30, "Stardust exponent × 1.01"], [94, "Walrus", 32, "Stardust exponent × 1.01"], [95, "Dolphin", 34, "Stardust exponent × 1.01"], [96, "Orca", 36, "Stardust exponent × 1.01"], [97, "Bat", 38, "Stardust exponent × 1.01"], [98, "Eagle", 40, "Stardust exponent × 1.01"], [99, "Nu", 100, "Score Exponent + 0.1"]];
+// Cat (11) is always available; any other animal needs the one above or to its left; Nu (99) needs both.
+function animalUnlocked(owned, id) {
+  if (id === 11) return true;
+  if (id === 99) return owned.has(89) && owned.has(98);
+  return owned.has(id - 10) || owned.has(id - 1);
+}
+// Price (log10) of the m-th AP bought with a currency: 0 = EP, 1 = IP, 2 = Score
+function apCostL(kind, m) {
+  if (kind === 0) return m * LOG2 + (m > 50 ? (m - 50) * L(3) : 0) + (m > 150 ? (m - 150) * L(5) : 0);
+  if (kind === 1) return 292 + 8 * m;
+  return 25000 + 5000 * m;
+}
+// How many more AP a currency amount buys (the game prices a batch as the sum of its last three AP)
+function apAffordable(kind, have, moneyL) {
+  let n = 0;
+  while (n < 100000) {
+    const m = have + n + 1;
+    let tot = apCostL(kind, m);
+    if (n >= 1) tot = lAdd(tot, apCostL(kind, m - 1));
+    if (n >= 2) tot = lAdd(tot, apCostL(kind, m - 2));
+    if (tot > moneyL) break;
+    n++;
+  }
+  return n;
+}
+function apStatus(profile) {
+  const owned = new Set(profile.animals);
+  const spent = ANIMALS.filter(a => owned.has(a[0])).reduce((x, a) => x + a[2], 0);
+  const from = profile.apFrom || [0, 0, 0];
+  const comp = profile.ecDone.reduce((x, y) => x + y, 0);
+  const total = from[0] + from[1] + from[2] + comp + Math.round(2 * profile.supernova);
+  const cur = profile.currency || [NEG, NEG, NEG];
+  const buy = [0, 1, 2].map(k => apAffordable(k, from[k], cur[k]));
+  return { total, spent, free: total - spent, buy, owned };
+}
+function goalProfile(profile, goal) {
+  if (goal.kind === 'ec') return [{ ...profile, ec: goal.ec, difficulty: goal.difficulty }, {}];
+  if (goal.kind === 'supernova') return [{ ...profile, ec: 0, target: 'supernova' }, {}];
+  return [{ ...profile, ec: 0, target: 'ep' }, { maxTime: goal.cap || 60 }];
+}
+// Animal advisor: which affordable animal helps a goal most, and a greedy purchase plan within an AP budget.
+// Candidates are scored with the goal's best RP build for the current animals; the top three are re-scored with
+// their own best RP build.
+function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress) {
+  const [gp, extra] = goalProfile(profile, goal);
+  const s = { maxTime: 3600, ...settings, ...extra };
+  const base = optimizeRP(gp, s, 200);
+  const valueWith = (animals, rp) => { const r = simulate({ ...gp, animals, rp }, s); return { value: objective(r), res: r }; };
+  const describe = (v) => v.res.farm ? { rateL: v.res.farm.best ? v.res.farm.best.rateL : null } : { reached: v.res.reached, time: v.res.time, scoreL: v.res.scoreL };
+  const owned = new Set(profile.animals);
+  const cands = ANIMALS.filter(a => !owned.has(a[0]) && animalUnlocked(owned, a[0]) && a[2] <= apBudget);
+  const scored = cands.map((a, i) => {
+    const v = valueWith([...profile.animals, a[0]], base.rp);
+    if (onProgress) onProgress({ stage: 'single', done: i + 1, total: cands.length });
+    return { id: a[0], name: a[1], cost: a[2], effect: a[3], value: v.value, ...describe(v), rp: base.rp };
+  }).sort((x, y) => y.value - x.value);
+  for (const c of scored.slice(0, 3)) {
+    const o = optimizeRP({ ...gp, animals: [...profile.animals, c.id] }, s, 150);
+    if (o.value > c.value) { c.value = o.value; c.rp = o.rp; Object.assign(c, describe(valueWith([...profile.animals, c.id], o.rp))); }
+  }
+  scored.sort((x, y) => y.value - x.value);
+  // greedy plan: buy the best-value animal per AP among those that improve the goal, until the budget runs out
+  const plan = [];
+  let animals = [...profile.animals], left = apBudget, cur = base.value, rp = base.rp;
+  for (let step = 0; step < 12; step++) {
+    const own = new Set(animals);
+    const opts = ANIMALS.filter(a => !own.has(a[0]) && animalUnlocked(own, a[0]) && a[2] <= left);
+    let pick = null;
+    for (const a of opts) {
+      const v = valueWith([...animals, a[0]], rp);
+      if (v.value > cur + 1e-9 && (!pick || v.value > pick.v.value)) pick = { a, v };
+    }
+    if (onProgress) onProgress({ stage: 'plan', done: step + 1 });
+    if (!pick) break;
+    animals.push(pick.a[0]); left -= pick.a[2]; cur = pick.v.value;
+    plan.push({ id: pick.a[0], name: pick.a[1], cost: pick.a[2], ...describe(pick.v) });
+  }
+  let planRP = rp;
+  if (plan.length) { const o = optimizeRP({ ...gp, animals }, s, 150); if (o.value > cur) { cur = o.value; planRP = o.rp; } }
+  return { base: { rp: base.rp, value: base.value, ...describe(valueWith(profile.animals, base.rp)) }, singles: scored, plan, planValue: cur, planRP,
+    planResult: describe(valueWith(animals, planRP)), budget: apBudget };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'farm') {
+    if (kind === 'animals') {
+      root.postMessage({ id, result: adviseAnimals(profile, settings, e.data.goal, e.data.apBudget, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'farm') {
       root.postMessage({ id, result: farmEP(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'next') {
       root.postMessage({ id, result: nextSteps(profile, settings, p => root.postMessage({ id, progress: p })) });
