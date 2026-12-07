@@ -20,6 +20,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-farm" aria-controls="panel-farm">EP farming</button>
 <button type="button" role="tab" id="tab-animals" aria-controls="panel-animals">Animals</button>
 <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
+<button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -117,6 +118,16 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form" style="margin-top:12px"><label>EP income per second<input id="labEpRate" placeholder="e53.3" autocomplete="off"></label><label>EP to spend now<input id="labEp" placeholder="e53.16" autocomplete="off"></label></div>
 <p><small id="labEpHint"></small></p>
 <div class="scroll"><table class="num"><thead><tr><th>After</th><th>RP gained</th><th>Total RP</th><th>Base</th><th>Mult</th><th>Power</th><th>EP left</th></tr></thead><tbody id="labTable"></tbody></table></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-auto" aria-labelledby="tab-auto" hidden>
+<section aria-labelledby="autoTitle">
+<div class="row spread"><h2 id="autoTitle">Automation settings</h2><span id="autoStatus" class="status"></span></div>
+<p id="autoInfo">Import your save on the Save tab first.</p>
+<div class="form"><label>Goal<select id="autoGoal"></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="autoTune">Tune automation</button></div>
+<div id="autoOut" role="status"></div>
+<div class="scroll"><table class="num" id="autoTableWrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="autoTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -332,6 +343,7 @@ function render() {
  if (typeof renderFarm === 'function') renderFarm();
  if (typeof renderAnimals === 'function') renderAnimals();
  if (typeof renderLab === 'function') renderLab();
+ if (typeof renderAuto === 'function') renderAuto();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -729,8 +741,57 @@ function renderLab() {
 }
 for (const id of ['labEp', 'labEpRate']) el(id).addEventListener('input', () => render());
 
+// ---------------------------------------------------------------- automation tuner
+const autoRows = [
+ ['Prestige: minimum multiplier gain', s => '×' + format(s.prestigeMult)],
+ ['Prestige: minimum time', s => s.prestigeMinTime + ' s'],
+ ['Promote: level gain', s => format(s.promoteLevels)],
+ ['Promote: minimum time', s => s.promoteTime + ' s'],
+ ['Auto-slowdown at laps per second', s => s.autoSlowdown ? format(s.slowdownAt) : 'off'],
+ ['Auto-Infinity: IP gain ≥ current IP ×', s => format(s.infinityIPMult)]
+];
+let autoSig = '';
+function renderAuto() {
+ const on = !!imported;
+ el('autoTune').disabled = !on || simBusy;
+ if (!on) { setText('autoInfo', 'Import your save on the Save tab first.'); setText('autoStatus', ''); el('autoTableWrap').hidden = true; return; }
+ setText('autoInfo', 'Searches the automation settings the simulator applies each frame (prestige, promotion, auto-slowdown and auto-Infinity), one setting at a time, keeping changes that help the goal, then re-optimizes RP. Circle buying and ascending stay as in your save. These settings act at the level of single frames, so treat large predicted changes as worth a quick test in game.');
+ const opts = goalOptions(), sig = imported.at + '|' + opts.map(o => o.key).join(',');
+ if (sig !== autoSig) {
+  const prev = el('autoGoal').value;
+  el('autoGoal').replaceChildren(...opts.map(o => new Option(o.label, o.key)));
+  el('autoGoal').value = opts.some(o => o.key === prev) ? prev : opts[0].key;
+  autoSig = sig;
+ }
+ if (simBusy) return;
+ const r = data['auto/' + imported.at + '/' + settings().rp + '/' + el('autoGoal').value]?.tune;
+ setText('autoStatus', r ? 'Simulated' : '');
+ el('autoTableWrap').hidden = !r;
+ if (!r) { el('autoOut').replaceChildren(); return; }
+ const mine = { ...RISim.DEFAULT_SETTINGS, ...imported.settings }, sug = { ...mine, ...r.changes };
+ el('autoTable').replaceChildren(...autoRows.map(([label, f]) => {
+  const tr = document.createElement('tr');
+  tr.insertCell().textContent = label; tr.insertCell().textContent = f(mine);
+  const c = tr.insertCell(); c.textContent = f(sug); if (f(sug) !== f(mine)) c.className = 'best';
+  return tr;
+ }));
+ const p1 = document.createElement('p'), p2 = document.createElement('p');
+ p1.textContent = 'With your settings: ' + goalText(r.before) + ' (RP ' + buildText(r.before.rp) + ').';
+ p2.className = 'best';
+ p2.textContent = Object.keys(r.changes).length ? 'With the suggested settings: ' + goalText(r.after) + ' (RP ' + buildText(r.after.rp) + ').' : 'Your settings are already the best the search found for this goal.';
+ el('autoOut').replaceChildren(p1, p2);
+}
+el('autoGoal').addEventListener('input', () => render());
+el('autoTune').onclick = () => withBusy(async () => {
+ const key = el('autoGoal').value, opt = goalOptions().find(o => o.key === key);
+ const r = await runJob({ kind: 'tune', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal },
+  p => setText('autoOut', 'Trying settings · ' + p.runs + ' runs'));
+ (data['auto/' + imported.at + '/' + settings().rp + '/' + key] ||= emptyCase()).tune = r;
+ persist();
+});
+
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

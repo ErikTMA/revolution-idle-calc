@@ -992,18 +992,56 @@ function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24]) {
   return out;
 }
 
+// ---------------------------------------------------------------- automation tuner
+// Candidate values per automation setting (the settings the simulator applies each frame).
+const AUTO_SPACE = {
+  prestigeMult: [1.01, 1.1, 1.2, 1.5, 2, 10, 100, 1000],
+  prestigeMinTime: [0, .1, .5, 1, 2, 5],
+  promoteLevels: [1, 2, 5, 10, 50],
+  promoteTime: [0, .1, .5, 1, 2, 5],
+  slowdownAt: [10, 20, 50, 100, 500, 1000, Infinity],
+  infinityIPMult: [1, 10, 100, 1000, 1e5, 1e10, 1e50]
+};
+function autoValue(key, v) { return key === 'slowdownAt' && v === Infinity ? { autoSlowdown: false } : key === 'slowdownAt' ? { autoSlowdown: true, slowdownAt: v } : key === 'prestigeMult' ? { prestigeMult: v, prestigeMultAfter: v } : { [key]: v }; }
+// Coordinate search over AUTO_SPACE for a goal, holding the goal's best RP build, then re-optimizing RP.
+function tuneAutomation(profile, settings = {}, goal, onProgress) {
+  const [gp, extra] = goalProfile(profile, goal);
+  const s0 = { maxTime: 3600, ...settings, ...extra };
+  const start = optimizeRP(gp, s0, 150);
+  const run = (sett, rp) => { const r = simulate({ ...gp, rp }, { ...s0, ...sett }); return { value: objective(r), res: r }; };
+  const describe = v => v.res.farm ? { rateL: v.res.farm.best ? v.res.farm.best.rateL : null, time: v.res.farm.best ? v.res.farm.best.time : null } : { reached: v.res.reached, time: v.res.time, scoreL: v.res.scoreL };
+  let cur = {}, best = run(cur, start.rp), n = 0;
+  const base = best;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [key, vals] of Object.entries(AUTO_SPACE)) {
+      for (const v of vals) {
+        const trial = { ...cur, ...autoValue(key, v) };
+        const r = run(trial, start.rp);
+        if (onProgress && ++n % 4 === 0) onProgress({ runs: n });
+        if (r.value > best.value + 1e-9) { best = r; cur = trial; }
+      }
+    }
+  }
+  const final = optimizeRP(gp, { ...s0, ...cur }, 150);
+  const finalRun = final.value > best.value ? run(cur, final.rp) : best;
+  return { before: { ...describe(base), rp: start.rp }, after: { ...describe(finalRun), rp: final.value > best.value ? final.rp : start.rp }, changes: cur,
+    settings: { ...settings, ...cur } };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'animals') {
+    if (kind === 'tune') {
+      root.postMessage({ id, result: tuneAutomation(profile, settings, e.data.goal, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'animals') {
       root.postMessage({ id, result: adviseAnimals(profile, settings, e.data.goal, e.data.apBudget, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'farm') {
       root.postMessage({ id, result: farmEP(profile, settings, p => root.postMessage({ id, progress: p })) });

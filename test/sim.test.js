@@ -91,4 +91,8 @@ assert.ok(buy.costL <= 6 && buy.rateL >= S.lpRateL([10, 10, 10], 0));
 const proj = S.labProject({ levels: [10, 10, 10], epL: 5, ptsL: 1, maxRP: 0 }, 0, 2, 6, [1, 6]);
 assert.equal(proj.length, 2);
 assert.ok(proj[1].rp >= proj[0].rp && proj[0].rp >= 0);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal and Lab checks.');
+// automation tuner
+const tune = S.tuneAutomation({ ...base }, { maxTime: 300 }, { kind: 'ec', ec: 1, difficulty: 2 });
+assert.ok(S.objective(S.simulate({ ...base, difficulty: 2, rp: tune.after.rp }, { maxTime: 300, ...tune.settings })) >= S.objective(S.simulate({ ...base, difficulty: 2, rp: tune.before.rp }, { maxTime: 300 })) - 1e-9);
+for (const k of Object.keys(tune.changes)) assert.ok(['prestigeMult', 'prestigeMultAfter', 'prestigeMinTime', 'promoteLevels', 'promoteTime', 'autoSlowdown', 'slowdownAt', 'infinityIPMult'].includes(k));
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab and automation checks.');
