@@ -643,7 +643,7 @@ function simulate(profile, settings = {}, onProgress) {
   }
   trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
   return {
-    farm: farming ? farm : undefined,
+    farm: farming ? farm : undefined, peak: profile.target === 'ip' ? 'ip' : undefined,
     reached: r.scoreL >= c.goalL, stalled, time: r.t, scoreL: r.scoreL, goalL: c.goalL, trace, snapshots: snaps,
     stats: { infinities: r.infinities, prestiges: r.prestiges, promotions: r.promotions, slowdown: r.slowdown, expon: r.expon,
       genExp: r.genExp, IPL: r.IPL, stars: r.stars, upgrades: r.upg.size, freeRP: c.free, ascensions: r.circles.map(ci => ci.asc) }
@@ -1028,18 +1028,40 @@ function tuneAutomation(profile, settings = {}, goal, onProgress) {
     settings: { ...settings, ...cur } };
 }
 
+// ---------------------------------------------------------------- AP planner
+// AP bought with Score or IP depends on how high they peak in a run. For each, find the RP build with the highest
+// peak inside an ordinary Eternity of at most `cap` seconds, and how many AP that peak buys at the save's AP prices.
+function planAP(profile, settings = {}, cap = 60, onProgress) {
+  const from = profile.apFrom || [0, 0, 0];
+  const out = {};
+  for (const [key, kind, target] of [['score', 2, 'score'], ['ip', 1, 'ip']]) {
+    const p = { ...profile, ec: 0, target };
+    const o = optimizeRP(p, { maxTime: cap, ...settings, maxTime: cap, stopOnStall: false }, 150, q => onProgress && onProgress({ currency: key, runs: q.runs }));
+    const r = simulate({ ...p, rp: o.rp }, { ...settings, maxTime: cap, stopOnStall: false });
+    const peakL = key === 'score' ? r.scoreL : r.stats.IPL;
+    out[key] = { rp: o.rp, peakL, time: r.time, ap: apAffordable(kind, from[kind], peakL), nextL: apCostL(kind, from[kind] + 1) };
+  }
+  const st = apStatus(profile);
+  out.ep = { ap: st.buy[0], nextL: apCostL(0, from[0] + 1), haveL: (profile.currency || [NEG])[0] };
+  out.free = st.free;
+  out.total = st.free + out.ep.ap + out.score.ap + out.ip.ap;
+  return out;
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
-const objective = res => res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
+const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'tune') {
+    if (kind === 'ap') {
+      root.postMessage({ id, result: planAP(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'tune') {
       root.postMessage({ id, result: tuneAutomation(profile, settings, e.data.goal, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'animals') {
       root.postMessage({ id, result: adviseAnimals(profile, settings, e.data.goal, e.data.apBudget, p => root.postMessage({ id, progress: p })) });

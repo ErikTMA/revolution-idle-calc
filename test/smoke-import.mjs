@@ -43,6 +43,14 @@ check(/EP per second/.test(await text('#farmOut')) && /current build/.test(await
 await page.click('#tab-animals');
 check(await page.locator('#animalGrid .owned').count() === 33, 'animal grid shows 33 owned animals');
 check(/11 AP unspent/.test(await text('#apInfo')), 'AP status from save');
+await page.click('#apPlan');
+await page.waitForFunction(() => /Total:/.test(document.getElementById('apOut').textContent), null, { timeout: 240000 });
+console.log('   ', (await text('#apOut')).slice(0, 200));
+const apTotal = Number((await text('#apOut')).match(/Total: (\d+) AP/)[1]);
+check(apTotal >= 19, 'AP plan total ' + apTotal);
+await page.click('#apUse');
+check(Number(await page.inputValue('#animalBudget')) === apTotal, 'AP plan fills the animal budget');
+await page.fill('#animalBudget', '19');
 await page.selectOption('#animalGoal', 'farm60');
 await page.click('#animalAdvise');
 await page.waitForFunction(() => /Now:/.test(document.getElementById('animalOut').textContent), null, { timeout: 240000 });

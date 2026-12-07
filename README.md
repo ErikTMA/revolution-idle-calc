@@ -9,7 +9,8 @@ Live: https://rev.home.etma.dk
 The page has nine tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
 Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
 (Supernova plan), **EP farming** (RP build and Eternity length with the most EP per second in ordinary
-Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, and which animal to buy next for a chosen goal, by simulation),
+Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, how many AP the best Score and IP peaks of a run buy, and which
+animals to buy for a chosen goal, by simulation),
 **Laboratory** (LP rate, time to next RP, best EP purchase and an RP projection from your EP income),
 **Automation** (searches prestige, promotion, auto-slowdown and auto-Infinity settings for a goal),
 **Save** (import) and **About**.

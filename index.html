@@ -105,6 +105,12 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p id="apInfo">Import your save on the Save tab first.</p>
 <div id="animalGrid" class="agrid" aria-label="Animal grid"></div>
 <p class="legend"><span class="owned">Owned</span> <span class="avail">Within AP to spend</span> <span class="open">Unlocked, needs more AP</span> <span>Locked</span></p>
+<h3>Get more AP</h3>
+<p>AP bought with Score or IP depends on how high they peak in a run. This finds the RP build with the highest Score and IP within one ordinary Eternity and how many AP that buys at your AP prices. Buy the AP just before that Eternity ends.</p>
+<div class="form"><label>Eternity length<select id="apCap"><option value="10">10 seconds</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option></select></label></div>
+<div class="row" style="margin-top:12px"><button type="button" class="primary" id="apPlan">Plan AP</button><button type="button" id="apUse" hidden>Plan animals with this AP</button></div>
+<div id="apOut" role="status"></div>
+<h3>Which animals to buy</h3>
 <div class="form" style="margin-top:12px"><label>Goal<select id="animalGoal"></select></label><label>AP to spend<input id="animalBudget" type="number" min="0" step="1"></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="animalAdvise">Recommend animals</button></div>
 <div id="animalOut" role="status"></div>
@@ -344,6 +350,7 @@ function render() {
  if (typeof renderAnimals === 'function') renderAnimals();
  if (typeof renderLab === 'function') renderLab();
  if (typeof renderAuto === 'function') renderAuto();
+ if (typeof renderAP === 'function') renderAP();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -789,6 +796,36 @@ el('autoTune').onclick = () => withBusy(async () => {
  (data['auto/' + imported.at + '/' + settings().rp + '/' + key] ||= emptyCase()).tune = r;
  persist();
 });
+
+// ---------------------------------------------------------------- AP planner
+function renderAP() {
+ const on = !!imported && !!imported.profile?.apFrom;
+ el('apPlan').disabled = !on || simBusy;
+ if (!on || simBusy) { if (!on) { el('apOut').replaceChildren(); el('apUse').hidden = true; } return; }
+ const r = data['ap/' + imported.at + '/' + settings().rp + '/' + el('apCap').value]?.ap;
+ el('apUse').hidden = !r;
+ if (!r) { el('apOut').replaceChildren(); return; }
+ const lines = [
+  ['', 'Unspent now: ' + r.free + ' AP.'],
+  ['', 'EP: ' + r.ep.ap + ' AP from your current ' + scoreFmt(Math.floor(r.ep.haveL * 100) / 100) + ' EP (next AP costs ' + scoreFmt(Math.floor(r.ep.nextL * 10) / 10) + ' EP).'],
+  ['', 'Score: ' + r.score.ap + ' AP at a peak of ' + scoreFmt(Math.floor(r.score.peakL)) + ' with RP ' + buildText(r.score.rp) + ' (next AP costs ' + scoreFmt(Math.floor(r.score.nextL)) + ' Score).'],
+  ['', 'IP: ' + r.ip.ap + ' AP at a peak of ' + scoreFmt(Math.floor(r.ip.peakL)) + ' with RP ' + buildText(r.ip.rp) + ' (next AP costs ' + scoreFmt(Math.floor(r.ip.nextL)) + ' IP).'],
+  ['best', 'Total: ' + r.total + ' AP. The Score and IP peaks come from separate best builds; one run with the Score build gets close to both.']
+ ];
+ el('apOut').replaceChildren(...lines.map(([cls, t]) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; return q; }));
+}
+el('apCap').addEventListener('input', () => render());
+el('apPlan').onclick = () => withBusy(async () => {
+ const key = 'ap/' + imported.at + '/' + settings().rp + '/' + el('apCap').value;
+ const r = await runJob({ kind: 'ap', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, cap: Number(el('apCap').value) },
+  p => setText('apOut', 'Finding the highest ' + (p.currency === 'ip' ? 'IP' : 'Score') + ' · ' + p.runs + ' runs'));
+ (data[key] ||= emptyCase()).ap = r;
+ persist();
+});
+el('apUse').onclick = () => {
+ const r = data['ap/' + imported.at + '/' + settings().rp + '/' + el('apCap').value]?.ap;
+ if (r) { el('animalBudget').value = r.total; render(); el('animalAdvise').focus(); }
+};
 
 // ---------------------------------------------------------------- tabs
 const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'save', 'about'];
