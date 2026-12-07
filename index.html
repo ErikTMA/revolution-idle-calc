@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revolution Idle · Eternity Challenge RP Optimizer</title>
+<style>
+:root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select{display:block;width:100%;margin-top:5px}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:last-child,td:last-child{text-align:left}td:not(:first-child):not(:last-child){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">Revolution Idle / Eternity Laboratory</div><h1>Research Point Optimizer</h1><p>Calculate a starting build, then refine it against your actual challenge score.</p></header>
+<section class="form" aria-label="Challenge settings">
+<label>Available RP after respec<input id="rp" type="number" min="0" max="1000000" step="1" value="358"></label>
+<label>Eternity Challenge<select id="ec"></select></label>
+<label>Difficulty<select id="difficulty"></select></label>
+<div id="settingsError" class="error" role="status" hidden></div>
+</section>
+<div class="columns" id="results">
+<section aria-labelledby="buildTitle">
+<div class="row spread"><h2 id="buildTitle">Allocation</h2><span id="status" class="status"></span></div>
+<div id="handicap"></div>
+<div id="allocation" class="alloc"></div>
+<div class="row"><input id="build" readonly aria-label="Copyable build"><button id="copy" class="primary" type="button">Copy build</button></div>
+<p id="why"></p><small id="copyStatus" role="status"></small>
+</section>
+<section aria-labelledby="searchTitle">
+<h2 id="searchTitle">In-game score search</h2>
+<p id="instructions">Respec and test each suggested build from a comparable challenge start. Keep the starting progression, autobuy settings, game speed and test duration fixed. Enter the peak Score, for example <code>e245810</code>. If a run clears the challenge, you can stop testing.</p>
+<div id="probe"></div>
+<form id="scoreForm">
+<label>Peak Score for the suggested build<input id="score" placeholder="e245810" autocomplete="off"></label>
+<div class="row" style="margin-top:9px"><button class="primary">Record score</button><button type="button" id="skip">Skip build</button></div>
+</form>
+<p id="feedback" role="status"></p>
+<details id="history"><summary>Trial history</summary><div id="trials"></div><button type="button" id="undo">Undo last trial</button></details>
+</section>
+</div>
+<section id="overview">
+<h2>All challenges at this RP</h2><p id="overviewNote"></p>
+<div class="scroll"><table><thead><tr><th>Challenge</th><th title="IP Gain">IP</th><th title="Ascend Power">Ascend</th><th title="Star Base Multiplier">Star</th><th title="EP Gain">EP</th><th title="Generator Power Exponent">Gen</th><th title="Common Exponent">Common</th><th>Evidence</th></tr></thead><tbody id="all"></tbody></table></div>
+</section>
+<details class="panel" id="model"><summary>Optional starting-build calibration</summary>
+<p>These values change the exponent seed. Enter the effective free levels and snapshot values for the selected challenge only. Use zero paid RP and read values inside the challenge with the handicap already applied.</p>
+<div class="form" id="calibration">
+<label>Free levels per Lab upgrade<input type="number" id="free" min="0" max="1000000" step="1" value="0"></label>
+<label>Common exponent before paid RP<input type="number" id="common" min="0" step="any" placeholder="Normalized default"></label>
+<label>Generator power (log₁₀)<input type="number" id="gp" min="0" step="any" placeholder="Normalized default"></label>
+<label>Base score multiplier (log₁₀)<input type="number" id="base" min="0" step="any" placeholder="Normalized default"></label>
+<label>Generator exponent gain per paid RP<input type="number" id="genRate" min="0" step="any" placeholder="From handicap and Lab formula"></label>
+<label>Common exponent gain per paid RP, below softcap<input type="number" id="commonRate" min="0" step="any" placeholder="From handicap and Lab formula"></label>
+</div>
+<p>The base score multiplier includes the existing generator contribution. Enter its log before applying the common exponent. A value shown as 1e350 has log₁₀ 350. Leave fields blank if you cannot obtain them reliably.</p>
+</details>
+<details class="panel"><summary>Model, mechanics and research sources</summary>
+<p><strong>Documented upgrade effects.</strong> At effective level n, IP Gain is 4ⁿ, Ascend Power is ×(1 + .25n), Star Base is ×(1 + .15n), EP Gain is ×(1 + .5n), Generator Power Exponent adds .02n and Common Exponent adds .01n before its level-500 softcap. Free levels may come from Animals, EC milestones and EC7 rewards, DU3, the Dilation Tree and Aquarius. The trial search incorporates whatever effects the game actually applies at your progression.</p>
+<p><strong>Starting-build model.</strong> The wiki documents income per revolution as the base multiplier raised to the common exponent. The seed models a fixed snapshot as <code>log₁₀(income/rev) = (B + log₁₀(GP) × ΔG) × (C + ΔC)</code>. Here B and C include your zero-paid-RP bonuses if supplied. Uncalibrated values use 1 for the starting log multiplier, log₁₀(GP), and common exponent, then add modeled free-level effects and apply the relevant exponent penalty. The optimizer solves for the integer maximum of this piecewise quadratic over every possible 5/6 split by testing the break point, interval endpoints and the nearest integers to each stationary point. Common growth above 500 total levels uses a flat lower-bound approximation in the seed. The seed omits generator softcap curvature, purchase and reset feedback, and EC10's changing Dilation state. A guide reports an e1000 generator-multiplier softcap during Dilation. The run search measures both softcaps directly through their effect on Score.</p>
+<p><strong>Measured search.</strong> The first rounds compare the seed, endpoint builds and mixed builds with RP in every enabled upgrade. Once measured, the best build is compared to pairwise RP transfers of decreasing size down to one RP. An improvement restarts the search around the new best. The result is the highest recorded score. A finished search can establish a tested one-transfer neighborhood; a global optimum would require the full game simulation or exhaustive trials.</p>
+<p><strong>Handicaps.</strong> EC3, EC7 and EC9 remove the relevant paths. EC4 and EC2 affect the exponent model. The probe order gives less priority to the penalized Ascend Power path in EC5 and IP path in EC8. EC1 changes laps over the test window, EC6 removes promotion/prestige bonuses and EC10 changes multiple Dilation penalties. The measured search ranks those builds within the actual handicap. Difficulty also selects the documented Score target. D6 uses the outside-Insane-Trial-4 settings.</p>
+<p><strong>Sources.</strong> Official wiki pages document the formulas and handicaps. The Dilation guide links an AngelCat spreadsheet and gives context-specific lab tables for EP, Supernova and Dilation runs. Community reports give different splits across stages. I found a public Dilation Tree calculator and references to a Stardust calculator, but no accessible game source or validated general EC simulator.</p>
+<ul>
+<li><a href="https://revolutionidle.wiki.gg/wiki/Laboratory">Laboratory</a> · <a href="https://revolutionidle.wiki.gg/wiki/Eternity_Challenges">Eternity Challenges</a> · <a href="https://revolutionidle.wiki.gg/wiki/Revolution">Revolution</a> · <a href="https://revolutionidle.wiki.gg/wiki/Infinity">Infinity</a> · <a href="https://revolutionidle.wiki.gg/wiki/Dilation">Dilation</a></li>
+<li><a href="https://revolutionidle.wiki.gg/wiki/Guide:Dilation">Official wiki Dilation guide and linked spreadsheets</a> · <a href="https://revolutionidle.wiki.gg/wiki/Stars">Stars and linked Stardust calculator</a> · <a href="https://github.com/Cubecrafter-Code/RevolutionIdle_DTP_Calculator">Dilation Tree calculator source</a></li>
+<li><a href="https://steamcommunity.com/sharedfiles/filedetails?id=3573607917">Steam community Laboratory guide</a> · <a href="https://www.reddit.com/r/RevolutionIdle/comments/1ibtmq2">Reddit: Lab point spending</a> · <a href="https://www.reddit.com/r/RevolutionIdle/comments/1i0tzsb">Reddit: Help with lab</a></li>
+</ul>
+</details>
+<footer><small>Runs locally. Trial history and calibration are stored by challenge, difficulty and RP in this browser when local storage is available.</small></footer>
+</main>
+<script>
+'use strict';
+const names = ['IP Gain','Ascend Power','Star Base Multiplier','EP Gain','Generator Power Exponent','Common Exponent'];
+const challenges = [
+ ['Lap speed', [30000,30000,30000,30000,30000,1e15], [20,128,512,2000,7500,'1e236'], 'divide'],
+ ['Common exponent', [150,142,240,13000,5600,5e10], [.5,.4,.3,.2,.1,.001], 'multiply'],
+ ['Stars', [12000,18000,30000,40000,50000,1.5e13], null, 'disabled'],
+ ['Generator exponent', [15000,25000,50000,60000,70000,1.5e13], [10,15,20,30,50,1e10], 'divide'],
+ ['Ascension power', [60000,70000,80000,150000,200000,8.7e13], [.1,.07,.05,.03,.01,.001], 'power'],
+ ['Promotion and prestige bonuses', [80000,120000,200000,400000,750000,3.33e15], null, 'disabled'],
+ ['Laboratory RP upgrades', [100000,120000,150000,200000,250000,2.66e14], null, 'disabled'],
+ ['IP gain', [160000,200000,250000,250000,180000,6.2e15], [.05,.04,.03,.02,.01,.001], 'power'],
+ ['Generator multipliers', [210000,225000,300000,450000,700000,5.8e15], null, 'disabled'],
+ ['Dilation debuffs', [6,10,100,308,1000,5.6e15], [3,3,3,3,3,null], 'dilation']
+];
+const zero = () => names.map(() => 0);
+const format = value => value.toLocaleString('en-US', {maximumFractionDigits: 4});
+const scoreFmt = log => log < 6 ? format(10 ** log) : log === 6 ? '1,000,000' : log >= 1e10 ? 'e' + log.toExponential() : 'e' + format(log);
+const allocationKey = build => build.join(',');
+const spend = (index, amount) => zero().map((value, i) => i === index ? amount : value);
+const activeUpgrades = ec => ec === 7 ? [] : names.map((_, i) => i).filter(i => !(ec === 3 && i === 2) && !(ec === 9 && i === 4));
+function handicap(ec, difficulty) {
+ const [label,,values,kind] = challenges[ec - 1];
+ const value = values?.[difficulty - 1];
+ if (kind === 'disabled') return label + ' disabled';
+ if (kind === 'dilation') return value === null ? label + ' · D6 outside IT4' : label + ' raised to ^' + value;
+ const operators = {divide:' ÷', multiply:' ×',power:' ^'};
+ return label + operators[kind] + (typeof value === 'number' ? format(value) : value);
+}
+function exponentSeed(rp, ec, difficulty, cfg = {}) {
+ if (ec === 7) return zero();
+ if (ec === 9) return spend(5, rp);
+ const free = cfg.free ?? 0;
+ const cPenalty = ec === 2 ? challenges[1][2][difficulty - 1] : 1;
+ const gPenalty = ec === 4 ? challenges[3][2][difficulty - 1] : 1;
+ const genSlope = (cfg.gp ?? 1) * (cfg.genRate ?? .02 / gPenalty);
+ const base = cfg.base ?? 1 + free * genSlope;
+ const common = cfg.common ?? (1 + .01 * Math.min(free, 500)) * cPenalty;
+ const commonSlope = cfg.commonRate ?? .01 * cPenalty;
+ const softcap = Math.max(0, 500 - free);
+ const breakAt = Math.max(0, rp - softcap);
+ const candidate = new Set([0, rp, breakAt]);
+ if (genSlope > 0 && commonSlope > 0) {
+  const peak = (genSlope * (common + commonSlope * rp) - base * commonSlope) / (2 * genSlope * commonSlope);
+  if (Number.isFinite(peak)) {
+   candidate.add(Math.max(breakAt, Math.min(rp, Math.floor(peak))));
+   candidate.add(Math.max(breakAt, Math.min(rp, Math.ceil(peak))));
+  }
+ }
+ let best = 0, bestScore = -Infinity;
+ for (const gen of candidate) {
+  const utility = (base + genSlope * gen) * (common + commonSlope * Math.min(rp - gen, softcap));
+  if (utility > bestScore || (utility === bestScore && gen < best)) {
+   bestScore = utility;
+   best = gen;
+  }
+ }
+ const build = spend(4, best);
+ build[5] = rp - best;
+ return build;
+}
+function bestTrial(trials) {
+ return trials.reduce((best, trial) => trial.log !== null && (!best || trial.log > best.log) ? trial : best, null);
+}
+function transfer(build, from, to, count) {
+ const result = build.slice();
+ const moved = Math.min(count, result[from]);
+ result[from] -= moved;
+ result[to] += moved;
+ return result;
+}
+function nextProbe(rp, ec, difficulty, seed, trials) {
+ const active = activeUpgrades(ec);
+ if (!active.length || rp === 0) return null;
+ const seen = new Set(trials.map(trial => allocationKey(trial.build)));
+ const best = bestTrial(trials);
+ const untested = build => !seen.has(allocationKey(build));
+ const start = [seed, spend(5,rp)];
+ if (active.includes(4)) {
+  start.push(spend(4,rp));
+  const move = Math.max(1, Math.round(rp / 5));
+  start.push(transfer(seed,4,5,move), transfer(seed,5,4,move));
+ }
+ const probes = active.filter(i => i < 4);
+ const probeStrength = i => {
+  if (ec === 5 && i === 1) return challenges[4][2][difficulty - 1];
+  if (ec === 8 && i === 0) return challenges[7][2][difficulty - 1];
+  return 1;
+ };
+ probes.sort((a,b) => probeStrength(b) - probeStrength(a));
+ const order = seed[4] > seed[5] ? [4,5] : [5,4];
+ for (const i of probes) {
+  const donor = order[0];
+  const size = Math.max(1, Math.round(rp / (probeStrength(i) < .05 ? 10 : 4)));
+  start.push(transfer(seed,donor,i,size));
+ }
+ const blended = zero();
+ for (const i of active) blended[i] = Math.floor(rp / active.length);
+ blended[order[0]] += rp % active.length;
+ start.push(blended);
+ for (const i of probes) start.push(spend(i,rp));
+ const first = start.find(untested);
+ if (first) return {build:first, label:'Initial exploration'};
+ if (!best) return null;
+ for (let step = Math.max(1, Math.floor(rp / 4)); step >= 1; step = Math.floor(step / 2)) {
+  for (const from of active) {
+   if (!best.build[from]) continue;
+   for (const to of active) {
+    if (to === from) continue;
+    const candidate = transfer(best.build,from,to,step);
+    if (untested(candidate)) return {build:candidate,label:'Refinement · transfer ' + Math.min(step,best.build[from]) + ' RP'};
+   }
+  }
+ }
+ return null;
+}
+function parseScore(input) {
+ const raw = input.trim().toLowerCase().replaceAll(',','').replaceAll(' ','');
+ const number = '(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+ const match = raw.match(new RegExp('^(' + number + ')?e(' + number + '(?:e[+-]?\\d+)?)$'));
+ let log;
+ if (match) log = Math.log10(match[1] === undefined ? 1 : Number(match[1])) + Number(match[2]);
+ else if (new RegExp('^' + number + '$').test(raw)) log = Math.log10(Number(raw));
+ return Number.isFinite(log) ? log : null;
+}
+const el = id => document.getElementById(id);
+const configs = ['free','common','gp','base','genRate','commonRate'];
+const storageKey = 'revolution-idle-rp-optimizer-v1';
+let data = {};
+try { data = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
+function persist() {
+ try { localStorage.setItem(storageKey,JSON.stringify(data)); } catch {}
+}
+const caseKey = (rp,ec,d) => [rp,ec,d].join('/');
+const emptyCase = () => ({config:{}, trials:[]});
+function settings() {
+ const rp = el('rp').valueAsNumber;
+ const ec = Number(el('ec').value);
+ const d = Number(el('difficulty').value);
+ return {rp, ec, d, key:caseKey(rp,ec,d)};
+}
+const validRP = rp => Number.isInteger(rp) && rp >= 0 && rp <= 1000000;
+let probe = null;
+let shownKey;
+function setText(id,value) { el(id).textContent = value; }
+function render() {
+ const {rp,ec,d,key} = settings();
+ const invalid = !validRP(rp);
+ for (const id of ['results','overview','model']) el(id).hidden = invalid;
+ el('settingsError').hidden = !invalid;
+ if (invalid) {
+  setText('settingsError','Enter a whole number from 0 to 1,000,000 RP.');
+  return;
+ }
+ const current = data[key] || emptyCase();
+ const locked = ec === 7 || rp === 0;
+ el('model').hidden = locked || ec === 9;
+ if (shownKey !== key) {
+  el('score').value = '';
+  setText('feedback','');
+  setText('copyStatus','');
+  for (const id of configs) el(id).value = current.config[id] ?? '';
+  if (!current.config.free) el('free').value = '0';
+  shownKey = key;
+ }
+ const seed = exponentSeed(rp,ec,d,current.config);
+ const best = bestTrial(current.trials);
+ const target = challenges[ec-1][1][d-1];
+ const build = best?.build || seed;
+ probe = nextProbe(rp,ec,d,seed,current.trials);
+ setText('status',ec === 7 ? 'Verified tie · Lab disabled' : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : 'Model seed · provisional');
+ el('status').classList.toggle('verified',locked);
+ setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
+ el('allocation').replaceChildren(...build.map((points,i) => {
+  const tile = document.createElement('div');
+  const number = document.createElement('strong');
+  number.textContent = format(points);
+  tile.append(number,names[i]);
+  return tile;
+ }));
+ const ratio = build[4] && build[5] ? format(build[4]) + ':' + format(build[5]) : build[4] ? 'Gen only' : build[5] ? 'Common only' : 'neither';
+ el('build').value = 'EC' + ec + '-D' + d + ' | RP [IP, Asc, Star, EP, Gen, Common] = ' + build.join(' / ') + (ec === 7 ? ' | ' + rp + ' unspent' : '');
+ setText('why',ec === 7 ? 'All allocations tie because Laboratory upgrades are disabled. Keep ' + format(rp) + ' RP unspent or retain your existing build.' :
+  rp === 0 ? 'There are no paid levels to distribute.' :
+  best ? 'Best recorded Score ' + scoreFmt(best.log) + (best.log >= target ? ' · target reached.' : ' · ' + format(target-best.log) + ' log₁₀ orders below target.') + ' Gen/Common: ' + ratio + '.' :
+  (ec === 9 ? 'Generators do not contribute their multiplier here. Common is the starting candidate.' : 'This split maximizes the fixed-snapshot exponent model.') + ' Gen/Common: ' + ratio + '. Use score trials to evaluate the other enabled upgrades.');
+ el('instructions').hidden = locked;
+ el('scoreForm').hidden = !probe;
+ el('history').hidden = locked || current.trials.length === 0;
+ el('undo').disabled = current.trials.length === 0;
+ setText('probe', locked ? 'No allocation trials needed.' : probe ? probe.label + ' · ' + probe.build.join(' / ') :
+  best ? 'No untested search moves remain around the best build. Skipped trials may leave gaps.' : 'No scored runs. Undo a skipped trial to revisit it.');
+ el('probe').className = 'probe';
+ const records = document.createElement('ol');
+ for (const t of current.trials) {
+  const item = document.createElement('li');
+  item.textContent = t.build.join(' / ') + ' · ' + (t.log === null ? 'skipped' : scoreFmt(t.log));
+  records.append(item);
+ }
+ el('trials').replaceChildren(records);
+ setText('overviewNote','Difficulty ' + d + ' · ' + format(rp) + ' RP. Select any row to refine its allocation.' + (d === 6 ? ' D6 requires Insane Trial 4.' : ''));
+ el('all').replaceChildren(...challenges.map(([label],index) => {
+  const id = index + 1;
+  const entry = data[caseKey(rp,id,d)] || emptyCase();
+  const measured = bestTrial(entry.trials);
+  const row = document.createElement('tr');
+  row.classList.toggle('active',id === ec);
+  const btn = document.createElement('button');
+  btn.textContent = 'EC' + id;
+  btn.title = label;
+  btn.setAttribute('aria-label','EC' + id + ' · ' + label);
+  if (id === ec) btn.setAttribute('aria-current','true');
+  btn.onclick = () => { el('ec').value = id; render(); };
+  row.insertCell().append(btn);
+  for (const amount of measured?.build || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
+  row.insertCell().textContent = id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : 'Model seed';
+  return row;
+ }));
+}
+function saveTrial(log) {
+ if (!probe) return;
+ const {key} = settings();
+ const entry = data[key] ||= emptyCase();
+ entry.trials.push({build:probe.build,log});
+ persist();
+ el('score').value = '';
+ setText('feedback',log === null ? 'Trial skipped.' : 'Recorded ' + scoreFmt(log) + '.');
+ render();
+}
+for (const [i,[label]] of challenges.entries()) el('ec').add(new Option('EC' + (i+1) + ' · ' + label,i+1));
+for (let d=1;d<=6;d++) el('difficulty').add(new Option('D' + d,d));
+for (const id of ['rp','ec','difficulty']) el(id).addEventListener('input',render);
+for (const id of configs) el(id).addEventListener('input',() => {
+ const field = el(id);
+ if (!field.validity.valid || field.valueAsNumber > 1e100) return;
+ const {key} = settings();
+ const entry = data[key] ||= emptyCase();
+ if (field.value === '') delete entry.config[id];
+ else entry.config[id] = field.valueAsNumber;
+ persist();
+ render();
+});
+el('scoreForm').onsubmit = event => {
+ event.preventDefault();
+ const log = parseScore(el('score').value);
+ if (log === null) {
+  setText('feedback','Enter a positive score, such as 1.24e5000 or e1e15.');
+  return;
+ }
+ saveTrial(log);
+};
+el('skip').onclick = () => saveTrial(null);
+el('undo').onclick = () => {
+ data[settings().key]?.trials.pop();
+ persist();
+ setText('feedback','Most recent trial removed.');
+ render();
+};
+el('copy').onclick = async () => {
+ const field = el('build');
+ try {
+  await navigator.clipboard.writeText(field.value);
+  setText('copyStatus','Copied.');
+ } catch {
+  field.focus();
+  field.select();
+  setText('copyStatus',document.execCommand('copy') ? 'Copied.' : 'Build selected. Press Ctrl+C or Cmd+C.');
+ }
+};
+render();
+</script>
+</body>
+</html>

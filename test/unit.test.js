@@ -1,0 +1,96 @@
+// Runs the page script in a minimal DOM stub and checks the optimizer logic.
+// Usage: node test/unit.test.js
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+class Element {
+ constructor(value = '') {
+  this.value = value;
+  this.children = [];
+  this.events = {};
+  this.classList = {toggle() {}};
+  this.validity = {valid:true};
+ }
+ get valueAsNumber() { return this.value === '' ? NaN : Number(this.value); }
+ add(option) { if (!this.children.length) this.value = option.value; this.append(option); }
+ append(...children) { this.children.push(...children); }
+ replaceChildren(...children) { this.children = children; }
+ addEventListener(event, callback) { this.events[event] = callback; }
+ insertCell() { const e = new Element(); this.append(e); return e; }
+ setAttribute() {}
+}
+const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Element()]));
+elements.get('rp').value = '358';
+const storage = new Map();
+const context = {assert, Option:class {constructor(text,value){this.text=text;this.value=value;}}, document:{getElementById:id=>elements.get(id),createElement:()=>new Element()}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
+vm.runInNewContext(html.match(/<script>([\s\S]+)<\/script>/)[1] + `
+assert.equal(el('all').children.length,10);
+assert.match(el('build').value,/204 \\/ 154/);
+assert.equal(parseScore('1.24e5000'),5000+Math.log10(1.24));
+assert.equal(parseScore('e1e15'),1e15);
+assert.equal(parseScore('e245,810'),245810);
+assert.equal(parseScore('0'),null);
+el('score').value = 'e10000';
+el('scoreForm').onsubmit({preventDefault(){}});
+assert.match(el('status').textContent,/Measured/);
+assert.equal(data['358/1/1'].trials[0].log,10000);
+el('undo').onclick();
+assert.match(el('status').textContent,/Model seed/);
+el('ec').value=7;
+el('ec').events.input();
+assert.match(el('build').value,/358 unspent/);
+assert.equal(el('scoreForm').hidden,true);
+el('ec').value=4;
+el('difficulty').value=5;
+el('difficulty').events.input();
+assert.match(el('handicap').textContent,/÷50/);
+assert.match(el('build').value,/0 \\/ 358/);
+el('rp').value='-1';
+el('rp').events.input();
+assert.equal(el('settingsError').hidden,false);
+el('rp').value='0';
+el('rp').events.input();
+assert.match(el('status').textContent,/zero budget/);
+for (let t=0;t<500;t++) {
+ const rp=(t*137)%1000;
+ const ec=[1,2,4,5,8,10][t%6];
+ const d=1+t%6;
+ const free=(t*61)%900;
+ const cfg={free,base:1+(t%19),gp:.3+(t%11),common:1+(t%8)};
+ const gRate=.02*cfg.gp/(ec===4?challenges[3][2][d-1]:1);
+ const cRate=.01*(ec===2?challenges[1][2][d-1]:1);
+ const score=g=>(cfg.base+gRate*g)*(cfg.common+cRate*Math.min(rp-g,Math.max(0,500-free)));
+ const build=exponentSeed(rp,ec,d,cfg);
+ assert.equal(build.reduce((a,b)=>a+b),rp);
+ for(let g=0;g<=rp;g++) assert.ok(score(build[4])>=score(g)-1e-10);
+}
+for (let ec=1;ec<=10;ec++) {
+ for(let d=1;d<=6;d++){
+  const rp=25;
+  const seed=exponentSeed(rp,ec,d);
+  const runs=[];
+  let next;
+  while((next=nextProbe(rp,ec,d,seed,runs))) {
+   assert.equal(next.build.reduce((a,b)=>a+b),rp);
+   assert.ok(next.build.every((x,i)=>x>=0 && Number.isInteger(x) && (!x || activeUpgrades(ec).includes(i))));
+   // Synthetic score rewards IP, Ascend, Stars and EP, including their interaction.
+   const [ip,asc,star,ep]=next.build;
+   runs.push({build:next.build,log:ip+asc*2+star*3+ep*4+ep*ip});
+   assert.ok(runs.length<10000);
+  }
+  if(ec!==7) {
+   for(const i of activeUpgrades(ec)) assert.ok(runs.some(r=>r.build[i]===rp));
+   const best=bestTrial(runs);
+   for(const from of activeUpgrades(ec)){
+    if(!best.build[from]) continue;
+    for(const to of activeUpgrades(ec)) if(from!==to) {
+     assert.ok(runs.some(r=>allocationKey(r.build)===allocationKey(transfer(best.build,from,to,1))));
+    }
+   }
+  }
+ }
+}
+`,context);
+console.log('Passed DOM workflow, 500 brute-force proxy comparisons and all 60 measured search contexts.');
