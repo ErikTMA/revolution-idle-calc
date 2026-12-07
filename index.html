@@ -154,6 +154,10 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="duPlan">Plan DP spending</button></div>
 <div id="duOut" role="status"></div>
 <div class="scroll"><table class="num" id="duPlanWrap" hidden><thead><tr><th>Upgrade</th><th>Levels</th><th>Cost (DP)</th><th>DP income</th><th>EP per second</th><th>Lab Points per second</th></tr></thead><tbody id="duPlanTable"></tbody></table></div>
+<h3>Dilation Tree</h3>
+<p>Tree points cost DP (the first e27 DP, then much more). This counts how many more points your DP buys, then places every free point, one at a time, on the node with the largest simulated gain: DP income after your next Dilated run, EP per second and Lab Points per second, after one hour of passive Eternities from Middle-2. A node opens once the node before it on its branch (the Center for the first ones) has a level; each goes to level 5. A tree respec refunds every point but also resets your DP and banked Score, so this plan only adds points.</p>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="treePlan">Plan tree points</button></div>
+<div id="treeOut" role="status"></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -908,7 +912,7 @@ function renderDil() {
  el('dilPlan').disabled = !on || simBusy;
  if (!on) {
   setText('dilInfo', imported ? 'This save was imported before Dilation tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
-  el('dilNow').replaceChildren(); el('duTableWrap').hidden = true; setText('dilStatus', ''); return;
+  el('dilNow').replaceChildren(); el('duTableWrap').hidden = true; setText('dilStatus', ''); renderDU(); renderTree(); return;
  }
  const p = imported.profile, d = RISim.dilationState(p);
  const animals = Math.max(p.maxAnimals || 0, p.animals.length), comp = p.ecDone.reduce((a, b) => a + b, 0);
@@ -918,7 +922,7 @@ function renderDil() {
   'While Dilated, the common exponent, generator and star exponents, ascension power, lap speed and IP gain are penalized; EC10 applies the same penalties cubed without Dilating you. Dilation Upgrade 1 weakens all of them.');
  const lines = [
   'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? numText(d.maxScoreL) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
-  'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
+  (d.etersPerSec > 0 ? 'Passive Eternities (Middle-2): ' + format(Math.round(d.etersPerSec * 3600)) + ' per hour. ' : '') + 'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
  ];
  el('dilNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
  el('duTableWrap').hidden = false;
@@ -927,6 +931,7 @@ function renderDil() {
   for (const v of ['DU' + (i + 1) + ' · ' + name, format(d.du[i]), duEffectText(i, d), numText(RISim.duCostL(i, d.du[i] + 1)) + ' DP']) tr.insertCell().textContent = v;
   return tr;
  }));
+ renderDU(); renderTree();
  if (simBusy) return;
  const r = data['dil/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.dil;
  if (!r) { el('dilOut').replaceChildren(); return; }
@@ -937,11 +942,43 @@ function renderDil() {
   (r.exit ? ' Leave after about ' + timeText(r.exit.time) + ' (Score ' + numText(r.exit.scoreL) + ', ' + dpText(r.exit.dpL) + ' DP per second): staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') :
   'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second. A Dilated run only pays once your build or Dilation Upgrades improve.';
  el('dilOut').replaceChildren(a, b);
- renderDU();
 }
+function renderTree() {
+ const on = !!imported && !!imported.profile?.dil;
+ el('treePlan').disabled = !on || simBusy;
+ if (simBusy) return;
+ const r = on && data['tree/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.tree;
+ if (!r) { el('treeOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ if (!r.unlocked) line('The Dilation Tree is still locked (50 Eternity Challenge completions). The plan below previews it.');
+ line(r.buy ? 'Buy ' + r.buy + ' tree point' + (r.buy > 1 ? 's' : '') + ' for ' + dpText(r.buyCostL) + ' DP.' :
+  'Your ' + dpText(r.dpL) + ' DP does not buy another tree point' + (r.nextCostL !== null ? ' (next costs ' + dpText(r.nextCostL) + ' DP).' : '; all 65 are bought.'));
+ if (!r.steps.length) line(r.free ? 'No node is open for a point.' : 'No free tree points to place.', 'best');
+ else {
+  line('Place ' + r.steps.length + ' point' + (r.steps.length > 1 ? 's' : '') + ': ' + duGainText(r.total) + ' in total.', 'best');
+  const ol = document.createElement('ol');
+  for (const st of r.steps) {
+   const li = document.createElement('li');
+   li.textContent = st.node + ' → level ' + st.level + ' (' + RISim.TREE_INFO[st.node] + '): ' + duGainText(st) + (st.node === 'Middle-2' && st.etersPerSec ? ', ' + format(Math.round(st.etersPerSec * 3600)) + ' Eternities per hour' : '') + '.';
+   ol.append(li);
+  }
+  nodes.push(ol);
+  const L = r.levels;
+  line('Tree after the plan (loadout text): C' + L.c + ';T' + L.t.join(',') + ';M' + L.m.join(',') + ';B' + L.b.join(',') + '. Loading a loadout counts as a respec, so buy the points by hand.');
+ }
+ el('treeOut').replaceChildren(...nodes);
+}
+el('treePlan').onclick = () => withBusy(async () => {
+ const key = 'tree/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value;
+ const r = await runJob({ kind: 'tree', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, cap: Number(el('dilCap').value) },
+  q => setText('treeOut', 'Simulating tree points · ' + q.done + ' of ' + q.total));
+ (data[key] ||= emptyCase()).tree = r;
+ persist();
+});
 function renderDU() {
  const on = !!imported && !!imported.profile?.dil;
  el('duPlan').disabled = !on || simBusy;
+ if (simBusy) return;
  const r = on && data['du/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.du;
  el('duPlanWrap').hidden = !r || !r.options.length;
  if (!r) { el('duOut').replaceChildren(); el('duPlanTable').replaceChildren(); return; }
@@ -975,7 +1012,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1048,6 +1085,7 @@ function nextExtras(n) {
   'Lab: the next Lab level (' + names[n.labNext.upgrade] + ', ' + scoreFmt(Math.floor(n.labNext.costL * 100) / 100) + ' EP) takes about ' + timeText(n.labNext.time) + ' of farming.');
  if (n.dilation && n.action.kind !== 'dilation') out.push(n.dilation.improves ? 'Dilation: a Dilated run would raise DP income from ' + dpText(n.dilation.dpNowL) + ' to ' + dpText(n.dilation.dpAfterL) + ' per second (less than double, so not first).' :
   'Dilation: a Dilated run would not beat your banked Score yet.');
+ if (n.tree) { const t = n.tree.steps[0]; out.push('Dilation Tree: ' + (n.tree.buy ? 'buy ' + n.tree.buy + ' tree point' + (n.tree.buy > 1 ? 's' : '') + ', then ' : '') + 'put the next point in ' + t.node + ' (' + RISim.TREE_INFO[t.node] + '): ' + duGainText(t) + '. See the Dilation tab for the rest.'); }
  if (n.spend && n.spend.best) { const b = n.spend.best; out.push('Spend Dilation Points: ' + b.levels + ' levels of DU' + b.du + ' (' + RISim.DU_INFO[b.du - 1] + '), ' + duGainText(b) + '.'); }
  return out;
 }

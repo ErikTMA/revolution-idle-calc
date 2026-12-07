@@ -1193,7 +1193,7 @@ function dilationState(p) {
   const q = eff.du1;
   const pen = { power: 24 / q + 1, genExp: 999 / q + 1, starExp: 99 / q + 1, asc: 1 - .9 ** q, lap1: 1 - .9 ** q, lap2: 9 / q + 1, ip: 1 - .99 ** q };
   const ec10 = EC_REWARD[9][Math.min((p.ecDone || [])[9] || 0, 5)];
-  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3, freeRP: Math.floor(eff.du3 + tree.bot2),
+  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3, etersPerSec: tree.mid2, freeRP: Math.floor(eff.du3 + tree.bot2),
     dpMultL: eff.du2L + L(ec10) + L(tree.center) + tree.top2L + tree.bot3L, unlocked: (p.maxAnimals || (p.animals || []).length) >= 81,
     treeUnlocked: (p.ecDone || []).reduce((x, y) => x + y, 0) >= 50, maxScoreL: d.maxScoreL ?? NEG, dpL: d.dpL ?? NEG, dtpBought: d.dtpBought || 0, dtpSpent: d.dtpSpent || 0 };
 }
@@ -1240,20 +1240,68 @@ function duAffordable(i, lv, dpL) {
   while (n < 100000) { const t = lAdd(tot, duCostL(i, lv + n + 1)); if (t > dpL) break; tot = t; n++; }
   return { n, costL: tot };
 }
+const delta = (a, b) => a === NEG && b === NEG ? 0 : a - b;
+// One hour of passive Eternities (Dilation Tree Middle-2) added to the Eternity count; it feeds the Σ milestones and bonuses.
+const PASSIVE_HORIZON = 3600;
+// DP income after the next Dilated run (fixed RP build), EP per second of the player's farming setup, Lab Points per second
+function measureDil(q, settings, cap, rpD) {
+  const d0 = dilationState(q);
+  if (d0.etersPerSec > 0) q = { ...q, eternities: (q.eternities || 0) + Math.floor(d0.etersPerSec * PASSIVE_HORIZON) };
+  const d = dilationState(q);
+  const run = simulate({ ...q, ec: 0, target: 'score', dilated: true, rp: rpD }, { ...settings, maxTime: cap, stopOnStall: false });
+  const f = farmNow(q, settings);
+  return { dpL: dpIncomeL(d, Math.max(d.maxScoreL, run.scoreL)), epL: f ? f.rateL : NEG,
+    lpL: q.lab && q.lab.levels[0] ? lpRateL(q.lab.levels, q.supernova || 0, d) : NEG, etersPerSec: d0.etersPerSec };
+}
+const TREE_NODES = [['c', 0, 'Center'], ['t', 0, 'Top-1'], ['t', 1, 'Top-2'], ['t', 2, 'Top-3'], ['t', 3, 'Top-4'], ['m', 0, 'Middle-1'], ['m', 1, 'Middle-2'],
+  ['m', 2, 'Middle-3'], ['m', 3, 'Middle-4'], ['b', 0, 'Bottom-1'], ['b', 1, 'Bottom-2'], ['b', 2, 'Bottom-3'], ['b', 3, 'Bottom-4']];
+const TREE_INFO = { Center: 'DP gain from unspent AP', 'Top-1': 'Dilation Upgrade 1 strength', 'Top-2': 'DP gain from Eternities', 'Top-3': 'Lower Supernova requirements',
+  'Top-4': 'Boosts the Bottom branch', 'Middle-1': 'Dilation Upgrade 2 strength', 'Middle-2': 'Passive Eternities', 'Middle-3': 'Supernova bonus power', 'Middle-4': 'Boosts the Middle branch',
+  'Bottom-1': 'Dilation Upgrade 3 strength', 'Bottom-2': 'Free RP levels from unspent AP', 'Bottom-3': 'DP gain from Supernovas', 'Bottom-4': 'Boosts the Top branch' };
+const treeLevel = (tr, [k, i]) => k === 'c' ? tr.c : tr[k][i];
+function treeWith(tr, [k, i], add) {
+  const n = { c: tr.c, t: tr.t.slice(), m: tr.m.slice(), b: tr.b.slice() };
+  if (k === 'c') n.c += add; else n[k][i] += add;
+  return n;
+}
+// a node can take a point when it is below level 5 and the node before it on its branch (the Center for the first) has a level
+const treeOpen = (tr, [k, i]) => treeLevel(tr, [k, i]) < 5 && (k === 'c' || (i === 0 ? tr.c > 0 : tr[k][i - 1] > 0));
+// Dilation Tree: how many more tree points the DP buys (65 at most), then places every free point one at a time on the node
+// with the largest simulated gain (DP × EP × Lab, after an hour of passive Eternities).
+function planTree(profile, settings = {}, cap = 600, dilRP, onProgress, maxSteps = 12) {
+  const dil = dilationState(profile);
+  let tr = dil.levels, bought = dil.dtpBought, dp = dil.dpL, buy = 0, buyCostL = NEG;
+  while (bought + buy < 65) { const c = dtpCostL(bought + buy); const t = lAdd(buyCostL, c); if (t > dp) break; buyCostL = t; buy++; }
+  const free = Math.max(0, dil.dtpBought - dil.dtpSpent) + buy;
+  const rpD = dilRP || planDilation(profile, settings, cap).rp;
+  const at = t => ({ ...profile, dil: { ...(profile.dil || {}), tree: t } });
+  let cur = measureDil(at(tr), settings, cap, rpD);
+  const start = cur, steps = [];
+  for (let n = 0; n < Math.min(free, maxSteps); n++) {
+    let best = null;
+    for (const node of TREE_NODES) {
+      if (!treeOpen(tr, node)) continue;
+      const t = treeWith(tr, node, 1), m = measureDil(at(t), settings, cap, rpD);
+      const g = { node: node[2], level: treeLevel(t, node), dDP: delta(m.dpL, cur.dpL), dEP: delta(m.epL, cur.epL), dLP: delta(m.lpL, cur.lpL), etersPerSec: m.etersPerSec, m, t };
+      g.gain = g.dDP + g.dEP + g.dLP;
+      if (!best || g.gain > best.gain) best = g;
+    }
+    if (!best) break;
+    steps.push({ node: best.node, level: best.level, dDP: best.dDP, dEP: best.dEP, dLP: best.dLP, gain: best.gain, etersPerSec: best.etersPerSec });
+    tr = best.t; cur = best.m;
+    if (onProgress) onProgress({ done: n + 1, total: Math.min(free, maxSteps) });
+  }
+  return { free, buy, buyCostL, nextCostL: bought + buy < 65 ? dtpCostL(bought + buy) : null, dpL: dp, steps, start, end: cur, levels: tr,
+    total: { dDP: delta(cur.dpL, start.dpL), dEP: delta(cur.epL, start.epL), dLP: delta(cur.lpL, start.lpL) }, unlocked: dil.treeUnlocked };
+}
+
 // Dilation Point spending: for each upgrade, spend all DP on it and measure three things by simulation:
 // DP income after the next Dilated run (same RP build), EP per second of the player's own farming setup, and Lab
 // Points per second. Gains are log10 factors; the recommendation is the largest combined factor (DP × EP × Lab).
 function planDU(profile, settings = {}, cap = 600, dilRP, onProgress) {
   const dil = dilationState(profile);
   const rpD = dilRP || planDilation(profile, settings, cap).rp;
-  const measure = q => {
-    const d = dilationState(q);
-    const run = simulate({ ...q, ec: 0, target: 'score', dilated: true, rp: rpD }, { ...settings, maxTime: cap, stopOnStall: false });
-    const f = farmNow(q, settings);
-    return { dpL: dpIncomeL(d, Math.max(d.maxScoreL, run.scoreL)), epL: f ? f.rateL : NEG,
-      lpL: q.lab && q.lab.levels[0] ? lpRateL(q.lab.levels, q.supernova || 0, d) : NEG };
-  };
-  const delta = (a, b) => a === NEG && b === NEG ? 0 : a - b;
+  const measure = q => measureDil(q, settings, cap, rpD);
   const base = measure(profile), options = [];
   for (let i = 0; i < 9; i++) {
     const a = duAffordable(i, dil.du[i], dil.dpL);
@@ -1288,6 +1336,11 @@ function decideNext(profile, settings, results, onProgress) {
       spend = planDU(profile, settings, 600, dilation.rp);
     }
   }
+  let tree = null;
+  if (dil.treeUnlocked && dil.unlocked && dilation) {
+    const t = planTree(profile, settings, 600, dilation.rp, null, 1);
+    if (t.steps.length) tree = t;
+  }
   const clear = results.find(r => r.reached) || null;
   const dilGain = dilation && dilation.improves ? (dilation.dpNowL === NEG ? Infinity : dilation.dpAfterL - dilation.dpNowL) : 0;
   let action;
@@ -1295,13 +1348,13 @@ function decideNext(profile, settings, results, onProgress) {
   else if (dilGain >= L(2)) action = { kind: 'dilation', dilation };
   else if (clear) action = { kind: clear.kind, pick: clear };
   else action = { kind: 'farm', farm, labNext };
-  return { action, farm, labNext, dilation, spend, dilGain };
+  return { action, farm, labNext, dilation, spend, tree, dilGain };
 }
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -1310,6 +1363,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'tree') {
+      root.postMessage({ id, result: planTree(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'du') {
       root.postMessage({ id, result: planDU(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'ap') {

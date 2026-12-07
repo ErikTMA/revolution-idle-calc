@@ -150,4 +150,18 @@ assert.equal(S.decideNext(fresh, {}, quick).action.kind, 'ec');
 assert.equal(S.decideNext(fresh, {}, [{ ...quick[0], time: 3000 }]).action.kind, 'dilation');
 assert.equal(S.decideNext(fresh, {}, []).action.kind, 'dilation');
 assert.equal(S.decideNext(base, {}, []).action.kind, 'farm');
+// Dilation Tree: points only go to open nodes, levels stay within 5, free points = unspent + what the DP buys
+const tz = { c: 0, t: [0, 0, 0, 0], m: [0, 0, 0, 0], b: [0, 0, 0, 0] };
+assert.ok(S.treeOpen(tz, ['c', 0]) && !S.treeOpen(tz, ['t', 0]) && S.treeOpen({ ...tz, c: 1 }, ['t', 0]) && !S.treeOpen({ ...tz, c: 1 }, ['t', 1]));
+assert.ok(!S.treeOpen({ ...tz, c: 5 }, ['c', 0]));
+const pt = { ...base, maxAnimals: 81, ecDone: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5], dil: { du: [], maxScoreL: 10, dpL: 52, dtpBought: 2, dtpSpent: 0, tree: tz } };
+const tp = S.planTree(pt, {}, 20);
+assert.equal(tp.buy, 3);   // e27 + e33 + e39 + ... : 3 more points fit in e52 DP, the 4th (e45) does not after the first three
+assert.equal(tp.free, 5);
+assert.equal(tp.steps[0].node, 'Center');
+const lv = tp.levels, lvAll = [lv.c, ...lv.t, ...lv.m, ...lv.b];
+assert.equal(lvAll.reduce((a, b) => a + b, 0), tp.steps.length);
+assert.ok(lvAll.every(x => x <= 5));
+// passive Eternities: Middle-2 gives Eternities per second from the fastest Eternity
+assert.equal(S.dilationState({ ...pt, fastestEter: 2, dil: { ...pt.dil, tree: { ...tz, c: 1, m: [1, 1, 0, 0] } } }).etersPerSec, 5);
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');
