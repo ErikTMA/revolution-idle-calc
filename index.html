@@ -369,10 +369,10 @@ function render() {
  const seed = exponentSeed(rp,ec,d,current.config);
  const best = bestTrial(current.trials);
  const target = challenges[ec-1][1][d-1];
- const sim = imported && current.sim && current.sim.rp.reduce((a,b) => a+b, 0) === rp ? current.sim : null;
+ const sim = imported && current.sim && (ec === 7 || current.sim.rp.reduce((a,b) => a+b, 0) === rp) ? current.sim : null;
  const build = best?.build || sim?.rp || seed;
  probe = nextProbe(rp,ec,d,seed,current.trials);
- setText('status',ec === 7 ? 'Verified tie · Lab disabled' : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : sim ? 'Simulated · fastest found' : 'Model seed · provisional');
+ setText('status',ec === 7 ? (sim ? 'Simulated · RP has no effect' : 'RP has no effect in EC7') : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : sim ? 'Simulated · fastest found' : 'Model seed · provisional');
  el('status').classList.toggle('verified',locked);
  renderSim(current, rp, ec, d);
  if (typeof renderSupernova === 'function') renderSupernova();
@@ -428,10 +428,10 @@ function render() {
   if (id === ec) btn.setAttribute('aria-current','true');
   btn.onclick = () => { el('ec').value = id; el('difficulty').value = rd; render(); };
   row.insertCell().append(btn);
-  const entrySim = imported && entry.sim && entry.sim.rp.reduce((a,b) => a+b, 0) === rp ? entry.sim : null;
+  const entrySim = imported && entry.sim && (id === 7 || entry.sim.rp.reduce((a,b) => a+b, 0) === rp) ? entry.sim : null;
  for (const amount of measured?.build || entrySim?.rp || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
   const status = st && !st.unlocked ? 'Locked (needs EC' + (id - 1) + ' D2) · ' : st && st.finished ? 'Completed D5 · ' : '';
-  row.insertCell().textContent = status + (id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed');
+  row.insertCell().textContent = status + (id === 7 ? 'RP has no effect in EC7' + (entrySim ? '' : ' · not simulated yet') : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed');
  row.insertCell().textContent = entrySim ? simText(entrySim) : '';
   return row;
  }));
