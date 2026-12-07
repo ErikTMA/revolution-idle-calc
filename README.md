@@ -15,6 +15,10 @@ Live: https://rev.home.etma.dk
   to 1 RP). Validation so far: simulating a real player's ordinary Eternity reproduced IP, Infinities, generator
   power and stardust within 0.3% and score within 4%, and a predicted clear of an uncleared challenge (EC6 D3)
   succeeded in the game. Assumes 60 fps and game speed 1; EC10 (Dilation) and Unity-era systems are not modelled.
+- **Supernova plan** (with an imported save). For each next Supernova level, the fastest RP build found by
+  simulating an ordinary Eternity until the Supernova Score requirement, chained level by level (stronger bonuses,
+  higher requirement) until a level is not reachable with the current progression. Assumes auto-Eternity off during the
+  attempt and does not spend the AP that Supernovas give.
 - **Measured · best tested**: builds you tested in game and scored, searched with the probe/transfer method.
 - **Model seed · provisional**: a fixed-snapshot exponent model, `log10(income/rev) = (B + log10(GP)·ΔG) × (C + ΔC)`,
   solved exactly over every Gen/Common split. Used when there is no save and no measurement.

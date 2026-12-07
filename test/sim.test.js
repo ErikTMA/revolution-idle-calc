@@ -45,4 +45,16 @@ const o = S.optimizeRP({ ...base, ec: 3, difficulty: 2 }, { maxTime: 600 }, 120)
 assert.equal(o.rp.reduce((x, y) => x + y, 0), 358);
 assert.equal(o.rp[2], 0);
 assert.ok(o.evaluated.every(e => e.value <= o.value));
-console.log('Passed save parsing, simulator invariants and RP optimizer checks.');
+// Supernova requirements and plan
+assert.equal(S.supernovaReqL(0), 50000);
+assert.equal(S.supernovaReqL(21), 500000);
+assert.equal(S.supernovaReqL(41), 15000000);
+assert.equal(S.supernovaReqL(42), 16500000);
+assert.ok(S.supernovaReqL(100) > S.supernovaReqL(99));
+const snRun = S.simulate({ ...base, ec: 0, target: 'supernova', supernova: 0 }, { maxTime: 600 });
+assert.equal(snRun.goalL, 50000);
+const plan = S.planSupernovas({ ...base, supernova: 0 }, { maxTime: 600 }, 2);
+assert.ok(plan.steps.length >= 1 && plan.steps[0].level === 1);
+for (const st of plan.steps) assert.equal(st.rp.reduce((x, y) => x + y, 0), 358);
+if (plan.steps.length === 2) assert.ok(plan.steps[1].reqL > plan.steps[0].reqL);
+console.log('Passed save parsing, simulator invariants, RP optimizer and Supernova plan checks.');

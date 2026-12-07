@@ -26,11 +26,16 @@ await page.waitForFunction(() => /Fastest build found/.test(document.getElementB
 console.log('   ', await text('#simOut'));
 check(/Simulated/.test(await text('#status')), 'allocation labelled Simulated');
 check(/clears in/.test(await text('#all tr.active td:last-child')), 'overview shows simulated time');
+await page.click('#snPlan');
+await page.waitForFunction(() => document.querySelectorAll('#snOut li').length > 0, null, { timeout: 180000 });
+console.log('   ', (await text('#snOut')).slice(0, 200));
+check(/Supernova \d+ \(Score e/.test(await text('#snOut')), 'Supernova plan listed');
 await page.reload();
 check(/Imported/.test(await text('#profileStatus')), 'import persists after reload');
 await page.selectOption('#ec', '6');
 await page.selectOption('#difficulty', '3');
 check(/Simulated/.test(await text('#status')), 'simulated build persists after reload');
+check(/Supernova \d+ \(Score e/.test(await text('#snOut')), 'Supernova plan persists after reload');
 await page.click('#forgetBtn');
 check(/No save imported/.test(await text('#profileStatus')), 'forget clears imported save');
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join('; ') : ''));

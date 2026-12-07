@@ -37,6 +37,21 @@ const GM_SOFT = [[1000, .1], [1e4, .15], [2e4, .15], [3e4, .2], [4.5e4, .25], [6
   [1.8e5, .3], [2e5, .25], [2.5e5, .2], [3e5, .15], [3.5e5, .1], [5e5, .05]];
 const GM_LOGSOFT = [[1e6, .5], [2e6, .3], [5e6, .2], [1e7, .1], [1e14, .18]];
 
+// Supernova score requirement (log10) for going from level lv to lv+1
+const SN_REQ = [50000, 60000, 70000, 80000, 96000, 108000, 120000, 135000, 150000, 170000, 180000, 190000, 200000, 215000,
+  230000, 250000, 280000, 300000, 330000, 360000, 400000, 500000, 600000, 1000000, 1200000, 1300000, 1500000,
+  1600000, 1750000, 1900000, 2000000, 2200000, 3000000, 3500000, 4000000, 5000000, 6500000, 8000000, 10000000,
+  11000000, 12000000, 15000000];
+function supernovaReqL(lv) {
+  let E = lv < 42 ? SN_REQ[lv] : Math.round(16500000 * 1.1 ** (lv - 42));
+  if (lv >= 100) {
+    E *= 1 + .1 * (lv - 99); E = E ** (1 + .01 * (lv - 99));
+    if (lv > 179) { E *= 1 + .1 * (lv - 179); E = E ** (1 + .015 * (lv - 179)); }
+    E = Math.min(E, 1e256);
+  }
+  return E;
+}
+
 function starCostL(n) {
   if (n < 18) return L(1.001) + 33 + 3 * n;
   if (n < 32) return L(1.001) + 87 + 7 * (n - 18);
@@ -92,7 +107,8 @@ function derive(p) {
   return {
     A, has, sigma, compChallenges, etrMil, aniMil, ecMil, etrMilAmo: count(etrMil), aniMilAmo: count(aniMil), SN, bonusL, free, rpE,
     reward, ec, d, inEC, ach, achBonusL, icDone, ctt, ic9Best: p.ic9Best,
-    penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1, goalL: ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
+    penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1,
+    goalL: p.target === 'supernova' ? supernovaReqL(sn) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
     spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
     eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
   };
@@ -721,17 +737,51 @@ function optimizeRP(profile, settings = {}, budget = 400, onProgress) {
   return { ...best, runs, budgetHit: runs >= budget, evaluated: [...cache.values()] };
 }
 
+// Consecutive Supernovas: each one is a fresh Eternity run at the next level (higher requirement, stronger bonuses).
+// Each Supernova with IP at the Eternity threshold also counts as an Eternity.
+function simulateSupernovas(profile, settings = {}, count = 5, onProgress) {
+  const steps = [];
+  let lv = profile.supernova, eternities = profile.eternities, total = 0;
+  for (let k = 0; k < count; k++) {
+    const res = simulate({ ...profile, ec: 0, target: 'supernova', supernova: lv, eternities }, { maxTime: 3600, ...settings });
+    total += res.time;
+    steps.push({ level: lv + 1, reqL: res.goalL, reached: res.reached, time: res.time, total, scoreL: res.scoreL });
+    if (onProgress) onProgress({ steps });
+    if (!res.reached) break;
+    lv++; eternities++;
+  }
+  return { steps, total };
+}
+
+// Supernova plan: for each next level, the fastest RP build found by simulation; stops at the first level the
+// current progression cannot reach. AP from Supernovas is not spent and Lab RP stays at the current total.
+function planSupernovas(profile, settings = {}, count = 5, onProgress) {
+  const steps = [];
+  let p = { ...profile, ec: 0, target: 'supernova' }, total = 0;
+  for (let k = 0; k < count; k++) {
+    const o = optimizeRP(p, settings, 300, q => onProgress && onProgress({ steps, searching: p.supernova + 1, runs: q.runs, best: q.best }));
+    if (o.reached) total += o.time;
+    steps.push({ level: p.supernova + 1, reqL: supernovaReqL(p.supernova), rp: o.rp, reached: o.reached, time: o.time, total, scoreL: o.scoreL, runs: o.runs });
+    if (onProgress) onProgress({ steps });
+    if (!o.reached) break;
+    p = { ...p, supernova: p.supernova + 1, eternities: p.eternities + 1 };
+  }
+  return { steps, total };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 const objective = res => res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { simulate, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { simulate, simulateSupernovas, planSupernovas, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'optimize') {
+    if (kind === 'supernovas') {
+      root.postMessage({ id, result: planSupernovas(profile, settings, budget || 5, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'optimize') {
       const result = optimizeRP(profile, settings, budget, p => root.postMessage({ id, progress: p }));
       root.postMessage({ id, result });
     } else root.postMessage({ id, result: simulate(profile, settings) });

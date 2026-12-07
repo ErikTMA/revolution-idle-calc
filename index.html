@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 </style>
 </head>
 <body>
@@ -58,6 +58,10 @@ $n = (Get-Item $k).Property | Where-Object { $_ -like 'game_data_h*' }
 <p id="simInfo">Import your save to simulate this challenge with your progression.</p>
 <div class="row"><button class="primary" type="button" id="simBest">Find fastest build</button><button type="button" id="simCurrent">Simulate my current build</button><button type="button" id="simAll">Simulate all challenges</button></div>
 <div id="simOut" role="status"></div>
+<h3 id="snTitle">Supernova</h3>
+<p id="snInfo">Import your save to plan Supernovas.</p>
+<div class="row"><button class="primary" type="button" id="snPlan">Plan next Supernovas</button><button type="button" id="snCurrent">Next Supernova with my current build</button></div>
+<div id="snOut" role="status"></div>
 </section>
 <section id="overview">
 <h2>All challenges at this RP</h2><p id="overviewNote"></p>
@@ -265,6 +269,7 @@ function render() {
  setText('status',ec === 7 ? 'Verified tie · Lab disabled' : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : sim ? 'Simulated · fastest found' : 'Model seed · provisional');
  el('status').classList.toggle('verified',locked);
  renderSim(current, rp, ec, d);
+ if (typeof renderSupernova === 'function') renderSupernova();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -372,7 +377,7 @@ let imported = null;
 try { imported = JSON.parse(localStorage.getItem(importKey)); } catch {}
 const timeText = sec => sec < 60 ? format(Math.round(sec * 100) / 100) + ' s' : sec < 3600 ? Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s' :
  sec < 172800 ? format(Math.round(sec / 360) / 10) + ' h' : format(Math.round(sec / 8640) / 10) + ' days';
-function simText(r) { return r.reached ? 'clears in ' + timeText(r.time) + '.' : 'stalls at ' + scoreFmt(r.scoreL) + '.'; }
+function simText(r) { return r.reached ? 'clears in ' + timeText(r.time) + '.' : 'stalls at ' + scoreFmt(Math.floor(r.scoreL)) + '.'; }
 function summary(p) {
  const done = p.ecDone.map((c, i) => 'EC' + (i + 1) + ' D' + c).join(', ');
  return format(p.eternities) + ' Eternities · Supernova ' + p.supernova + ' · ' + p.animals.length + ' animals · ' + p.achList.length + ' achievements · ' +
@@ -464,6 +469,42 @@ async function importSave() {
 el('importBtn').onclick = importSave;
 el('forgetBtn').onclick = () => { imported = null; try { localStorage.removeItem(importKey); } catch {} setText('importMsg', 'Imported save forgotten.'); renderProfile(); render(); };
 el('copyPs').onclick = async () => { try { await navigator.clipboard.writeText(el('psCmd').textContent); setText('importMsg', 'Command copied.'); } catch { setText('importMsg', 'Select the command and copy it.'); } };
+
+// ---------------------------------------------------------------- Supernova planning
+const snKey = () => imported ? 'sn/' + imported.profile.supernova + '/' + settings().rp : null;
+function snLine(s) {
+ return 'Supernova ' + s.level + ' (Score ' + scoreFmt(s.reqL) + '): ' + (s.reached ? 'reached in ' + timeText(s.time) + ' with ' + s.rp.join(' / ') +
+  (s.level > imported.profile.supernova + 1 ? ' · ' + timeText(s.total) + ' in total' : '') : 'not reachable yet, best ' + scoreFmt(Math.floor(s.scoreL)) + ' with ' + s.rp.join(' / '));
+}
+function renderSupernova() {
+ const on = !!imported;
+ el('snPlan').disabled = el('snCurrent').disabled = !on || simBusy;
+ if (!on) { setText('snInfo', 'Import your save to plan Supernovas.'); return; }
+ const lv = imported.profile.supernova;
+ setText('snInfo', 'You are at Supernova ' + lv + '. Supernova ' + (lv + 1) + ' needs Score ' + scoreFmt(RISim.supernovaReqL(lv)) +
+  ' in an ordinary Eternity. Each run is simulated from a fresh Eternity with auto-Eternity off, at ' + format(settings().rp) +
+  ' RP, without spending the AP that Supernovas give. Builds use [IP, Asc, Star, EP, Gen, Common].');
+ const plan = data[snKey()]?.plan;
+ if (simBusy) return;
+ if (!plan) { el('snOut').replaceChildren(); return; }
+ const list = document.createElement('ol');
+ list.start = plan.steps[0]?.level || 1;
+ for (const s of plan.steps) { const li = document.createElement('li'); li.textContent = snLine(s); list.append(li); }
+ el('snOut').replaceChildren(list);
+}
+el('snPlan').onclick = () => withBusy(async () => {
+ const rp = settings().rp, key = snKey();
+ const result = await runJob({ kind: 'supernovas', profile: { ...imported.profile, maximumRP: rp }, settings: imported.settings, budget: 5 },
+  p => setText('snOut', p.searching ? 'Searching builds for Supernova ' + p.searching + ' · ' + p.runs + ' runs' + (p.steps.length ? ' · ' + p.steps.map(snLine).join(' · ') : '') : ''));
+ (data[key] ||= emptyCase()).plan = { steps: result.steps, at: Date.now() };
+ persist();
+});
+el('snCurrent').onclick = () => withBusy(async () => {
+ const p = imported.profile;
+ const r = await runJob({ kind: 'simulate', profile: { ...p, ec: 0, target: 'supernova' }, settings: { maxTime: 3600, ...imported.settings } });
+ simBusy = false; render();
+ setText('snOut', 'Your current build ' + p.rp.join(' / ') + ': Supernova ' + (p.supernova + 1) + ' ' + (r.reached ? 'reached in ' + timeText(r.time) + '.' : 'not reached, stalls at ' + scoreFmt(Math.floor(r.scoreL)) + '.'));
+});
 if (imported) el('rp').value = imported.profile.maximumRP;
 renderProfile();
 render();
