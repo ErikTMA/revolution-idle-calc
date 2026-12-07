@@ -110,7 +110,7 @@ function derive(p) {
     penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1,
     goalL: p.target === 'supernova' ? supernovaReqL(sn) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
     spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
-    eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
+    sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
   };
 }
 
@@ -393,6 +393,21 @@ function stars(r, c, dt) {
   r.sdEffL = e * lAdd(r.stardustL, 0);
 }
 
+// EP an Eternity would give right now (log10), or -Infinity when an Eternity is not possible yet.
+const EP_SOFT = [[L(1.04) + 1233, .35], [L(1.06) + 1850, .3], [L(1.066) + 2244, .25], [L(1.073) + 2355, .4], [L(1.075) + 2400, .12], [L(1.1) + 2466, .048]];
+function epGainL(r, c) {
+  if (r.IPL + L(1.0001) < MAXL) return NEG;
+  let g = 0;
+  if (c.A(44)) g += L(Math.floor(Math.sqrt(c.sigma + 1)));
+  if (c.A(51)) g += LOG2;
+  if (r.IPL >= 330) g += LOG2 + LOG2 * (r.IPL - 330) / 3;
+  g += L(c.rpE[3]) + c.sn * L(3);
+  for (const [T, q] of EP_SOFT) if (g > T) g = T + (g - T) * q;
+  if (g > 10000) g = 10000 * (g / 10000) ** .2;
+  if (g > L(1.084) + 2466) g = L(1.084) + 2466;
+  return lFloor(g);
+}
+
 function gains(r, c) {
   const A = c.A, has = id => r.upg.has(id);
   let a = 0;
@@ -572,6 +587,7 @@ function simulate(profile, settings = {}, onProgress) {
   const trace = [];
   let nextTrace = 0, steps = 0, bestL = 0, bestT = 0, stalled = false;
   const snaps = [];
+  const farming = profile.target === 'ep', farm = { first: 0, best: null };
   let nextSnap = 0;
   const unsupported = c.ec === 9 ? 'EC10 depends on Dilation, which this simulator does not model.' : null;
   if (unsupported) return { reached: false, unsupported, c };
@@ -604,6 +620,17 @@ function simulate(profile, settings = {}, onProgress) {
       if (!c.eterBroken && r.IPL > MAXL) r.IPL = MAXL;
     }
     automate(r, c, s, dt);
+    if (farming) {
+      // best EP per second if the Eternity ended now; stop once the rate has clearly peaked
+      const ep = epGainL(r, c);
+      if (ep !== NEG) {
+        if (!farm.first) farm.first = r.t;
+        const rate = ep - L(r.t);
+        if (!farm.best || rate > farm.best.rateL) farm.best = { rateL: rate, time: r.t, epL: ep };
+        if (s.farmAt && !farm.at && r.t >= s.farmAt) farm.at = { rateL: rate, time: r.t, epL: ep };
+      }
+      if (farm.best && r.t > 3 * farm.best.time + 10) break;
+    }
     while (nextSnap < s.checkpoints.length && r.t >= s.checkpoints[nextSnap]) { snaps.push(snapshot(r)); nextSnap++; }
     if (r.t >= nextTrace) {
       trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
@@ -612,10 +639,11 @@ function simulate(profile, settings = {}, onProgress) {
     if (onProgress && ++steps % 20000 === 0) onProgress(r.t, r.scoreL);
     // stall detection: stop when the best score has not risen by 0.1% for as long as the run took to get there
     if (r.scoreL > bestL * 1.001 + 1e-9) { bestL = r.scoreL; bestT = r.t; }
-    else if (s.stopOnStall && r.t > 30 && r.t > 2 * bestT + 30) { stalled = true; break; }
+    else if (s.stopOnStall && !farming && r.t > 30 && r.t > 2 * bestT + 30) { stalled = true; break; }
   }
   trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
   return {
+    farm: farming ? farm : undefined,
     reached: r.scoreL >= c.goalL, stalled, time: r.t, scoreL: r.scoreL, goalL: c.goalL, trace, snapshots: snaps,
     stats: { infinities: r.infinities, prestiges: r.prestiges, promotions: r.promotions, slowdown: r.slowdown, expon: r.expon,
       genExp: r.genExp, IPL: r.IPL, stars: r.stars, upgrades: r.upg.size, freeRP: c.free, ascensions: r.circles.map(ci => ci.asc) }
@@ -674,7 +702,8 @@ function settingsFromSave(save) {
     promoteLevels: promos.length ? Math.min(...promos.map(x => x.levelGain)) : 1,
     promoteTime: promos.length ? Math.min(...promos.map(x => x.time)) : 0,
     autoSlowdown: !!a.autoSlowdown, slowdownAt: a.slowdownMult || 10,
-    infinityIPMult: a.autoInfinityIP ? bigN(a.ipMultGain) || 1 : 1
+    infinityIPMult: a.autoInfinityIP ? bigN(a.ipMultGain) || 1 : 1,
+    autoEternity: !!a.autoEternity, eternityWait: a.etrTimeWait || 0, eternityMinEPL: bigL(a.etrEpGain)
   };
 }
 
@@ -792,17 +821,37 @@ function nextSteps(profile, settings = {}, onProgress) {
   return { results: out, best: out.find(r => r.reached) || null };
 }
 
-// Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
-const objective = res => res.reached ? 1e15 - res.time : res.scoreL;
+// EP farming: the RP build and Eternity length with the most EP per second in ordinary Eternities, compared with the
+// player's current build ended at their auto-Eternity wait (or at its own best length when auto-Eternity is off).
+function farmEP(profile, settings = {}, onProgress) {
+  const p = { ...profile, ec: 0, target: 'ep' };
+  const s = { maxTime: 7200, ...settings };
+  const best = optimizeRP(p, s, 300, q => onProgress && onProgress({ runs: q.runs, best: q.best }));
+  const bestRun = simulate({ ...p, rp: best.rp }, s);
+  let current = null;
+  if (profile.rp.reduce((a, b) => a + b, 0) <= profile.maximumRP) {
+    const at = settings.autoEternity && settings.eternityWait > 0 ? settings.eternityWait : 0;
+    const run = simulate(p, { ...s, farmAt: at || undefined, maxTime: Math.max(s.maxTime, at + 1) });
+    current = run.farm && (at ? run.farm.at : run.farm.best) || null;
+    if (current) current = { ...current, rp: profile.rp, atWait: !!at };
+  }
+  return { best: { rp: best.rp, ...(bestRun.farm.best || {}), firstEternity: bestRun.farm.first }, current, runs: best.runs };
+}
 
-const api = { simulate, simulateSupernovas, planSupernovas, nextSteps, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+// Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
+// EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
+const objective = res => res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
+
+const api = { simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'next') {
+    if (kind === 'farm') {
+      root.postMessage({ id, result: farmEP(profile, settings, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'next') {
       root.postMessage({ id, result: nextSteps(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'supernovas') {
       root.postMessage({ id, result: planSupernovas(profile, settings, budget || 5, p => root.postMessage({ id, progress: p })) });

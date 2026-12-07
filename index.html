@@ -17,6 +17,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-next" aria-controls="panel-next">Next step</button>
 <button type="button" role="tab" id="tab-challenges" aria-controls="panel-challenges">Challenges</button>
 <button type="button" role="tab" id="tab-supernova" aria-controls="panel-supernova">Supernova</button>
+<button type="button" role="tab" id="tab-farm" aria-controls="panel-farm">EP farming</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -84,6 +85,15 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p id="snInfo">Import your save to plan Supernovas.</p>
 <div class="row"><button class="primary" type="button" id="snPlan">Plan next Supernovas</button><button type="button" id="snCurrent">Next Supernova with my current build</button></div>
 <div id="snOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-farm" aria-labelledby="tab-farm" hidden>
+<section aria-labelledby="farmTitle">
+<div class="row spread"><h2 id="farmTitle">EP farming</h2><span id="farmStatus" class="status"></span></div>
+<p id="farmInfo">Import your save on the Save tab first.</p>
+<div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option><option value="7200" selected>2 hours</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="farmBest">Find fastest EP build</button></div>
+<div id="farmOut" role="status"></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -296,6 +306,7 @@ function render() {
  renderSim(current, rp, ec, d);
  if (typeof renderSupernova === 'function') renderSupernova();
  if (typeof renderNext === 'function') renderNext();
+ if (typeof renderFarm === 'function') renderFarm();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -532,8 +543,42 @@ el('snCurrent').onclick = () => withBusy(async () => {
  setText('snOut', 'Your current build ' + p.rp.join(' / ') + ': Supernova ' + (p.supernova + 1) + ' ' + (r.reached ? 'reached in ' + timeText(r.time) + '.' : 'not reached, stalls at ' + scoreFmt(Math.floor(r.scoreL)) + '.'));
 });
 
+// ---------------------------------------------------------------- EP farming
+const farmKey = () => imported ? 'farm/' + imported.at + '/' + settings().rp + '/' + el('farmCap').value : null;
+const perHour = sec => format(Math.round(3600 / sec * 10) / 10);
+function renderFarm() {
+ const on = !!imported;
+ el('farmBest').disabled = !on || simBusy;
+ if (!on) { setText('farmInfo', 'Import your save on the Save tab first. This finds the RP build and Eternity length that earn the most EP per second in ordinary Eternities.'); setText('farmStatus', ''); return; }
+ setText('farmInfo', 'Simulates ordinary Eternities with your progression and automation, at ' + format(settings().rp) +
+  ' RP, and finds the RP build and Eternity length with the most EP per second. EP per Eternity grows with the IP you hold, so longer Eternities can pay off; cap the length to what you are willing to run. Eternity count still rises by one per Eternity.');
+ if (simBusy) return;
+ const r = data[farmKey()]?.farm;
+ setText('farmStatus', r ? 'Simulated' : '');
+ if (!r) { el('farmOut').replaceChildren(); return; }
+ const b = r.best, c = r.current;
+ const lines = [];
+ lines.push(['best', 'Fastest EP: ' + buildText(b.rp) + ', ending each Eternity after about ' + timeText(b.time) + ' (' + scoreFmt(Math.floor(b.epL * 100) / 100) +
+  ' EP each, ' + scoreFmt(Math.floor(b.rateL * 100) / 100) + ' EP per second, ' + perHour(b.time) + ' Eternities per hour).']);
+ lines.push(['', 'Set auto-Eternity to wait about ' + Math.ceil(b.time) + ' s, or to an EP target near ' + scoreFmt(Math.floor(b.epL)) + '.']);
+ if (c) {
+  const x = b.rateL - c.rateL;
+  lines.push(['', 'Your current build ' + buildText(c.rp) + (c.atWait ? ' with your auto-Eternity wait of ' + timeText(c.time) : ' at its best length of ' + timeText(c.time)) +
+   ': ' + scoreFmt(Math.floor(c.rateL * 100) / 100) + ' EP per second. ' + (x > .005 ? 'The build above gives ' + (x < 6 ? format(Number((10 ** x).toPrecision(2))) : 'e' + format(Math.round(x * 10) / 10)) + '× more EP per second.' : 'That is already as good as the best found.')]);
+ }
+ el('farmOut').replaceChildren(...lines.map(([cls, t]) => { const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; return p; }));
+}
+el('farmCap').addEventListener('input', () => render());
+el('farmBest').onclick = () => withBusy(async () => {
+ const key = farmKey(), cap = Number(el('farmCap').value);
+ const r = await runJob({ kind: 'farm', profile: { ...imported.profile, maximumRP: settings().rp }, settings: { ...imported.settings, maxTime: cap } },
+  p => setText('farmOut', 'Searching builds · ' + p.runs + ' runs · best so far ' + buildText(p.best.rp)));
+ (data[key] ||= emptyCase()).farm = r;
+ persist();
+});
+
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

@@ -57,4 +57,11 @@ const plan = S.planSupernovas({ ...base, supernova: 0 }, { maxTime: 600 }, 2);
 assert.ok(plan.steps.length >= 1 && plan.steps[0].level === 1);
 for (const st of plan.steps) assert.equal(st.rp.reduce((x, y) => x + y, 0), 358);
 if (plan.steps.length === 2) assert.ok(plan.steps[1].reqL > plan.steps[0].reqL);
-console.log('Passed save parsing, simulator invariants, RP optimizer and Supernova plan checks.');
+// EP farming
+const farm = S.farmEP({ ...base, ec: 0 }, { maxTime: 120 });
+assert.equal(farm.best.rp.reduce((x, y) => x + y, 0), 358);
+assert.ok(farm.best.time > 0 && farm.best.time <= 121 && Number.isFinite(farm.best.rateL));
+assert.ok(farm.current && farm.best.rateL >= farm.current.rateL - 1e-9);
+const capped = S.farmEP({ ...base, ec: 0 }, { maxTime: 10 });
+assert.ok(capped.best.time <= 11 && capped.best.rateL <= farm.best.rateL + 1e-9);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan and EP farming checks.');
