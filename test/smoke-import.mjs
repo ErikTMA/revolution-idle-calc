@@ -20,7 +20,7 @@ check(/Eternities/.test(await text('#profileSummary')), 'profile summary shown: 
 check(await page.locator('#panel-next').isVisible(), 'switches to Next step after import');
 await page.click('#findNext');
 await page.waitForFunction(() => /Do next|Nothing clears/.test(document.getElementById('nextOut').textContent), null, { timeout: 180000 });
-console.log('   ', (await text('#nextOut p')));
+console.log('   ', (await text('#nextOut p.best')));
 check(/Do next: EC6 D3/.test(await text('#nextOut')), 'recommends EC6 D3 for this save');
 check(/Challenges and Supernova/.test(await text('#nextOut')) && /Lab: /.test(await text('#nextOut')), 'next step lists Lab and the challenge list');
 await page.click('#nextOut li button');
