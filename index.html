@@ -29,7 +29,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <section aria-labelledby="nextTitle">
 <div class="row spread"><h2 id="nextTitle">What should I do next?</h2><span id="nextStatus" class="status"></span></div>
 <p id="nextInfo">Import your save on the Save tab first.</p>
-<div class="row"><button class="primary" type="button" id="findNext">Find my next challenge</button></div>
+<div class="row"><button class="primary" type="button" id="findNext">Find my next step</button></div>
 <div id="nextOut" role="status"></div>
 </section>
 </div>
@@ -149,6 +149,11 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form"><label>Run length<select id="dilCap"><option value="60">1 minute</option><option value="600" selected>10 minutes</option><option value="3600">1 hour</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="dilPlan">Plan Dilated run</button></div>
 <div id="dilOut" role="status"></div>
+<h3>Spending Dilation Points</h3>
+<p>For each Dilation Upgrade, this spends all your DP on it and simulates the result: DP income after your next Dilated run (with the build above), EP per second with your own farming setup, and Lab Points per second. The recommendation has the largest combined gain (DP × EP × Lab), so compare the columns if you care about one more than the others.</p>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="duPlan">Plan DP spending</button></div>
+<div id="duOut" role="status"></div>
+<div class="scroll"><table class="num" id="duPlanWrap" hidden><thead><tr><th>Upgrade</th><th>Levels</th><th>Cost (DP)</th><th>DP income</th><th>EP per second</th><th>Lab Points per second</th></tr></thead><tbody id="duPlanTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -918,7 +923,34 @@ function renderDil() {
   (r.exit ? ' Leave after about ' + timeText(r.exit.time) + ' (Score ' + numText(r.exit.scoreL) + ', ' + dpText(r.exit.dpL) + ' DP per second): staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') :
   'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second. A Dilated run only pays once your build or Dilation Upgrades improve.';
  el('dilOut').replaceChildren(a, b);
+ renderDU();
 }
+function renderDU() {
+ const on = !!imported && !!imported.profile?.dil;
+ el('duPlan').disabled = !on || simBusy;
+ const r = on && data['du/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.du;
+ el('duPlanWrap').hidden = !r || !r.options.length;
+ if (!r) { el('duOut').replaceChildren(); el('duPlanTable').replaceChildren(); return; }
+ const q = document.createElement('p');
+ q.className = 'best';
+ q.textContent = r.best ? 'Buy ' + r.best.levels + ' levels of DU' + r.best.du + ' (' + RISim.DU_INFO[r.best.du - 1] + '): ' + duGainText(r.best) + '.' :
+  r.options.length ? 'None of the upgrades you can afford changes these numbers.' : 'Your ' + dpText(r.dpL) + ' DP does not buy any Dilation Upgrade level yet.';
+ el('duOut').replaceChildren(q);
+ const f = d => Math.abs(d) > 1e-4 ? factor(d) : '–';
+ el('duPlanTable').replaceChildren(...r.options.map(o => {
+  const tr = document.createElement('tr');
+  if (r.best && o.du === r.best.du) tr.className = 'active';
+  for (const v of ['DU' + o.du + ' · ' + RISim.DU_INFO[o.du - 1], format(o.levels), dpText(o.costL), f(o.dDP), f(o.dEP), f(o.dLP)]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+}
+el('duPlan').onclick = () => withBusy(async () => {
+ const key = 'du/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value;
+ const r = await runJob({ kind: 'du', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, cap: Number(el('dilCap').value) },
+  q => setText('duOut', 'Simulating Dilation Upgrades · ' + q.done + ' of ' + q.total));
+ (data[key] ||= emptyCase()).du = r;
+ persist();
+});
 el('dilCap').addEventListener('input', () => render());
 el('dilPlan').onclick = () => withBusy(async () => {
  const key = 'dil/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value;
@@ -929,7 +961,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -971,7 +1003,7 @@ function buildText(rp) {
  const short = ['IP', 'Asc', 'Star', 'EP', 'Gen', 'Common'];
  return rp.some(Boolean) ? rp.map((v, i) => v ? short[i] + ' ' + format(v) : '').filter(Boolean).join(', ') : 'no RP needed';
 }
-const candName = c => c.kind === 'ec' ? 'EC' + c.ec + ' D' + c.difficulty + ' · ' + challenges[c.ec - 1][0] : 'Supernova ' + c.level;
+const candName = c => c.kind === 'dilation' ? 'a Dilated run' : c.kind === 'dp' ? 'Dilation Point spending' : c.kind === 'ec' ? 'EC' + c.ec + ' D' + c.difficulty + ' · ' + challenges[c.ec - 1][0] : 'Supernova ' + c.level;
 function candText(c) {
  if (c.unsupported) return candName(c) + ': not simulated (needs Dilation).';
  const verb = c.kind === 'supernova' ? 'reached in ' : 'clears in ';
@@ -984,21 +1016,50 @@ function openCandidate(c) {
  el('ec').value = c.ec; el('difficulty').value = c.difficulty;
  showTab('challenges'); render();
 }
+function nextActionText(n) {
+ const a = n.action;
+ if (a.kind === 'dilation') return 'Do next: a Dilated run with ' + buildText(a.dilation.rp) + (a.dilation.exit ? ', leaving after about ' + timeText(a.dilation.exit.time) : '') +
+  '. Enter when you would Eternity anyway. DP income goes from ' + dpText(a.dilation.dpNowL) + ' to ' + dpText(a.dilation.exit ? a.dilation.exit.dpL : a.dilation.dpAfterL) + ' per second.';
+ if (a.kind === 'farm') {
+  const f = a.farm;
+  if (!f) return 'Nothing clears and your setup does not reach an Eternity in 10 minutes. Gain RP, animals or Lab levels first.';
+  return 'Do next: farm EP with your current setup (' + scoreFmt(Math.floor(f.rateL * 100) / 100) + ' EP per second, Eternities of about ' + timeText(f.time) + '). Nothing clears yet' +
+   (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.';
+ }
+ return 'Do next: ' + candName(a.pick) + ' with ' + buildText(a.pick.rp) + ' (about ' + timeText(a.pick.time) + ').';
+}
+function nextExtras(n) {
+ const out = [], names = ['Base', 'Mult', 'Power'];
+ if (n.labNext) out.push(n.labNext.time === 0 ? 'Lab: your EP already buys more Lab levels; see the Laboratory tab.' :
+  'Lab: the next Lab level (' + names[n.labNext.upgrade] + ', ' + scoreFmt(Math.floor(n.labNext.costL * 100) / 100) + ' EP) takes about ' + timeText(n.labNext.time) + ' of farming.');
+ if (n.dilation && n.action.kind !== 'dilation') out.push(n.dilation.improves ? 'Dilation: a Dilated run would raise DP income from ' + dpText(n.dilation.dpNowL) + ' to ' + dpText(n.dilation.dpAfterL) + ' per second (less than double, so not first).' :
+  'Dilation: a Dilated run would not beat your banked Score yet.');
+ if (n.spend && n.spend.best) { const b = n.spend.best; out.push('Spend Dilation Points: ' + b.levels + ' levels of DU' + b.du + ' (' + RISim.DU_INFO[b.du - 1] + '), ' + duGainText(b) + '.'); }
+ return out;
+}
+const factor = d => d > 3 ? '×e' + (Math.round(d * 100) / 100) : '×' + format(Math.round(10 ** d * 100) / 100);
+function duGainText(o) {
+ const parts = [];
+ if (Math.abs(o.dDP) > 1e-4) parts.push('DP income ' + factor(o.dDP) + ' after your next Dilated run');
+ if (Math.abs(o.dEP) > 1e-4) parts.push('EP per second ' + factor(o.dEP));
+ if (Math.abs(o.dLP) > 1e-4) parts.push('Lab Points per second ' + factor(o.dLP));
+ return parts.length ? parts.join(', ') : 'no measurable effect';
+}
 function renderNext() {
  const on = !!imported;
  el('findNext').disabled = !on || simBusy;
  if (!on) { setText('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }
- setText('nextInfo', 'Checks every Eternity Challenge you have unlocked at its next difficulty, plus your next Supernova. Each one gets its fastest RP build (at ' +
-  format(settings().rp) + ' RP) from simulated runs; the fastest one that clears is recommended. Import a fresh save after you clear something.');
+ setText('nextInfo', 'Checks every Eternity Challenge you have unlocked at its next difficulty, your next Supernova, a Dilated run (once Dilation is unlocked) and EP farming with your own setup. Each challenge gets its fastest RP build (at ' +
+  format(settings().rp) + ' RP) from simulated runs. The order: a clear within 10 minutes; otherwise a Dilated run if it at least doubles your Dilation Points per second; otherwise any clear; otherwise farm EP. Import a fresh save after each step.');
  if (simBusy) return;
- const valid = nextResult && nextResult.importedAt === imported.at && nextResult.rp === settings().rp;
+ const valid = nextResult && nextResult.importedAt === imported.at && nextResult.rp === settings().rp && nextResult.action;
  setText('nextStatus', valid ? 'Simulated' : '');
  if (!valid) { el('nextOut').replaceChildren(); return; }
  const wrap = document.createElement('div');
  const head = document.createElement('p');
  head.className = 'best';
- head.textContent = nextResult.best ? 'Do next: ' + candName(nextResult.best) + ' with ' + buildText(nextResult.best.rp) + ' (about ' + timeText(nextResult.best.time) + ').' :
-  'Nothing clears with your current progression. The closest is ' + (nextResult.results[0] ? candName(nextResult.results[0]) : 'none') + '; gain RP, animals or Eternities first.';
+ head.textContent = nextActionText(nextResult);
+ const extra = nextExtras(nextResult).map(t => { const q = document.createElement('p'); q.textContent = t; return q; });
  const list = document.createElement('ol');
  for (const c of nextResult.results) {
   const li = document.createElement('li');
@@ -1006,13 +1067,15 @@ function renderNext() {
   if (!c.unsupported) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open'; b.onclick = () => openCandidate(c); li.append(b); }
   list.append(li);
  }
- wrap.append(head, list);
+ const sub = document.createElement('h3'); sub.textContent = 'Challenges and Supernova';
+ wrap.append(head, ...extra, sub, list);
  el('nextOut').replaceChildren(wrap);
 }
 el('findNext').onclick = () => withBusy(async () => {
  const rp = settings().rp;
  const r = await runJob({ kind: 'next', profile: { ...imported.profile, maximumRP: rp }, settings: imported.settings },
-  p => setText('nextOut', p.current ? 'Simulating ' + candName(p.current) + ' (' + (p.done + 1) + ' of ' + p.total + ', ' + p.runs + ' runs)…' : ''));
+  p => setText('nextOut', !p.current ? '' : p.current.kind === 'dilation' || p.current.kind === 'dp' ? 'Simulating ' + candName(p.current) + '…' :
+   'Simulating ' + candName(p.current) + ' (' + (p.done + 1) + ' of ' + p.total + ', ' + p.runs + ' runs)…'));
  for (const c of r.results) if (c.kind === 'ec' && !c.unsupported) {
   const entry = data[caseKey(rp, c.ec, c.difficulty)] ||= emptyCase();
   entry.sim = { rp: c.rp, reached: c.reached, time: c.time, scoreL: c.scoreL, runs: c.runs, at: Date.now() };

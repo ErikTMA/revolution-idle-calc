@@ -858,7 +858,8 @@ function nextSteps(profile, settings = {}, onProgress) {
     if (onProgress) onProgress({ done: i + 1, total: cands.length, results: out });
   });
   out.sort((a, b) => (b.reached - a.reached) || (a.reached ? a.time - b.time : (b.progress || 0) - (a.progress || 0)));
-  return { results: out, best: out.find(r => r.reached) || null };
+  const plan = decideNext(profile, settings, out, q => onProgress && onProgress({ done: cands.length, total: cands.length, ...q, runs: 0 }));
+  return { results: out, best: out.find(r => r.reached) || null, ...plan };
 }
 
 // EP farming: the RP build and Eternity length with the most EP per second in ordinary Eternities, compared with the
@@ -1222,11 +1223,85 @@ function planDilation(profile, settings = {}, cap = 60, onProgress) {
   return { rp: o.rp, peakL: r.scoreL, time: r.time, dpNowL: dpIncomeL(dil, dil.maxScoreL), dpAfterL, improves: r.scoreL > dil.maxScoreL, exit };
 }
 
+// EP per second of the player's own build and auto-Eternity rule (one simulated ordinary Eternity)
+function farmNow(profile, settings = {}) {
+  const auto = settings.autoEternity;
+  const run = simulate({ ...profile, ec: 0, target: 'ep' }, { ...settings, maxTime: 600,
+    farmEnd: auto ? { wait: settings.eternityWait || 0, minEPL: settings.eternityMinEPL ?? NEG } : undefined });
+  return run.farm && (auto && run.farm.at ? run.farm.at : run.farm.best) || null;
+}
+const withDU = (profile, i, add) => {
+  const du = dilationState(profile).du.slice(); du[i] += add;
+  return { ...profile, dil: { ...(profile.dil || {}), du } };
+};
+// how many levels of Dilation Upgrade i the DP buys, and their total price (log10)
+function duAffordable(i, lv, dpL) {
+  let n = 0, tot = NEG;
+  while (n < 100000) { const t = lAdd(tot, duCostL(i, lv + n + 1)); if (t > dpL) break; tot = t; n++; }
+  return { n, costL: tot };
+}
+// Dilation Point spending: for each upgrade, spend all DP on it and measure three things by simulation:
+// DP income after the next Dilated run (same RP build), EP per second of the player's own farming setup, and Lab
+// Points per second. Gains are log10 factors; the recommendation is the largest combined factor (DP × EP × Lab).
+function planDU(profile, settings = {}, cap = 600, dilRP, onProgress) {
+  const dil = dilationState(profile);
+  const rpD = dilRP || planDilation(profile, settings, cap).rp;
+  const measure = q => {
+    const d = dilationState(q);
+    const run = simulate({ ...q, ec: 0, target: 'score', dilated: true, rp: rpD }, { ...settings, maxTime: cap, stopOnStall: false });
+    const f = farmNow(q, settings);
+    return { dpL: dpIncomeL(d, Math.max(d.maxScoreL, run.scoreL)), epL: f ? f.rateL : NEG,
+      lpL: q.lab && q.lab.levels[0] ? lpRateL(q.lab.levels, q.supernova || 0, d) : NEG };
+  };
+  const delta = (a, b) => a === NEG && b === NEG ? 0 : a - b;
+  const base = measure(profile), options = [];
+  for (let i = 0; i < 9; i++) {
+    const a = duAffordable(i, dil.du[i], dil.dpL);
+    if (!a.n) continue;
+    const m = measure(withDU(profile, i, a.n));
+    const o = { du: i + 1, levels: a.n, costL: a.costL, ...m, dDP: delta(m.dpL, base.dpL), dEP: delta(m.epL, base.epL), dLP: delta(m.lpL, base.lpL) };
+    o.gain = o.dDP + o.dEP + o.dLP;
+    options.push(o);
+    if (onProgress) onProgress({ done: i + 1, total: 9 });
+  }
+  options.sort((x, y) => y.gain - x.gain);
+  return { base, options, best: options.find(o => o.gain > 1e-6) || null, dpL: dil.dpL, rp: rpD };
+}
+
+// What to do next, across everything: the fastest challenge or Supernova that clears, a Dilated run, or EP farming.
+// Order: a clear within 10 minutes; else a Dilated run that at least doubles DP income; else any clear; else farm EP.
+function decideNext(profile, settings, results, onProgress) {
+  const dil = dilationState(profile);
+  const farm = farmNow(profile, settings);
+  let labNext = null;
+  if (profile.lab && farm) {
+    const lv = profile.lab.levels, costs = [0, 1, 2].map(i => labCostL(i, lv[i]));
+    const costL = Math.min(...costs), i = costs.indexOf(costL), ep = profile.lab.epL ?? NEG;
+    labNext = { upgrade: i, costL, time: ep >= costL ? 0 : 10 ** (lSub(costL, ep) - farm.rateL) };
+  }
+  let dilation = null, spend = null;
+  if (dil.unlocked) {
+    if (onProgress) onProgress({ current: { kind: 'dilation' } });
+    dilation = planDilation(profile, settings, 600);
+    if (dil.dpL > NEG && [0, 1, 2, 3, 4, 5, 6, 7, 8].some(i => duCostL(i, dil.du[i] + 1) <= dil.dpL)) {
+      if (onProgress) onProgress({ current: { kind: 'dp' } });
+      spend = planDU(profile, settings, 600, dilation.rp);
+    }
+  }
+  const clear = results.find(r => r.reached) || null;
+  const dilGain = dilation && dilation.improves ? (dilation.dpNowL === NEG ? Infinity : dilation.dpAfterL - dilation.dpNowL) : 0;
+  let action;
+  if (clear && clear.time <= 600) action = { kind: clear.kind, pick: clear };
+  else if (dilGain >= L(2)) action = { kind: 'dilation', dilation };
+  else if (clear) action = { kind: clear.kind, pick: clear };
+  else action = { kind: 'farm', farm, labNext };
+  return { action, farm, labNext, dilation, spend, dilGain };
+}
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -1235,6 +1310,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'du') {
+      root.postMessage({ id, result: planDU(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'ap') {
       root.postMessage({ id, result: planAP(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tune') {

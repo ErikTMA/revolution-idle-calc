@@ -136,4 +136,18 @@ assert.equal(o9.rp[4], 0);
 const dp = S.planDilation({ ...base, maxAnimals: 81, dil: { du: [], maxScoreL: -Infinity } }, {}, 20);
 assert.ok(dp.improves && dp.exit);
 assert.ok(dp.exit.time <= dp.time && dp.exit.dpL >= dp.dpAfterL - Math.log10(1 / .9) && dp.exit.dpL <= dp.dpAfterL);
+// DP spending: only affordable upgrades, DU2 raises DP income and nothing else, the pick has the largest combined gain
+const pd = { ...base, maxAnimals: 81, dil: { du: [], maxScoreL: 10, dpL: 8 } };
+const du = S.planDU(pd, {}, 20);
+assert.ok(du.options.length && du.options.every(o => o.costL <= 8 && o.levels > 0));
+const du2 = du.options.find(o => o.du === 2);
+assert.ok(du2 && du2.dDP > 0 && du2.dEP === 0 && du2.dLP === 0);
+assert.ok(du.options.every(o => o.gain <= du.best.gain));
+// next-step order: a quick clear wins; otherwise a Dilated run that doubles DP income; otherwise EP farming
+const quick = [{ kind: 'ec', ec: 1, difficulty: 1, reached: true, time: 5, rp: [0, 0, 0, 0, 0, 0] }];
+const fresh = { ...pd, dil: { du: [], maxScoreL: -Infinity, dpL: -Infinity } };
+assert.equal(S.decideNext(fresh, {}, quick).action.kind, 'ec');
+assert.equal(S.decideNext(fresh, {}, [{ ...quick[0], time: 3000 }]).action.kind, 'dilation');
+assert.equal(S.decideNext(fresh, {}, []).action.kind, 'dilation');
+assert.equal(S.decideNext(base, {}, []).action.kind, 'farm');
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');
