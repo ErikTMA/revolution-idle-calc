@@ -22,6 +22,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
 <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
 <button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
+<button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -158,6 +159,20 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p>Tree points cost DP (the first e27 DP, then much more). This counts how many more points your DP buys, then places every free point, one at a time, on the node with the largest simulated gain: DP income after your next Dilated run, EP per second and Lab Points per second, after one hour of passive Eternities from Middle-2. A node opens once the node before it on its branch (the Center for the first ones) has a level; each goes to level 5. A tree respec refunds every point but also resets your DP and banked Score, so this plan only adds points.</p>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="treePlan">Plan tree points</button></div>
 <div id="treeOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
+<section aria-labelledby="milesTitle">
+<div class="row spread"><h2 id="milesTitle">Milestones and progress</h2><span id="milesStatus" class="status"></span></div>
+<p id="milesInfo">Import your save on the Save tab first.</p>
+<div id="milesNow"></div>
+<h3>Eternity milestones (Eternities, Σ)</h3>
+<div class="scroll"><table id="milesEtr"><thead><tr><th>Needs</th><th>Status</th><th>Gives</th></tr></thead><tbody id="milesEtrB"></tbody></table></div>
+<h3>Animal milestones (most animals ever owned)</h3>
+<div class="scroll"><table id="milesAni"><thead><tr><th>Needs</th><th>Status</th><th>Gives</th></tr></thead><tbody id="milesAniB"></tbody></table></div>
+<h3>Challenge milestones (Eternity Challenge completions: the sum of completed difficulties)</h3>
+<div class="scroll"><table id="milesEc"><thead><tr><th>Needs</th><th>Status</th><th>Gives</th></tr></thead><tbody id="milesEcB"></tbody></table></div>
+<p><small>Thresholds come from the game code; the descriptions follow the wiki, except the free RP levels, which the simulator takes from the code.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -388,6 +403,7 @@ function render() {
  if (typeof renderAP === 'function') renderAP();
  if (typeof renderSpeed === 'function') renderSpeed();
  if (typeof renderDil === 'function') renderDil();
+ if (typeof renderMiles === 'function') renderMiles();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -907,6 +923,41 @@ function duEffectText(i, d) {
   'DP ×' + dpText(d.du2L), '+' + x(d.du3) + ' free RP levels', 'common exponent ×' + x(d.du4), 'Supernova bonuses ^' + x(d.du5),
   'generator exponent ×' + x(d.du6), 'EP ×' + dpText(d.du7L), 'ascension power ×' + x(d.du8), 'Lab Power ×' + x(d.du9) ][i];
 }
+const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
+ 'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
+const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
+const MILES_EC = ['Keep Infinity Challenges', 'Prestige no longer resets anything', 'Supernova', 'Keep fastest Infinity', 'Free RP levels: Supernova ÷ 4',
+ 'Free RP levels: Supernova ÷ 2', 'Free RP levels: Supernova', 'Dilation Tree'];
+function renderMiles() {
+ const tables = ['milesEtr', 'milesAni', 'milesEc'];
+ if (!imported) { setText('milesInfo', 'Import your save on the Save tab first.'); setText('milesStatus', ''); el('milesNow').replaceChildren(); for (const t of tables) el(t + 'B').replaceChildren(); return; }
+ const p = imported.profile, sigma = p.eternities, animals = Math.max(p.maxAnimals || 0, p.animals.length), comp = p.ecDone.reduce((a, b) => a + b, 0);
+ const sn = p.supernova;
+ const fill = (id, thresholds, names, have, unit, extra) => el(id + 'B').replaceChildren(...thresholds.map((t, i) => {
+  const tr = document.createElement('tr');
+  const done = have >= t;
+  if (!done && (i === 0 || have >= thresholds[i - 1])) tr.className = 'active';
+  for (const v of [format(t) + ' ' + unit, done ? 'Done' : format(t - have) + ' to go', names[i] + (extra ? extra(i) : '')]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+ fill('milesEtr', RISim.ETR_MIL, MILES_ETR, sigma, 'Eternities');
+ fill('milesAni', RISim.ANIMAL_MIL, MILES_ANI, animals, 'animals');
+ fill('milesEc', RISim.EC_MIL, MILES_EC, comp, 'completions', i => i === 4 ? ' (' + Math.floor(sn / 4) + ' now)' : i === 5 ? ' (' + Math.floor(sn / 2) + ' now)' : i === 6 ? ' (' + sn + ' now)' : '');
+ const next = (th, have) => th.find(t => have < t);
+ const ap = RISim.apStatus(p);
+ const openEc = p.ecDone.map((c, k) => ({ k: k + 1, c, open: k === 0 || p.ecDone[k - 1] >= 2 })).filter(x => x.open && x.c < 5);
+ const lines = [
+  'Eternities: ' + format(sigma) + (next(RISim.ETR_MIL, sigma) ? '' : ' · every Eternity milestone done') + '.',
+  'Animals: ' + p.animals.length + ' owned, ' + animals + ' at most of 81' + (next(RISim.ANIMAL_MIL, animals) ? ' · next milestone at ' + next(RISim.ANIMAL_MIL, animals) + (animals < 81 ? ' (Dilation at 81)' : '') : ' · every animal milestone done') +
+   ' · ' + format(ap.free) + ' AP unspent. The Animals tab plans the purchases.',
+  'Challenge completions: ' + comp + ' of 50' + (next(RISim.EC_MIL, comp) ? ' · next milestone at ' + next(RISim.EC_MIL, comp) : ' · every challenge milestone done') +
+   (openEc.length ? ' · open now: ' + openEc.map(x => 'EC' + x.k + ' D' + (x.c + 1)).join(', ') + '. Next step finds which clear.' : '.'),
+  'Supernova ' + sn + ' · the next needs Score ' + numText(RISim.supernovaReqL(sn, RISim.dilationState(p).snReqExp)) + '.'
+ ];
+ setText('milesInfo', 'Where you stand on every milestone track, from your save. The highlighted row is your next milestone on each track.');
+ setText('milesStatus', 'From your save');
+ el('milesNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+}
 function renderDil() {
  const on = !!imported && !!imported.profile?.dil;
  el('dilPlan').disabled = !on || simBusy;
@@ -1033,7 +1084,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

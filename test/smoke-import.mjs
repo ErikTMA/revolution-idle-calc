@@ -96,6 +96,9 @@ check(/does not buy any Dilation Upgrade/.test(await text('#duOut')), 'DP spendi
 await page.click('#treePlan');
 await page.waitForFunction(() => /tree point/.test(document.getElementById('treeOut').textContent), null, { timeout: 120000 });
 check(/still locked/.test(await text('#treeOut')) && /does not buy another tree point/.test(await text('#treeOut')), 'tree plan for a save without the tree');
+await page.click('#tab-miles');
+check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
+check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));
 await page.click('#tab-supernova');
 await page.click('#snPlan');
 await page.waitForFunction(() => document.querySelectorAll('#snOut li').length > 0, null, { timeout: 180000 });
