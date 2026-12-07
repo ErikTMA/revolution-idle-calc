@@ -35,6 +35,8 @@ await page.waitForFunction(() => /Fastest build found/.test(document.getElementB
 console.log('   ', await text('#simOut'));
 check(/Simulated/.test(await text('#status')), 'allocation labelled Simulated');
 check(/clears in/.test(await text('#all tr.active td:last-child')), 'overview shows simulated time');
+check((await text('#all tr:nth-child(6) button')) === 'EC6 D3' && (await text('#all tr:nth-child(7) button')) === 'EC7 D2', 'overview rows use each challenge\'s next difficulty');
+check(/Completed D5/.test(await text('#all tr:nth-child(1)')) && /Locked \(needs EC7 D2\)/.test(await text('#all tr:nth-child(8)')), 'overview marks completed and locked challenges');
 await page.click('#tab-farm');
 await page.selectOption('#farmCap', '60');
 await page.click('#farmBest');

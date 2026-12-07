@@ -335,6 +335,14 @@ function settings() {
  return {rp, ec, d, key:caseKey(rp,ec,d)};
 }
 const validRP = rp => Number.isInteger(rp) && rp >= 0 && rp <= 1000000;
+// Each challenge's next difficulty from the imported save: completed + 1 (D5 is the cap in the Eternity stage).
+// EC1 is always open; EC k+1 opens once EC k is completed at D2.
+function ecState(id) {
+ if (!imported) return null;
+ const done = imported.profile.ecDone;
+ const completed = done[id - 1] || 0;
+ return { completed, next: Math.min(completed + 1, 5), unlocked: id === 1 || done[id - 2] >= 2, finished: completed >= 5 };
+}
 let probe = null;
 let shownKey;
 function setText(id,value) { el(id).textContent = value; }
@@ -405,23 +413,25 @@ function render() {
   records.append(item);
  }
  el('trials').replaceChildren(records);
- setText('overviewNote','Difficulty ' + d + ' · ' + format(rp) + ' RP. Select any row to refine its allocation.' + (d === 6 ? ' D6 requires Insane Trial 4.' : ''));
+ setText('overviewNote', (imported ? 'Each challenge at your next difficulty from your save' : 'Difficulty ' + d) + ' · ' + format(rp) + ' RP. Select any row to refine its allocation.' + (!imported && d === 6 ? ' D6 requires Insane Trial 4.' : ''));
  el('all').replaceChildren(...challenges.map(([label],index) => {
   const id = index + 1;
-  const entry = data[caseKey(rp,id,d)] || emptyCase();
+  const st = ecState(id), rd = st ? st.next : d;
+  const entry = data[caseKey(rp,id,rd)] || emptyCase();
   const measured = bestTrial(entry.trials);
   const row = document.createElement('tr');
-  row.classList.toggle('active',id === ec);
+  row.classList.toggle('active',id === ec && rd === d);
   const btn = document.createElement('button');
-  btn.textContent = 'EC' + id;
+  btn.textContent = 'EC' + id + (st ? ' D' + rd : '');
   btn.title = label;
   btn.setAttribute('aria-label','EC' + id + ' · ' + label);
   if (id === ec) btn.setAttribute('aria-current','true');
-  btn.onclick = () => { el('ec').value = id; render(); };
+  btn.onclick = () => { el('ec').value = id; el('difficulty').value = rd; render(); };
   row.insertCell().append(btn);
   const entrySim = imported && entry.sim && entry.sim.rp.reduce((a,b) => a+b, 0) === rp ? entry.sim : null;
  for (const amount of measured?.build || entrySim?.rp || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
-  row.insertCell().textContent = id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed';
+  const status = st && !st.unlocked ? 'Locked (needs EC' + (id - 1) + ' D2) · ' : st && st.finished ? 'Completed D5 · ' : '';
+  row.insertCell().textContent = status + (id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed');
  row.insertCell().textContent = entrySim ? simText(entrySim) : '';
   return row;
  }));
@@ -438,7 +448,8 @@ function saveTrial(log) {
 }
 for (const [i,[label]] of challenges.entries()) el('ec').add(new Option('EC' + (i+1) + ' · ' + label,i+1));
 for (let d=1;d<=6;d++) el('difficulty').add(new Option('D' + d,d));
-for (const id of ['rp','ec','difficulty']) el(id).addEventListener('input',render);
+for (const id of ['rp','difficulty']) el(id).addEventListener('input',render);
+el('ec').addEventListener('input', () => { const st = ecState(Number(el('ec').value)); if (st) el('difficulty').value = st.next; render(); });
 for (const id of configs) el(id).addEventListener('input',() => {
  const field = el(id);
  if (!field.validity.valid || field.valueAsNumber > 1e100) return;
@@ -548,9 +559,11 @@ el('simCurrent').onclick = () => withBusy(async () => {
  setText('simOut', 'Your current build ' + imported.profile.rp.join(' / ') + ' ' + simText(r));
 });
 el('simAll').onclick = () => withBusy(async () => {
- const { rp, d } = settings();
- for (let ec = 1; ec <= 10; ec++) { await optimizeCase(ec, d, rp, 'EC' + ec + ' D' + d); render(); }
- setText('simOut', 'Simulated EC1-EC10 at D' + d + '. See the table below.');
+ const { rp } = settings();
+ const todo = [];
+ for (let ec = 1; ec <= 10; ec++) { const st = ecState(ec); if (st.unlocked && !st.finished) todo.push([ec, st.next]); }
+ for (const [ec, dd] of todo) { await optimizeCase(ec, dd, rp, 'EC' + ec + ' D' + dd); render(); }
+ setText('simOut', todo.length ? 'Simulated ' + todo.length + ' challenges at their next difficulty: ' + todo.map(([ec, dd]) => 'EC' + ec + ' D' + dd).join(', ') + '. See the table below.' : 'Every unlocked challenge is completed at D5.');
 });
 async function importSave() {
  let text = el('saveText').value.trim();
@@ -567,6 +580,7 @@ async function importSave() {
   try { localStorage.setItem(importKey, JSON.stringify(imported)); } catch {}
   el('saveText').value = '';
   el('rp').value = profile.maximumRP;
+  el('difficulty').value = ecState(Number(el('ec').value)).next;
   setText('importMsg', 'Imported. RP set to your ' + profile.maximumRP + ' RP.');
   renderProfile(); render(); showTab('next');
  } catch (e) { setText('importMsg', e.message); }
