@@ -125,4 +125,11 @@ assert.equal(S.dpIncomeL(dz, -Infinity), -Infinity);
 assert.ok(S.dpIncomeL(dz, 100) > S.dpIncomeL(dz, 50));
 const plain = S.simulate({ ...base, ec: 0 }, { maxTime: 60, stopOnStall: false }), dilated = S.simulate({ ...base, ec: 0, dilated: true }, { maxTime: 60, stopOnStall: false });
 assert.ok(dilated.scoreL < plain.scoreL);
+// EC9 disables generator production: genPower never moves, Gen RP has no effect and the search leaves it at 0.
+const ec9a = S.simulate({ ...base, ec: 9, difficulty: 1, rp: [0, 0, 0, 0, 0, 0] }, { maxTime: 20, stopOnStall: false });
+const ec9b = S.simulate({ ...base, ec: 9, difficulty: 1, rp: [0, 0, 0, 0, base.maximumRP, 0] }, { maxTime: 20, stopOnStall: false });
+assert.equal(ec9a.scoreL, ec9b.scoreL); assert.equal(ec9a.stats.IPL, ec9b.stats.IPL);
+assert.ok(!S.activeRP(9).includes(4));
+const o9 = S.optimizeRP({ ...base, ec: 9, difficulty: 1, rp: [0, 0, 0, 0, base.maximumRP, 0] }, { maxTime: 120 }, 60);
+assert.equal(o9.rp[4], 0);
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');

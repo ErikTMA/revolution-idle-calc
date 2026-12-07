@@ -377,12 +377,13 @@ function generators(r, c, dt) {
     if (A(42)) m += L(3);
     incomes[i] = g.fL === NEG || m === NEG || Number.isNaN(m) ? NEG : g.fL + m - 2;
   }
+  // EC9 (index 8) disables the generator chain: no generator produces anything (InfinityController.Update).
+  if (c.inEC(8)) return;
   const dtL = L(dt * c.gameSpeed);
   for (let i = 0; i < 10; i++) {
     if (incomes[i] === NEG) continue;
     const add = incomes[i] + dtL;
-    if (c.inEC(8)) r.genPowerL = lAdd(r.genPowerL, add);
-    else if (i > 0) r.gens[i - 1].fL = lAdd(r.gens[i - 1].fL, add);
+    if (i > 0) r.gens[i - 1].fL = lAdd(r.gens[i - 1].fL, add);
     else r.genPowerL = lAdd(r.genPowerL, add);
   }
   if (r.genPowerL > 1e200) r.genPowerL = 1e200;
@@ -742,8 +743,9 @@ function settingsFromSave(save) {
 }
 
 
-// RP upgrades that can matter in a challenge: none in EC7 (Lab disabled), no Star Base in EC3 (stars locked).
-const activeRP = ec => ec === 7 ? [] : [0, 1, 2, 3, 4, 5].filter(i => !(ec === 3 && i === 2));
+// RP upgrades that can matter in a challenge: none in EC7 (Lab disabled), no Star Base in EC3 (stars locked),
+// no Gen in EC9 (generators produce nothing, so the generator exponent has no effect).
+const activeRP = ec => ec === 7 ? [] : [0, 1, 2, 3, 4, 5].filter(i => !(ec === 3 && i === 2) && !(ec === 9 && i === 4));
 
 // Searches RP splits by simulation: a coarse grid over IP / Gen / Common, probes of the other upgrades,
 // then pairwise transfers of decreasing size around the best build until no single transfer helps.
@@ -767,11 +769,16 @@ function optimizeRP(profile, settings = {}, budget = 400, onProgress) {
     const r = evaluate([0, 0, 0, 0, 0, 0]);
     return { ...r, runs, evaluated: [...cache.values()], tie: true };
   }
-  if (profile.rp && profile.rp.reduce((a, b) => a + b, 0) === R) evaluate(profile.rp);
+  const genOn = active.includes(4);
+  if (profile.rp && profile.rp.reduce((a, b) => a + b, 0) === R) {
+    const cur = profile.rp.slice();
+    for (let i = 0; i < 6; i++) if (!active.includes(i) && cur[i]) { cur[5] += cur[i]; cur[i] = 0; }
+    evaluate(cur);
+  }
   // coarse grid
   for (const ipShare of [0, .25, .5]) {
     const ip = Math.round(R * ipShare), rest = R - ip;
-    for (let g = 0; g <= 8; g++) {
+    for (let g = 0; g <= (genOn ? 8 : 0); g++) {
       const gen = Math.round(rest * g / 8);
       evaluate(build([[0, ip], [4, gen], [5, rest - gen]]));
     }
