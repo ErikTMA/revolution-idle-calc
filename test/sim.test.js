@@ -79,4 +79,16 @@ assert.equal(ap.total, 5 + 11 + 2);
 const adv = S.adviseAnimals({ ...base, animals: all.slice(0, 20) }, { maxTime: 300 }, { kind: 'farm', cap: 30 }, 20);
 assert.ok(adv.singles.every(c => c.cost <= 20));
 assert.ok(adv.plan.reduce((x, c) => x + c.cost, 0) <= 20);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming and animal checks.');
+// laboratory
+assert.equal(S.labCostL(0, 0), 1);
+assert.ok(Math.abs(S.labCostL(1, 1) - Math.log10(225)) < 1e-12);
+assert.ok(Math.abs(S.labCostL(2, 0) - Math.log10(250 * 2 * 1.01)) < 1e-12);
+assert.ok(Math.abs(S.rpCostL(0) - Math.log10(40)) < 1e-12);
+assert.ok(S.rpCostL(201) > S.rpCostL(200) + Math.log10(1.1));
+assert.ok(Math.abs(S.lpRateL([10, 0, 0], 0) - Math.log10(2)) < 1e-12);
+const buy = S.bestLabPurchase([10, 10, 10], 6, 0);
+assert.ok(buy.costL <= 6 && buy.rateL >= S.lpRateL([10, 10, 10], 0));
+const proj = S.labProject({ levels: [10, 10, 10], epL: 5, ptsL: 1, maxRP: 0 }, 0, 2, 6, [1, 6]);
+assert.equal(proj.length, 2);
+assert.ok(proj[1].rp >= proj[0].rp && proj[0].rp >= 0);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal and Lab checks.');

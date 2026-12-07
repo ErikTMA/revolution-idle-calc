@@ -690,6 +690,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
     fastestInf: bigN(save.fastestInf) || 1,
     apFrom: [Number(e.APFromEP) || 0, Number(e.APFromIP) || 0, Number(e.APFromSC) || 0],
     currency: [bigL(e.EP), bigL(inf.IP), bigL(save.score)],
+    lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1
   };
 }
@@ -926,11 +927,76 @@ function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress) {
     planResult: describe(valueWith(animals, planRP)), budget: apBudget };
 }
 
+// ---------------------------------------------------------------- laboratory
+// Lab Points per second = (Base·Mult)^Power with Base = 0.2·2^Supernova·level, Mult = 1 + 0.6·level, Power = 1 + 0.01·level.
+// Each Lab level costs 40·1.1^n LP (n = RP already earned) with extra growth past 200, 500, 1000, 2500, 5000 and 10000.
+const LAB_SCALING = [[200, 1.02], [500, 1.1], [1000, 1.2], [2500, 1.5], [5000, 2], [10000, 10]];
+function lpRateL(levels, sn) {
+  const [b, m, p] = levels;
+  if (b <= 0) return NEG;
+  return (1 + .01 * p) * (L(.2 * b) + sn * LOG2 + L(1 + .6 * m));
+}
+// EP price (log10) of the next level of Lab upgrade i from level lv
+function labCostL(i, lv) {
+  if (i === 0) return 1 + lv * LOG2;
+  if (i === 1) return L(75) + lv * L(3);
+  const m = lv + 1;
+  return L(250) + m * (LOG2 + m * L(1.01));
+}
+function rpCostL(n) {
+  let c = L(40) + n * L(1.1);
+  for (const [start, pw] of LAB_SCALING) if (n > start) c += (n - start) * L(pw);
+  return c;
+}
+// Cheapest total price (log10) of k more levels of upgrade i from level lv
+function labBatchL(i, lv, k) { let t = NEG; for (let j = 0; j < k; j++) t = lAdd(t, labCostL(i, lv + j)); return t; }
+// Best way to spend an EP amount on Base/Mult/Power for the highest LP per second (exhaustive over level counts).
+function bestLabPurchase(levels, epL, sn) {
+  let best = { add: [0, 0, 0], rateL: lpRateL(levels, sn), costL: NEG };
+  const maxK = i => { let k = 0; while (k < 400 && labBatchL(i, levels[i], k + 1) <= epL) k++; return k; };
+  const kb = maxK(0), km = maxK(1);
+  for (let b = 0; b <= kb; b++) {
+    const cb = labBatchL(0, levels[0], b);
+    for (let m = 0; m <= km; m++) {
+      const cbm = lAdd(cb, labBatchL(1, levels[1], m));
+      if (cbm > epL) break;
+      let p = 0, cp = cbm;
+      while (p < 400) { const next = lAdd(cp, labCostL(2, levels[2] + p)); if (next > epL) break; cp = next; p++; }
+      const lv = [levels[0] + b, levels[1] + m, levels[2] + p];
+      const r = lpRateL(lv, sn);
+      if (r > best.rateL + 1e-12 || (Math.abs(r - best.rateL) <= 1e-12 && cp < best.costL)) best = { add: [b, m, p], rateL: r, costL: cp };
+    }
+  }
+  return best;
+}
+// Seconds until the next RP at an LP rate
+function timeToNextRP(ptsL, maxRP, rateL) {
+  const need = lSub(rpCostL(maxRP), ptsL);
+  return need === NEG ? 0 : 10 ** (need - rateL);
+}
+// Lab projection: EP comes in at epRateL per second and is spent on the best Lab purchase every step.
+function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24]) {
+  let levels = lab.levels.slice(), epL = lab.epL, ptsL = lab.ptsL, rp = lab.maxRP, t = 0;
+  const out = [], end = hours * 3600;
+  let mi = 0;
+  while (t < end) {
+    const dt = t < 3600 ? 30 : 300;
+    if (epRateL > NEG) epL = lAdd(epL, epRateL + L(dt));
+    const buy = bestLabPurchase(levels, epL, sn);
+    if (buy.add.some(Boolean)) { levels = levels.map((v, i) => v + buy.add[i]); epL = lSub(epL, buy.costL); }
+    ptsL = lAdd(ptsL, lpRateL(levels, sn) + L(dt));
+    while (ptsL >= rpCostL(rp)) { ptsL = lSub(ptsL, rpCostL(rp)); rp++; }
+    t += dt;
+    while (mi < marks.length && t >= marks[mi] * 3600) { out.push({ hours: marks[mi], rp, gained: rp - lab.maxRP, levels: levels.slice(), epL }); mi++; }
+  }
+  return out;
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})

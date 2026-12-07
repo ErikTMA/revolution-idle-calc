@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.num th,.num td{text-align:right!important;font-family:var(--mono)}.num th:first-child,.num td:first-child{text-align:left!important;font-family:inherit}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 </style>
 </head>
 <body>
@@ -19,6 +19,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-supernova" aria-controls="panel-supernova">Supernova</button>
 <button type="button" role="tab" id="tab-farm" aria-controls="panel-farm">EP farming</button>
 <button type="button" role="tab" id="tab-animals" aria-controls="panel-animals">Animals</button>
+<button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
@@ -106,6 +107,16 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form" style="margin-top:12px"><label>Goal<select id="animalGoal"></select></label><label>AP to spend<input id="animalBudget" type="number" min="0" step="1"></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="animalAdvise">Recommend animals</button></div>
 <div id="animalOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" hidden>
+<section aria-labelledby="labTitle">
+<div class="row spread"><h2 id="labTitle">Laboratory</h2><span id="labStatus" class="status"></span></div>
+<p id="labInfo">Import your save on the Save tab first.</p>
+<div id="labNow"></div>
+<div class="form" style="margin-top:12px"><label>EP income per second<input id="labEpRate" placeholder="e53.3" autocomplete="off"></label><label>EP to spend now<input id="labEp" placeholder="e53.16" autocomplete="off"></label></div>
+<p><small id="labEpHint"></small></p>
+<div class="scroll"><table class="num"><thead><tr><th>After</th><th>RP gained</th><th>Total RP</th><th>Base</th><th>Mult</th><th>Power</th><th>EP left</th></tr></thead><tbody id="labTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-save" aria-labelledby="tab-save" hidden>
@@ -320,6 +331,7 @@ function render() {
  if (typeof renderNext === 'function') renderNext();
  if (typeof renderFarm === 'function') renderFarm();
  if (typeof renderAnimals === 'function') renderAnimals();
+ if (typeof renderLab === 'function') renderLab();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -663,8 +675,62 @@ el('animalAdvise').onclick = () => withBusy(async () => {
  persist();
 });
 
+// ---------------------------------------------------------------- laboratory
+function farmRates() {
+ const out = [];
+ for (const cap of [60, 7200, 300, 1800, 10]) {
+  const r = data['farm/' + imported.at + '/' + settings().rp + '/' + cap]?.farm;
+  if (r) out.push({ cap, best: r.best, current: r.current });
+ }
+ return out;
+}
+let labSig = '';
+function renderLab() {
+ const on = !!imported && !!imported.profile?.lab;
+ if (!on) {
+  setText('labInfo', imported ? 'This save was imported before Lab tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
+  el('labNow').replaceChildren(); el('labTable').replaceChildren(); setText('labStatus', ''); return;
+ }
+ const p = imported.profile, lab = p.lab, sn = p.supernova;
+ const rates = farmRates();
+ const sig = imported.at + '|' + rates.map(r => r.cap).join(',');
+ if (sig !== labSig) {
+  el('labEp').value = scoreFmt(Math.floor(lab.epL * 100) / 100);
+  const r = rates[0];
+  el('labEpRate').value = r ? scoreFmt(Math.floor((r.current?.rateL ?? r.best.rateL) * 100) / 100) : '';
+  labSig = sig;
+ }
+ setText('labStatus', 'Calculated');
+ setText('labInfo', 'Lab Points per second are (Base × Mult)^Power, with Base = 0.2 × 2^Supernova × level, Mult = 1 + 0.6 × level and Power = 1 + 0.01 × level. Each RP needs 40 × 1.1^RP Lab Points, growing faster past 200 RP. The projection spends incoming EP on the best mix of upgrades as it arrives and does not count the extra EP that more RP would earn, so it is conservative.');
+ const hint = rates.length ? 'From your EP farming results: ' + rates.map(r => (r.current ? 'current setup ' + scoreFmt(Math.floor(r.current.rateL * 100) / 100) + ', ' : '') + 'best ' + (r.cap >= 3600 ? Math.round(r.cap / 3600) + ' h' : r.cap >= 60 ? r.cap / 60 + ' min' : r.cap + ' s') + ' build ' + scoreFmt(Math.floor(r.best.rateL * 100) / 100)).join(' · ') + ' EP per second.' :
+  'Run EP farming to fill in your EP income, or type it (for example e53.3). Leave it empty for no income.';
+ setText('labEpHint', hint);
+ const rate = lab.levels[0] ? RISim.lpRateL(lab.levels, sn) : -Infinity;
+ const epL = parseScore(el('labEp').value || '') ?? lab.epL;
+ const buy = RISim.bestLabPurchase(lab.levels, epL, sn);
+ const names = ['Base', 'Mult', 'Power'];
+ const nodes = [];
+ const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ line('Now: Base ' + lab.levels[0] + ', Mult ' + lab.levels[1] + ', Power ' + lab.levels[2] + ' · ' + scoreFmt(Math.floor(rate * 100) / 100) + ' Lab Points per second · ' + format(lab.maxRP) +
+  ' RP earned · next RP in ' + timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, rate)) + '. Next levels cost ' + names.map((n, i) => n + ' ' + scoreFmt(Math.floor(RISim.labCostL(i, lab.levels[i]) * 100) / 100)).join(', ') + ' EP.');
+ if (buy.add.some(Boolean)) {
+  const lv = lab.levels.map((v, i) => v + buy.add[i]);
+  line('Best use of ' + scoreFmt(Math.floor(epL * 100) / 100) + ' EP: buy ' + names.map((n, i) => buy.add[i] ? buy.add[i] + ' ' + n : '').filter(Boolean).join(', ') + ' (' + scoreFmt(Math.floor(buy.costL * 100) / 100) +
+   ' EP) → ' + scoreFmt(Math.floor(buy.rateL * 100) / 100) + ' Lab Points per second, next RP in ' + timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, buy.rateL)) + '.', 'best');
+ } else line('Your EP does not buy any Lab level yet.', 'best');
+ el('labNow').replaceChildren(...nodes);
+ const epRate = el('labEpRate').value.trim() ? parseScore(el('labEpRate').value) : null;
+ const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24]);
+ el('labTable').replaceChildren(...proj.map(x => {
+  const tr = document.createElement('tr');
+  for (const v of [x.hours + ' h', '+' + x.gained, format(x.rp), x.levels[0], x.levels[1], x.levels[2], scoreFmt(Math.floor(x.epL * 100) / 100)]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+}
+for (const id of ['labEp', 'labEpRate']) el(id).addEventListener('input', () => render());
+
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {
