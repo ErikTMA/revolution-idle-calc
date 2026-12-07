@@ -691,7 +691,8 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
     apFrom: [Number(e.APFromEP) || 0, Number(e.APFromIP) || 0, Number(e.APFromSC) || 0],
     currency: [bigL(e.EP), bigL(inf.IP), bigL(save.score)],
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
-    gameSpeed: 1
+    gameSpeed: 1,
+    timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
   };
 }
 function settingsFromSave(save) {
@@ -975,7 +976,7 @@ function timeToNextRP(ptsL, maxRP, rateL) {
   return need === NEG ? 0 : 10 ** (need - rateL);
 }
 // Lab projection: EP comes in at epRateL per second and is spent on the best Lab purchase every step.
-function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24]) {
+function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24], gameSpeed = 1) {
   let levels = lab.levels.slice(), epL = lab.epL, ptsL = lab.ptsL, rp = lab.maxRP, t = 0;
   const out = [], end = hours * 3600;
   let mi = 0;
@@ -984,7 +985,7 @@ function labProject(lab, sn, epRateL, hours = 24, marks = [1, 6, 24]) {
     if (epRateL > NEG) epL = lAdd(epL, epRateL + L(dt));
     const buy = bestLabPurchase(levels, epL, sn);
     if (buy.add.some(Boolean)) { levels = levels.map((v, i) => v + buy.add[i]); epL = lSub(epL, buy.costL); }
-    ptsL = lAdd(ptsL, lpRateL(levels, sn) + L(dt));
+    ptsL = lAdd(ptsL, lpRateL(levels, sn) + L(dt * gameSpeed));
     while (ptsL >= rpCostL(rp)) { ptsL = lSub(ptsL, rpCostL(rp)); rp++; }
     t += dt;
     while (mi < marks.length && t >= marks[mi] * 3600) { out.push({ hours: marks[mi], rp, gained: rp - lab.maxRP, levels: levels.slice(), epL }); mi++; }

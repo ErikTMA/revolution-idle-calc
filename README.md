@@ -13,7 +13,8 @@ Eternities, optionally capped in length, compared with your current setup), **An
 animals to buy for a chosen goal, by simulation),
 **Laboratory** (LP rate, time to next RP, best EP purchase and an RP projection from your EP income),
 **Automation** (searches prestige, promotion, auto-slowdown and auto-Infinity settings for a goal),
-**Save** (import) and **About**.
+**Save** (import, plus the game speed used by every simulation, with how long your stored Time Flux lasts at that
+speed) and **About**.
 
 ## Evidence levels shown on the page
 

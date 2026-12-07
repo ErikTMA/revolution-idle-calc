@@ -150,6 +150,9 @@ $n = (Get-Item $k).Property | Where-Object { $_ -like 'game_data_h*' }
 <div class="row" style="margin-top:9px"><button class="primary" type="button" id="importBtn">Import save</button></div>
 <p id="importMsg" role="status"></p>
 </details>
+<h3>Game speed</h3>
+<p id="tfInfo">Simulations run at game speed 1 unless you choose a Time Flux speed here.</p>
+<div class="form"><label>Game speed for simulations<select id="gameSpeed"><option value="1">1× (no Time Flux)</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option></select></label></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden>
@@ -158,7 +161,7 @@ $n = (Get-Item $k).Property | Where-Object { $_ -like 'game_data_h*' }
 <p><strong>Starting-build model.</strong> The wiki documents income per revolution as the base multiplier raised to the common exponent. The seed models a fixed snapshot as <code>log₁₀(income/rev) = (B + log₁₀(GP) × ΔG) × (C + ΔC)</code>. Here B and C include your zero-paid-RP bonuses if supplied. Uncalibrated values use 1 for the starting log multiplier, log₁₀(GP), and common exponent, then add modeled free-level effects and apply the relevant exponent penalty. The optimizer solves for the integer maximum of this piecewise quadratic over every possible 5/6 split by testing the break point, interval endpoints and the nearest integers to each stationary point. Common growth above 500 total levels uses a flat lower-bound approximation in the seed. The seed omits generator softcap curvature, purchase and reset feedback, and EC10's changing Dilation state. A guide reports an e1000 generator-multiplier softcap during Dilation. The run search measures both softcaps directly through their effect on Score.</p>
 <p><strong>Measured search.</strong> The first rounds compare the seed, endpoint builds and mixed builds with RP in every enabled upgrade. Once measured, the best build is compared to pairwise RP transfers of decreasing size down to one RP. An improvement restarts the search around the new best. The result is the highest recorded score. A finished search can establish a tested one-transfer neighborhood; a global optimum would require the full game simulation or exhaustive trials.</p>
 <p><strong>Handicaps.</strong> EC3, EC7 and EC9 remove the relevant paths. EC4 and EC2 affect the exponent model. The probe order gives less priority to the penalized Ascend Power path in EC5 and IP path in EC8. EC1 changes laps over the test window, EC6 removes promotion/prestige bonuses and EC10 changes multiple Dilation penalties. The measured search ranks those builds within the actual handicap. Difficulty also selects the documented Score target. D6 uses the outside-Insane-Trial-4 settings.</p>
-<p><strong>Simulated runs.</strong> With an imported save, the page reimplements the game's per-frame update for the Eternity stage: circles, prestige, promotions, Infinity, generators, stars, Eternity bonuses, animals, Supernova, Lab RP upgrades, challenge penalties and rewards, and your own automation settings. The formulas were taken from the game itself and checked against a real save. Simulating that player's Eternity reproduced their IP, Infinities, generator power and stardust within 0.3% and their score within 4%, and a predicted clear of a challenge they had not yet cleared succeeded in the game. The simulator assumes 60 frames per second and game speed 1 (no Time Flux), and does not model Dilation (EC10) or Unity-era systems. "Find fastest build" searches RP splits by simulated time to clear, or by the highest score reached when no split clears.</p>
+<p><strong>Simulated runs.</strong> With an imported save, the page reimplements the game's per-frame update for the Eternity stage: circles, prestige, promotions, Infinity, generators, stars, Eternity bonuses, animals, Supernova, Lab RP upgrades, challenge penalties and rewards, and your own automation settings. The formulas were taken from the game itself and checked against a real save. Simulating that player's Eternity reproduced their IP, Infinities, generator power and stardust within 0.3% and their score within 4%, and a predicted clear of a challenge they had not yet cleared succeeded in the game. The simulator assumes 60 frames per second and the game speed chosen on the Save tab (1× by default; Time Flux speeds it up), and does not model Dilation (EC10) or Unity-era systems. "Find fastest build" searches RP splits by simulated time to clear, or by the highest score reached when no split clears.</p>
 <p><strong>Sources.</strong> Official wiki pages document most formulas and handicaps; where the game's code differs (for example Cat, Parrot and Fish give one more than the wiki says, Cow gives EP ×floor(√(Σ+1)), animals 91-98 raise the stardust exponent, and Lab Mult gives +0.6 per level), the simulator follows the game. The Dilation guide links an AngelCat spreadsheet and gives context-specific lab tables. Community reports give different splits across stages.</p>
 <ul>
 <li><a href="https://revolutionidle.wiki.gg/wiki/Laboratory">Laboratory</a> · <a href="https://revolutionidle.wiki.gg/wiki/Eternity_Challenges">Eternity Challenges</a> · <a href="https://revolutionidle.wiki.gg/wiki/Revolution">Revolution</a> · <a href="https://revolutionidle.wiki.gg/wiki/Infinity">Infinity</a> · <a href="https://revolutionidle.wiki.gg/wiki/Dilation">Dilation</a></li>
@@ -351,6 +354,7 @@ function render() {
  if (typeof renderLab === 'function') renderLab();
  if (typeof renderAuto === 'function') renderAuto();
  if (typeof renderAP === 'function') renderAP();
+ if (typeof renderSpeed === 'function') renderSpeed();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -495,7 +499,7 @@ function renderSim(current, rp, ec, d) {
  if (on && imported.profile.rp.reduce((a, b) => a + b, 0) !== rp) el('simCurrent').disabled = true;
  if (!on) { setText('simStatus', ''); setText('simInfo', 'Import your save to simulate this challenge with your progression.'); return; }
  if (ec === 10) { setText('simInfo', 'EC10 depends on Dilation, which the simulator does not model.'); el('simBest').disabled = el('simCurrent').disabled = true; }
- else setText('simInfo', 'Simulates EC' + ec + ' D' + d + ' from a fresh Eternity with your imported progression and automation settings, at 60 frames per second and game speed 1.');
+ else setText('simInfo', 'Simulates EC' + ec + ' D' + d + ' from a fresh Eternity with your imported progression and automation settings, at 60 frames per second and game speed ' + (imported.profile.gameSpeed || 1) + '× (set on the Save tab).');
  setText('simStatus', current.sim ? 'Simulated' : '');
  if (!simBusy) setText('simOut', current.sim ? 'Fastest build found: ' + buildText(current.sim.rp) + ' · ' + simText(current.sim) + ' (' + current.sim.runs + ' simulated runs)' : '');
 }
@@ -739,7 +743,7 @@ function renderLab() {
  } else line('Your EP does not buy any Lab level yet.', 'best');
  el('labNow').replaceChildren(...nodes);
  const epRate = el('labEpRate').value.trim() ? parseScore(el('labEpRate').value) : null;
- const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24]);
+ const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24], p.gameSpeed || 1);
  el('labTable').replaceChildren(...proj.map(x => {
   const tr = document.createElement('tr');
   for (const v of [x.hours + ' h', '+' + x.gained, format(x.rp), x.levels[0], x.levels[1], x.levels[2], scoreFmt(Math.floor(x.epL * 100) / 100)]) tr.insertCell().textContent = v;
@@ -826,6 +830,27 @@ el('apUse').onclick = () => {
  const r = data['ap/' + imported.at + '/' + settings().rp + '/' + el('apCap').value]?.ap;
  if (r) { el('animalBudget').value = r.total; render(); el('animalAdvise').focus(); }
 };
+
+// ---------------------------------------------------------------- game speed (Time Flux)
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap'];
+function renderSpeed() {
+ const on = !!imported;
+ el('gameSpeed').disabled = !on || simBusy;
+ if (!on) { setText('tfInfo', 'Simulations run at game speed 1 unless you choose a Time Flux speed here.'); return; }
+ const sp = imported.profile.gameSpeed || 1, tf = imported.profile.timeFlux || 0;
+ if (el('gameSpeed').value !== String(sp)) el('gameSpeed').value = String(sp);
+ setText('tfInfo', 'All simulated times are real seconds at the chosen game speed. ' + (imported.profile.timeFlux !== undefined ? 'Your save has ' + timeText(tf) + ' of Time Flux stored (speed setting ' +
+  format(imported.profile.tfSpeed || 1) + '×). ' : '') + (sp > 1 ? 'At ' + sp + '× it drains ' + (sp - 1) + ' seconds per second, so it lasts about ' + timeText(tf / (sp - 1)) + ' of real time.' : 'At 1× no Time Flux is used.') +
+  ' Changing the speed clears simulated results so nothing stale is shown.');
+}
+el('gameSpeed').addEventListener('input', () => {
+ if (!imported) return;
+ imported.profile.gameSpeed = Number(el('gameSpeed').value);
+ try { localStorage.setItem(importKey, JSON.stringify(imported)); } catch {}
+ for (const entry of Object.values(data)) for (const f of simCacheFields) delete entry[f];
+ nextResult = null; try { localStorage.removeItem(nextKey); } catch {}
+ persist(); render();
+});
 
 // ---------------------------------------------------------------- tabs
 const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'save', 'about'];

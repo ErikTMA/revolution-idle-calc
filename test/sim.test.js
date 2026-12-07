@@ -99,4 +99,10 @@ for (const k of Object.keys(tune.changes)) assert.ok(['prestigeMult', 'prestigeM
 const apPlan = S.planAP({ ...base, animals: all.slice(0, 20), apFrom: [10, 0, 0], currency: [5, -Infinity, -Infinity] }, {}, 20);
 assert.ok(apPlan.score.ap >= 0 && apPlan.ip.ap >= 0 && apPlan.total === apPlan.free + apPlan.ep.ap + apPlan.score.ap + apPlan.ip.ap);
 assert.equal(apPlan.score.ap, S.apAffordable(2, 0, apPlan.score.peakL));
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation and AP checks.');
+// game speed: a faster game reaches the same goal in less real time
+const slow = S.simulate({ ...base, difficulty: 2 }, { maxTime: 600 }), fast = S.simulate({ ...base, difficulty: 2, gameSpeed: 5 }, { maxTime: 600 });
+assert.ok(S.objective(fast) >= S.objective(slow));
+const lp1 = S.labProject({ levels: [10, 10, 10], epL: -Infinity, ptsL: 1, maxRP: 0 }, 0, -Infinity, 6, [6], 1)[0].rp;
+const lp5 = S.labProject({ levels: [10, 10, 10], epL: -Infinity, ptsL: 1, maxRP: 0 }, 0, -Infinity, 6, [6], 5)[0].rp;
+assert.ok(lp5 >= lp1);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP and game speed checks.');
