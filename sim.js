@@ -1213,7 +1213,13 @@ function planDilation(profile, settings = {}, cap = 60, onProgress) {
   const r = simulate({ ...p, rp: o.rp }, s);
   const dil = dilationState(profile);
   const banked = Math.max(dil.maxScoreL, r.scoreL);
-  return { rp: o.rp, peakL: r.scoreL, time: r.time, dpNowL: dpIncomeL(dil, dil.maxScoreL), dpAfterL: dpIncomeL(dil, banked), improves: r.scoreL > dil.maxScoreL };
+  const dpAfterL = dpIncomeL(dil, banked);
+  // exit point: the first moment where banking already gives at least 90% of the DP income of staying the full length
+  let exit = null;
+  if (r.scoreL > dil.maxScoreL) for (const [t, sc] of r.trace) {
+    if (sc > dil.maxScoreL && dpIncomeL(dil, sc) >= dpAfterL - L(1 / .9)) { exit = { time: t, scoreL: sc, dpL: dpIncomeL(dil, sc) }; break; }
+  }
+  return { rp: o.rp, peakL: r.scoreL, time: r.time, dpNowL: dpIncomeL(dil, dil.maxScoreL), dpAfterL, improves: r.scoreL > dil.maxScoreL, exit };
 }
 
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.

@@ -145,7 +145,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div id="dilNow"></div>
 <div class="scroll"><table class="num" id="duTableWrap" hidden><thead><tr><th>Upgrade</th><th>Level</th><th>Effect now</th><th>Next level costs</th></tr></thead><tbody id="duTable"></tbody></table></div>
 <h3>Dilated run</h3>
-<p>Dilation Points come from the best Score you bank while Dilated (any Eternity ends Dilation and banks it). This finds the RP build with the highest Score in one Dilated Eternity and the DP income that Score would give.</p>
+<p>Dilation Points flow all the time, Dilated or not, at a rate set only by the best Score you have ever banked in a Dilated run. Entering and leaving both restart the Eternity: entering when your IP is at least e308 first does a normal Eternity with its EP, so enter at the moment you would Eternity anyway. Leaving, a manual Eternity or a Supernova ends Dilation and banks the Score. A Dilated run earns no EP, so it costs farming time; leave once the Score stops climbing. This finds the RP build with the highest Score in one Dilated run, the DP income it gives, and when to leave.</p>
 <div class="form"><label>Run length<select id="dilCap"><option value="60">1 minute</option><option value="600" selected>10 minutes</option><option value="3600">1 hour</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="dilPlan">Plan Dilated run</button></div>
 <div id="dilOut" role="status"></div>
@@ -914,7 +914,9 @@ function renderDil() {
  const a = document.createElement('p'), b = document.createElement('p');
  a.className = 'best';
  a.textContent = 'Best Dilated run: ' + buildText(r.rp) + ' reaches Score ' + numText(r.peakL) + ' in ' + timeText(r.time) + '.';
- b.textContent = r.improves ? 'Banking it gives ' + dpText(r.dpAfterL) + ' DP per second (now ' + dpText(r.dpNowL) + ').' : 'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second.';
+ b.textContent = r.improves ? 'Banking it gives ' + dpText(r.dpAfterL) + ' DP per second (now ' + dpText(r.dpNowL) + ').' +
+  (r.exit ? ' Leave after about ' + timeText(r.exit.time) + ' (Score ' + numText(r.exit.scoreL) + ', ' + dpText(r.exit.dpL) + ' DP per second): staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') :
+  'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second. A Dilated run only pays once your build or Dilation Upgrades improve.';
  el('dilOut').replaceChildren(a, b);
 }
 el('dilCap').addEventListener('input', () => render());

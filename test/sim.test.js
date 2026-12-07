@@ -132,4 +132,8 @@ assert.equal(ec9a.scoreL, ec9b.scoreL); assert.equal(ec9a.stats.IPL, ec9b.stats.
 assert.ok(!S.activeRP(9).includes(4));
 const o9 = S.optimizeRP({ ...base, ec: 9, difficulty: 1, rp: [0, 0, 0, 0, base.maximumRP, 0] }, { maxTime: 120 }, 60);
 assert.equal(o9.rp[4], 0);
+// Dilated run plan: an exit time within 10% of the full-length DP income, never after the run ends
+const dp = S.planDilation({ ...base, maxAnimals: 81, dil: { du: [], maxScoreL: -Infinity } }, {}, 20);
+assert.ok(dp.improves && dp.exit);
+assert.ok(dp.exit.time <= dp.time && dp.exit.dpL >= dp.dpAfterL - Math.log10(1 / .9) && dp.exit.dpL <= dp.dpAfterL);
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');
