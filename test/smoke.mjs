@@ -24,7 +24,7 @@ check((await page.locator('#allocation > div').count()) === 6, 'six upgrade tile
 await page.fill('#score', 'e10000');
 await page.click('#scoreForm button.primary');
 check(/Measured/.test(await text('#status')), 'recorded score switches label to "Measured"');
-check(/Best tested/.test(await page.locator('#all tr.active td:last-child').textContent()), 'overview row shows "Best tested"');
+check(/Best tested/.test(await page.locator('#all tr.active td:nth-last-child(2)').textContent()), 'overview row shows "Best tested"');
 await page.reload();
 check(/Measured/.test(await text('#status')), 'trial persists across reload (localStorage)');
 await page.click('#history summary');

@@ -1,42 +1,54 @@
 # Revolution Idle · Eternity Challenge RP Optimizer
 
-A single-file static web app for splitting Laboratory Research Points (RP) across the six
-Lab upgrades (IP Gain, Ascend Power, Star Base Multiplier, EP Gain, Generator Power Exponent,
-Common Exponent) for each Eternity Challenge and difficulty.
+A static web app for splitting Laboratory Research Points (RP) across the six Lab upgrades (IP Gain, Ascend Power,
+Star Base Multiplier, EP Gain, Generator Power Exponent, Common Exponent) for each Eternity Challenge, plus a
+run simulator that estimates how long a challenge takes with your real progression.
 
 Live: https://rev.home.etma.dk
 
-## How it works
+## Evidence levels shown on the page
 
-- **Model seed (provisional).** A fixed-snapshot exponent model,
-  `log10(income/rev) = (B + log10(GP)·ΔG) × (C + ΔC)`, is solved exactly over every Gen/Common
-  split, including the level-500 Common softcap. Builds from it are labelled *Model seed*.
-- **Measured best.** You test suggested builds in-game and enter the peak Score. The search covers
-  endpoint and mixed builds across all enabled upgrades, then pairwise RP transfers that halve
-  down to 1 RP around the best result. Builds backed by a recorded score are labelled
-  *Measured · best tested*. A finished search proves only a tested one-transfer neighbourhood,
-  not a global optimum.
-- **Challenge restrictions.** EC7 disables the Lab (verified tie, RP left unspent). EC3 removes
-  Star Base and EC9 removes Generator Power. EC2 and EC4 penalties change the seed, and EC5 and EC8
-  change the probe order. Score targets follow the selected difficulty.
-- The default budget is 358 RP. Everything runs in the browser. Trials and calibration are stored in
-  `localStorage`, keyed by RP, challenge and difficulty.
+- **Simulated** (with an imported save). `sim.js` reimplements the game's per-frame update for the Eternity stage:
+  circles, prestige, promotions, Infinity (IP, generators, stars, stardust, upgrades), Eternity bonuses, animals,
+  Supernova, Lab RP upgrades, challenge penalties and rewards, and the player's own automation settings. "Find
+  fastest build" searches RP splits by simulated time to clear (coarse grid, probes, then pairwise transfers down
+  to 1 RP). Validation so far: simulating a real player's ordinary Eternity reproduced IP, Infinities, generator
+  power and stardust within 0.3% and score within 4%, and a predicted clear of an uncleared challenge (EC6 D3)
+  succeeded in the game. Assumes 60 fps and game speed 1; EC10 (Dilation) and Unity-era systems are not modelled.
+- **Measured · best tested**: builds you tested in game and scored, searched with the probe/transfer method.
+- **Model seed · provisional**: a fixed-snapshot exponent model, `log10(income/rev) = (B + log10(GP)·ΔG) × (C + ΔC)`,
+  solved exactly over every Gen/Common split. Used when there is no save and no measurement.
 
-Formulas and handicaps come from the [Revolution Idle wiki](https://revolutionidle.wiki.gg/wiki/Laboratory).
-The page lists the full source set.
+Challenge restrictions are respected everywhere: EC7 disables the Lab (verified tie), EC3 locks stars, EC9 breaks
+the generator chain, and penalties/rewards follow the selected difficulty. The default budget is 358 RP; an
+imported save sets it to your RP.
+
+## Save import
+
+The game keeps its save in the Windows registry (`HKCU\Software\Oni Gaming\Revolution Idle`, value `game_data_h…`)
+as `base64(IV ‖ AES-256-CBC(JSON))`. The page shows a PowerShell command that writes it to a text file. The file is
+sent once to `/api/save` (`server/save-decoder.js`), which decrypts it in memory with a key held as a server secret,
+returns only progression and automation fields, and stores and logs nothing. The decoder never re-encrypts saves and
+the key is not in this repository.
 
 ## Develop
 
-Open `index.html` in a browser. It has no build step and no dependencies.
+`index.html` and `sim.js` need no build step. `sim.js` runs in a Web Worker in the browser and in Node.
 
 ```sh
-node test/unit.test.js          # DOM-stub workflow, 500 brute-force seed checks, 60 search contexts
+node test/unit.test.js          # RP model and measured search (DOM stub)
+node test/sim.test.js           # save parsing, simulator invariants, optimizer
+node test/save-decoder.test.js  # decoder round trip with a random key
+SAVE_KEY=... node server/dev-server.js 8080   # page + decoder locally
 ```
 
-Browser smoke test (Playwright):
+Browser smoke tests (Playwright):
 
 ```sh
 docker run --rm --ipc=host -v "$PWD":/app mcr.microsoft.com/playwright:v1.65.1-noble \
-  sh -c 'cd /tmp && npm i -s playwright@1.65.1 && cp /app/test/smoke.mjs . && node smoke.mjs file:///app/index.html'
-# or against a deployment:  node smoke.mjs https://rev.home.etma.dk/
+  sh -c 'cd /tmp && npm i -s playwright@1.65.1 && cp /app/test/*.mjs . && node smoke.mjs https://rev.home.etma.dk/'
+# with a save file:  node smoke-import.mjs https://rev.home.etma.dk/ ri-save.txt
 ```
+
+Formulas were obtained from the game for interoperability; this repository contains only our own
+reimplementation, no game code or assets.

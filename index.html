@@ -7,17 +7,31 @@
 <style>
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select{display:block;width:100%;margin-top:5px}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:last-child,td:last-child{text-align:left}td:not(:first-child):not(:last-child){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 </style>
 </head>
 <body>
 <main>
-<header><div class="eyebrow">Revolution Idle / Eternity Laboratory</div><h1>Research Point Optimizer</h1><p>Calculate a starting build, then refine it against your actual challenge score.</p></header>
+<header><div class="eyebrow">Revolution Idle / Eternity Laboratory</div><h1>Research Point Optimizer</h1><p>Import your save to simulate challenge runs and find the fastest build, or calculate a starting build and refine it against your actual challenge score.</p></header>
 <section class="form" aria-label="Challenge settings">
 <label>Available RP after respec<input id="rp" type="number" min="0" max="1000000" step="1" value="358"></label>
 <label>Eternity Challenge<select id="ec"></select></label>
 <label>Difficulty<select id="difficulty"></select></label>
 <div id="settingsError" class="error" role="status" hidden></div>
+</section>
+<section id="importSec" aria-labelledby="importTitle">
+<div class="row spread"><h2 id="importTitle">Your progression</h2><span class="row"><span id="profileStatus" class="status"></span><button type="button" id="forgetBtn">Forget</button></span></div>
+<p id="profileSummary">Import your save to simulate challenge runs with your real progression and automation settings.</p>
+<details id="importBox"><summary>Import save</summary>
+<p>On Windows, run this in PowerShell (it only reads the game's save from the registry), then choose <code>ri-save.txt</code> or paste its contents. This server decrypts the save to read your progression. It does not store or log it, and only progression and automation settings are returned to this page.</p>
+<pre class="scroll"><code id="psCmd">$k = 'HKCU:\Software\Oni Gaming\Revolution Idle'
+$n = (Get-Item $k).Property | Where-Object { $_ -like 'game_data_h*' }
+[Text.Encoding]::UTF8.GetString((Get-ItemProperty $k).$n).TrimEnd([char]0) | Set-Content -Encoding ascii "$HOME\Desktop\ri-save.txt"</code></pre>
+<div class="row"><button type="button" id="copyPs">Copy command</button><input type="file" id="saveFile" accept=".txt,text/plain" aria-label="Save file"></div>
+<label>Or paste the save text<textarea id="saveText" rows="3" spellcheck="false" placeholder="0lilWPtV..."></textarea></label>
+<div class="row" style="margin-top:9px"><button class="primary" type="button" id="importBtn">Import save</button></div>
+<p id="importMsg" role="status"></p>
+</details>
 </section>
 <div class="columns" id="results">
 <section aria-labelledby="buildTitle">
@@ -39,9 +53,15 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <details id="history"><summary>Trial history</summary><div id="trials"></div><button type="button" id="undo">Undo last trial</button></details>
 </section>
 </div>
+<section id="simSec" aria-labelledby="simTitle">
+<div class="row spread"><h2 id="simTitle">Simulated run</h2><span id="simStatus" class="status"></span></div>
+<p id="simInfo">Import your save to simulate this challenge with your progression.</p>
+<div class="row"><button class="primary" type="button" id="simBest">Find fastest build</button><button type="button" id="simCurrent">Simulate my current build</button><button type="button" id="simAll">Simulate all challenges</button></div>
+<div id="simOut" role="status"></div>
+</section>
 <section id="overview">
 <h2>All challenges at this RP</h2><p id="overviewNote"></p>
-<div class="scroll"><table><thead><tr><th>Challenge</th><th title="IP Gain">IP</th><th title="Ascend Power">Ascend</th><th title="Star Base Multiplier">Star</th><th title="EP Gain">EP</th><th title="Generator Power Exponent">Gen</th><th title="Common Exponent">Common</th><th>Evidence</th></tr></thead><tbody id="all"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Challenge</th><th title="IP Gain">IP</th><th title="Ascend Power">Ascend</th><th title="Star Base Multiplier">Star</th><th title="EP Gain">EP</th><th title="Generator Power Exponent">Gen</th><th title="Common Exponent">Common</th><th>Evidence</th><th>Simulated</th></tr></thead><tbody id="all"></tbody></table></div>
 </section>
 <details class="panel" id="model"><summary>Optional starting-build calibration</summary>
 <p>These values change the exponent seed. Enter the effective free levels and snapshot values for the selected challenge only. Use zero paid RP and read values inside the challenge with the handicap already applied.</p>
@@ -60,15 +80,17 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p><strong>Starting-build model.</strong> The wiki documents income per revolution as the base multiplier raised to the common exponent. The seed models a fixed snapshot as <code>log₁₀(income/rev) = (B + log₁₀(GP) × ΔG) × (C + ΔC)</code>. Here B and C include your zero-paid-RP bonuses if supplied. Uncalibrated values use 1 for the starting log multiplier, log₁₀(GP), and common exponent, then add modeled free-level effects and apply the relevant exponent penalty. The optimizer solves for the integer maximum of this piecewise quadratic over every possible 5/6 split by testing the break point, interval endpoints and the nearest integers to each stationary point. Common growth above 500 total levels uses a flat lower-bound approximation in the seed. The seed omits generator softcap curvature, purchase and reset feedback, and EC10's changing Dilation state. A guide reports an e1000 generator-multiplier softcap during Dilation. The run search measures both softcaps directly through their effect on Score.</p>
 <p><strong>Measured search.</strong> The first rounds compare the seed, endpoint builds and mixed builds with RP in every enabled upgrade. Once measured, the best build is compared to pairwise RP transfers of decreasing size down to one RP. An improvement restarts the search around the new best. The result is the highest recorded score. A finished search can establish a tested one-transfer neighborhood; a global optimum would require the full game simulation or exhaustive trials.</p>
 <p><strong>Handicaps.</strong> EC3, EC7 and EC9 remove the relevant paths. EC4 and EC2 affect the exponent model. The probe order gives less priority to the penalized Ascend Power path in EC5 and IP path in EC8. EC1 changes laps over the test window, EC6 removes promotion/prestige bonuses and EC10 changes multiple Dilation penalties. The measured search ranks those builds within the actual handicap. Difficulty also selects the documented Score target. D6 uses the outside-Insane-Trial-4 settings.</p>
-<p><strong>Sources.</strong> Official wiki pages document the formulas and handicaps. The Dilation guide links an AngelCat spreadsheet and gives context-specific lab tables for EP, Supernova and Dilation runs. Community reports give different splits across stages. I found a public Dilation Tree calculator and references to a Stardust calculator, but no accessible game source or validated general EC simulator.</p>
+<p><strong>Simulated runs.</strong> With an imported save, the page reimplements the game's per-frame update for the Eternity stage: circles, prestige, promotions, Infinity, generators, stars, Eternity bonuses, animals, Supernova, Lab RP upgrades, challenge penalties and rewards, and your own automation settings. The formulas were taken from the game itself and checked against a real save. Simulating that player's Eternity reproduced their IP, Infinities, generator power and stardust within 0.3% and their score within 4%, and a predicted clear of a challenge they had not yet cleared succeeded in the game. The simulator assumes 60 frames per second and game speed 1 (no Time Flux), and does not model Dilation (EC10) or Unity-era systems. "Find fastest build" searches RP splits by simulated time to clear, or by the highest score reached when no split clears.</p>
+<p><strong>Sources.</strong> Official wiki pages document most formulas and handicaps; where the game's code differs (for example Cat, Parrot and Fish give one more than the wiki says, Cow gives EP ×floor(√(Σ+1)), animals 91-98 raise the stardust exponent, and Lab Mult gives +0.6 per level), the simulator follows the game. The Dilation guide links an AngelCat spreadsheet and gives context-specific lab tables. Community reports give different splits across stages.</p>
 <ul>
 <li><a href="https://revolutionidle.wiki.gg/wiki/Laboratory">Laboratory</a> · <a href="https://revolutionidle.wiki.gg/wiki/Eternity_Challenges">Eternity Challenges</a> · <a href="https://revolutionidle.wiki.gg/wiki/Revolution">Revolution</a> · <a href="https://revolutionidle.wiki.gg/wiki/Infinity">Infinity</a> · <a href="https://revolutionidle.wiki.gg/wiki/Dilation">Dilation</a></li>
 <li><a href="https://revolutionidle.wiki.gg/wiki/Guide:Dilation">Official wiki Dilation guide and linked spreadsheets</a> · <a href="https://revolutionidle.wiki.gg/wiki/Stars">Stars and linked Stardust calculator</a> · <a href="https://github.com/Cubecrafter-Code/RevolutionIdle_DTP_Calculator">Dilation Tree calculator source</a></li>
 <li><a href="https://steamcommunity.com/sharedfiles/filedetails?id=3573607917">Steam community Laboratory guide</a> · <a href="https://www.reddit.com/r/RevolutionIdle/comments/1ibtmq2">Reddit: Lab point spending</a> · <a href="https://www.reddit.com/r/RevolutionIdle/comments/1i0tzsb">Reddit: Help with lab</a></li>
 </ul>
 </details>
-<footer><small>Runs locally. Trial history and calibration are stored by challenge, difficulty and RP in this browser when local storage is available.</small></footer>
+<footer><small>The optimizer and simulator run in your browser. Trial history, calibration, simulation results and the imported progression are stored in this browser when local storage is available. Save import sends the save to this site once to decrypt it; it is not kept.</small></footer>
 </main>
+<script src="sim.js"></script>
 <script>
 'use strict';
 const names = ['IP Gain','Ascend Power','Star Base Multiplier','EP Gain','Generator Power Exponent','Common Exponent'];
@@ -237,10 +259,12 @@ function render() {
  const seed = exponentSeed(rp,ec,d,current.config);
  const best = bestTrial(current.trials);
  const target = challenges[ec-1][1][d-1];
- const build = best?.build || seed;
+ const sim = imported && current.sim && current.sim.rp.reduce((a,b) => a+b, 0) === rp ? current.sim : null;
+ const build = best?.build || sim?.rp || seed;
  probe = nextProbe(rp,ec,d,seed,current.trials);
- setText('status',ec === 7 ? 'Verified tie · Lab disabled' : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : 'Model seed · provisional');
+ setText('status',ec === 7 ? 'Verified tie · Lab disabled' : rp === 0 ? 'Verified · zero budget' : best ? 'Measured · best tested' : sim ? 'Simulated · fastest found' : 'Model seed · provisional');
  el('status').classList.toggle('verified',locked);
+ renderSim(current, rp, ec, d);
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -254,6 +278,7 @@ function render() {
  setText('why',ec === 7 ? 'All allocations tie because Laboratory upgrades are disabled. Keep ' + format(rp) + ' RP unspent or retain your existing build.' :
   rp === 0 ? 'There are no paid levels to distribute.' :
   best ? 'Best recorded Score ' + scoreFmt(best.log) + (best.log >= target ? ' · target reached.' : ' · ' + format(target-best.log) + ' log₁₀ orders below target.') + ' Gen/Common: ' + ratio + '.' :
+  sim ? 'Simulated with your imported save: ' + simText(sim) + ' Gen/Common: ' + ratio + '.' :
   (ec === 9 ? 'Generators do not contribute their multiplier here. Common is the starting candidate.' : 'This split maximizes the fixed-snapshot exponent model.') + ' Gen/Common: ' + ratio + '. Use score trials to evaluate the other enabled upgrades.');
  el('instructions').hidden = locked;
  el('scoreForm').hidden = !probe;
@@ -283,8 +308,10 @@ function render() {
   if (id === ec) btn.setAttribute('aria-current','true');
   btn.onclick = () => { el('ec').value = id; render(); };
   row.insertCell().append(btn);
-  for (const amount of measured?.build || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
-  row.insertCell().textContent = id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : 'Model seed';
+  const entrySim = imported && entry.sim && entry.sim.rp.reduce((a,b) => a+b, 0) === rp ? entry.sim : null;
+ for (const amount of measured?.build || entrySim?.rp || exponentSeed(rp,id,d,entry.config)) row.insertCell().textContent = format(amount);
+  row.insertCell().textContent = id === 7 ? 'Verified tie · ' + format(rp) + ' unspent' : !rp ? 'Zero budget' : measured ? 'Best tested' : entrySim ? 'Simulated' : 'Model seed';
+ row.insertCell().textContent = id === 10 ? 'Not simulated (Dilation)' : entrySim ? simText(entrySim) : '';
   return row;
  }));
 }
@@ -338,6 +365,107 @@ el('copy').onclick = async () => {
   setText('copyStatus',document.execCommand('copy') ? 'Copied.' : 'Build selected. Press Ctrl+C or Cmd+C.');
  }
 };
+
+// ---------------------------------------------------------------- save import and simulation
+const importKey = 'revolution-idle-imported-v1';
+let imported = null;
+try { imported = JSON.parse(localStorage.getItem(importKey)); } catch {}
+const timeText = sec => sec < 60 ? format(Math.round(sec * 100) / 100) + ' s' : sec < 3600 ? Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s' :
+ sec < 172800 ? format(Math.round(sec / 360) / 10) + ' h' : format(Math.round(sec / 8640) / 10) + ' days';
+function simText(r) { return r.reached ? 'clears in ' + timeText(r.time) + '.' : 'stalls at ' + scoreFmt(r.scoreL) + '.'; }
+function summary(p) {
+ const done = p.ecDone.map((c, i) => 'EC' + (i + 1) + ' D' + c).join(', ');
+ return format(p.eternities) + ' Eternities · Supernova ' + p.supernova + ' · ' + p.animals.length + ' animals · ' + p.achList.length + ' achievements · ' +
+  format(p.maximumRP) + ' RP (current build ' + p.rp.join(' / ') + ') · completed ' + done + '.';
+}
+function renderProfile() {
+ setText('profileStatus', imported ? 'Imported' : 'No save imported');
+ el('profileStatus').classList.toggle('verified', !!imported);
+ setText('profileSummary', imported ? summary(imported.profile) + ' Imported ' + new Date(imported.at).toLocaleString() + '.' :
+  'Import your save to simulate challenge runs with your real progression and automation settings.');
+ el('forgetBtn').hidden = !imported;
+}
+let worker = null, jobs = 0, simBusy = false;
+const pending = new Map();
+function runJob(msg, onProgress) {
+ if (!worker) {
+  worker = new Worker('sim.js');
+  worker.onmessage = e => {
+   const job = pending.get(e.data.id);
+   if (!job) return;
+   if (e.data.progress) { job.onProgress?.(e.data.progress); return; }
+   pending.delete(e.data.id);
+   job.resolve(e.data.result);
+  };
+  worker.onerror = e => { for (const job of pending.values()) job.reject(e); pending.clear(); worker = null; };
+ }
+ const id = ++jobs;
+ return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, onProgress }); worker.postMessage({ id, ...msg }); });
+}
+function simProfile(ec, d, rp) { return { ...imported.profile, ec, difficulty: d, maximumRP: rp }; }
+function renderSim(current, rp, ec, d) {
+ const on = !!imported;
+ for (const id of ['simBest', 'simCurrent', 'simAll']) el(id).disabled = !on || simBusy;
+ if (on && imported.profile.rp.reduce((a, b) => a + b, 0) !== rp) el('simCurrent').disabled = true;
+ if (!on) { setText('simStatus', ''); setText('simInfo', 'Import your save to simulate this challenge with your progression.'); return; }
+ if (ec === 10) { setText('simInfo', 'EC10 depends on Dilation, which the simulator does not model.'); el('simBest').disabled = el('simCurrent').disabled = true; }
+ else setText('simInfo', 'Simulates EC' + ec + ' D' + d + ' from a fresh Eternity with your imported progression and automation settings, at 60 frames per second and game speed 1.');
+ setText('simStatus', current.sim ? 'Simulated' : '');
+ if (!simBusy) setText('simOut', current.sim ? 'Fastest build found: ' + current.sim.rp.join(' / ') + ' · ' + simText(current.sim) + ' (' + current.sim.runs + ' simulated runs)' : '');
+}
+async function optimizeCase(ec, d, rp, label) {
+ const result = await runJob({ kind: 'optimize', profile: simProfile(ec, d, rp), settings: imported.settings, budget: 400 },
+  p => setText('simOut', label + ' · ' + p.runs + ' runs · best so far ' + p.best.rp.join(' / ') + ' ' + simText(p.best)));
+ const entry = data[caseKey(rp, ec, d)] ||= emptyCase();
+ entry.sim = { rp: result.rp, reached: result.reached, time: result.time, scoreL: result.scoreL, runs: result.runs, at: Date.now() };
+ persist();
+ return entry.sim;
+}
+async function withBusy(fn) {
+ if (simBusy || !imported) return;
+ simBusy = true; render();
+ try { await fn(); } catch (e) { setText('simOut', 'Simulation failed: ' + (e.message || e)); }
+ simBusy = false; render();
+}
+el('simBest').onclick = () => withBusy(async () => {
+ const { rp, ec, d } = settings();
+ await optimizeCase(ec, d, rp, 'Searching builds for EC' + ec + ' D' + d);
+});
+el('simCurrent').onclick = () => withBusy(async () => {
+ const { rp, ec, d } = settings();
+ const r = await runJob({ kind: 'simulate', profile: { ...simProfile(ec, d, rp), rp: imported.profile.rp }, settings: { maxTime: 3600, ...imported.settings } });
+ simBusy = false; render();
+ setText('simOut', 'Your current build ' + imported.profile.rp.join(' / ') + ' ' + simText(r));
+});
+el('simAll').onclick = () => withBusy(async () => {
+ const { rp, d } = settings();
+ for (let ec = 1; ec <= 9; ec++) { if (ec !== 7) await optimizeCase(ec, d, rp, 'EC' + ec + ' D' + d); else await optimizeCase(7, d, rp, 'EC7'); render(); }
+ setText('simOut', 'Simulated EC1-EC9 at D' + d + '. See the table below.');
+});
+async function importSave() {
+ let text = el('saveText').value.trim();
+ const file = el('saveFile').files?.[0];
+ if (!text && file) text = (await file.text()).trim();
+ if (!text) { setText('importMsg', 'Choose the save file or paste its text first.'); return; }
+ setText('importMsg', 'Decrypting…');
+ try {
+  const res = await fetch('api/save', { method: 'POST', body: text, headers: { 'content-type': 'text/plain' } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.save) throw new Error(body.error || 'The server could not read this save.');
+  const profile = RISim.profileFromSave(body.save);
+  imported = { profile, settings: RISim.settingsFromSave(body.save), at: Date.now() };
+  try { localStorage.setItem(importKey, JSON.stringify(imported)); } catch {}
+  el('saveText').value = '';
+  el('rp').value = profile.maximumRP;
+  setText('importMsg', 'Imported. RP set to your ' + profile.maximumRP + ' RP.');
+  renderProfile(); render();
+ } catch (e) { setText('importMsg', e.message); }
+}
+el('importBtn').onclick = importSave;
+el('forgetBtn').onclick = () => { imported = null; try { localStorage.removeItem(importKey); } catch {} setText('importMsg', 'Imported save forgotten.'); renderProfile(); render(); };
+el('copyPs').onclick = async () => { try { await navigator.clipboard.writeText(el('psCmd').textContent); setText('importMsg', 'Command copied.'); } catch { setText('importMsg', 'Select the command and copy it.'); } };
+if (imported) el('rp').value = imported.profile.maximumRP;
+renderProfile();
 render();
 </script>
 </body>

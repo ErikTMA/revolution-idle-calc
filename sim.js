@@ -1,0 +1,740 @@
+// Revolution Idle Eternity Challenge run simulator (Eternity stage: no Dilation, Unity or later systems).
+// Our own reimplementation of the game's per-frame update, written from formulas observed in the game.
+// All large quantities are stored as base-10 logarithms ("L" suffix); -Infinity means zero.
+// Runs in a browser Web Worker (sim-worker protocol at the bottom) and in Node (module.exports).
+'use strict';
+(function (root) {
+const LOG2 = Math.log10(2), MAXL = Math.log10(1.7977) + 308, BRKL = Math.log10(1.79) + 308;
+const NEG = -Infinity;
+const lAdd = (a, b) => a === NEG ? b : b === NEG ? a : a > b ? a + Math.log10(1 + 10 ** (b - a)) : b + Math.log10(1 + 10 ** (a - b));
+// a - b in log space; returns -Infinity when b >= a
+const lSub = (a, b) => b === NEG ? a : b >= a ? NEG : a + Math.log10(1 - 10 ** (b - a));
+const L = x => Math.log10(x);
+// floor of a log-space value, kept in log space (exact below 1e15)
+const lFloor = x => x < 15 ? (x < 0 ? NEG : L(Math.floor(10 ** x + 1e-9))) : x;
+
+// ---------------------------------------------------------------- static game data
+const CIRCLE_COST = [4, 100, 1e3, 1e4, 1e6, 1e9, 1e12, 1e15, 1e18, 1e27].map(L);
+const GEN_BASE = [0, 2, 5, 8, 13, 20, 30, 45, 60, 75];           // log10 base cost
+const GEN_INC = [1, 2, 3, 4, 6, 8, 10, 15, 20, 25];               // log10 cost growth
+// Infinity upgrade costs (IP), index = upgrade id
+const IU_COST = [1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 5, 16, 32, 16, 128, 128, 256, 300, 400, 512, 600, 1024, 1024, 2048, 2048, 2048, 2048,
+  5000, 5000, 5000, 1e6, 2e6, 1e6, 2e11, 1e11, 1e11, 1e12, 3e12, 1e12, 1e21, 1e27, 1e33].map(L);
+const SD_UPG = [[6, 6, 9], [9, 3, 1e20], [12, 6, 49], [18, 6, 99]];   // [log base cost, log cost growth, max]
+const ETR_MIL = [1, 2, 3, 5, 7, 8, 12, 14, 16, 32, 100];
+const ANIMAL_MIL = [1, 4, 7, 10, 20, 48, 81];
+const EC_MIL = [3, 5, 8, 10, 30, 32, 35, 50];
+// EC tables: penalty and goal (log10) by difficulty 1..6, reward by completed difficulty 0..5
+const EC_PENALTY = [[20, 128, 512, 2000, 7500, 1e236], [.5, .4, .3, .2, .1, .001], [1, 1, 1, 1, 1, 1], [10, 15, 20, 30, 50, 1e10],
+  [.1, .07, .05, .03, .01, .001], [1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [.05, .04, .03, .02, .01, .001], [1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]];
+const EC_GOAL = [[30000, 30000, 30000, 30000, 30000, 1e15], [150, 142, 240, 13000, 5600, 5e10], [12000, 18000, 30000, 40000, 50000, 1.5e13],
+  [15000, 25000, 50000, 60000, 70000, 1.5e13], [60000, 70000, 80000, 150000, 200000, 8.7e13], [80000, 120000, 200000, 400000, 750000, 3.33e15],
+  [100000, 120000, 150000, 200000, 250000, 2.66e14], [160000, 200000, 250000, 250000, 180000, 6.2e15], [210000, 225000, 300000, 450000, 700000, 5.8e15],
+  [6, 10, 100, 308, 1000, 5.6e15]];
+const EC_REWARD = [[1, 2, 4, 7, 12, 20], [0, .03, .05, .07, .1, .2], [0, 1, 3, 5, 10, 20], [1, 1.03, 1.05, 1.07, 1.1, 1.15], [1, 1.5, 2, 4, 10, 20],
+  [1, 1.05, 1.1, 1.15, 1.2, 1.3], [0, 5, 10, 15, 20, 30], [1, 1.02, 1.04, 1.07, 1.1, 1.2], [1, 1.1, 1.2, 1.3, 1.4, 1.5], [1, 10, 50, 150, 400, 1000]];
+const GM_SOFT = [[1000, .1], [1e4, .15], [2e4, .15], [3e4, .2], [4.5e4, .25], [6e4, .3], [8e4, .3], [1e5, .3], [1.2e5, .35], [1.5e5, .35],
+  [1.8e5, .3], [2e5, .25], [2.5e5, .2], [3e5, .15], [3.5e5, .1], [5e5, .05]];
+const GM_LOGSOFT = [[1e6, .5], [2e6, .3], [5e6, .2], [1e7, .1], [1e14, .18]];
+
+function starCostL(n) {
+  if (n < 18) return L(1.001) + 33 + 3 * n;
+  if (n < 32) return L(1.001) + 87 + 7 * (n - 18);
+  return L(1.001) + 200 + 15 * (n - 32);
+}
+
+// ---------------------------------------------------------------- profile -> constants
+function derive(p) {
+  const has = new Set(p.animals);
+  const A = id => has.has(id);
+  const sigma = p.eternities;
+  const compChallenges = p.ecDone.reduce((a, b) => a + b, 0);
+  const etrMil = ETR_MIL.map(t => sigma >= t);
+  const aniMil = ANIMAL_MIL.map(t => has.size >= t);
+  const ecMil = EC_MIL.map(t => compChallenges >= t);
+  const count = a => a.filter(Boolean).length;
+  const ec = p.ec ? p.ec - 1 : -1, d = p.difficulty;   // ec 0 = ordinary Eternity, no challenge
+  const reward = p.ecDone.map((c, k) => EC_REWARD[k][Math.min(c, 5)]);   // indexed by completed difficulty
+  const inEC = k => k === ec;
+  const sn = p.supernova;
+  const SN = [1 + .5 * sn, 1 + .4 * sn, 2 ** sn, 3 ** sn, Math.round(2 * sn)];
+  // Eternity bonuses (log10)
+  const s = sigma;
+  let b = [s + 1, s + 1, s / 10 + 1, Math.floor((s + 1) ** 1.2), (s + 1) ** 1.1];
+  if (s > 20) {
+    const T = [21, 21, 3, 21 ** 1.5, 21 ** 1.3];
+    b = b.map((v, i) => (v / T[i]) ** .1 * T[i]);
+    b[3] = Math.floor(b[3]);
+  }
+  const bonusL = b.map(v => L(v) + L(SN[0]));
+  bonusL[5] = (s >= 10 ? 10 * L(s) : s) + L(SN[0]);
+  // free RP levels
+  let free = p.ecDone[6] > 0 ? EC_REWARD[6][Math.min(p.ecDone[6], 5)] : 0;
+  if (aniMil[5]) free += 10;
+  let k = 0;
+  if (ecMil[4]) k = Math.floor(sn * .25);
+  if (ecMil[5]) k = Math.floor(sn * .5);
+  if (ecMil[6]) k = sn;
+  if (!aniMil[2]) free = 0; else free += k;
+  const N = p.rp.map(v => v + free);
+  let rpE = [N[0] * L(4), 1 + .25 * N[1], 1 + .15 * N[2], 1 + .5 * N[3], .02 * N[4], .01 * N[5]];
+  if (rpE[5] > 5) rpE[5] = 5 * (rpE[5] / 5) ** .5;
+  if (rpE[5] > 7) rpE[5] = 7 * (rpE[5] / 7) ** .4;
+  if (inEC(6)) rpE = [0, 1, 1, 1, 0, 0];
+  // achievements: exact set of achievement numbers when imported from a save, otherwise the first N
+  const achSet = p.achList ? new Set(p.achList) : null;
+  const ach = n => achSet ? achSet.has(n) : p.achievements >= n;
+  const nAch = achSet ? achSet.size : p.achievements;
+  const achBonusL = ach(200) ? nAch * L(1.05) + (nAch - 200) * .05 * L(nAch) : L(1 + nAch / 100);
+  // ICs: completions survive an Eternity only with the first EC milestone
+  const icDone = ecMil[0] || p.icKept;
+  const ctt = icDone ? 3600 / Math.max(p.icTimeTotal, 1e-9) : 0;
+  return {
+    A, has, sigma, compChallenges, etrMil, aniMil, ecMil, etrMilAmo: count(etrMil), aniMilAmo: count(aniMil), SN, bonusL, free, rpE,
+    reward, ec, d, inEC, ach, achBonusL, icDone, ctt, ic9Best: p.ic9Best,
+    penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1, goalL: ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
+    spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
+    eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
+  };
+}
+
+// ---------------------------------------------------------------- run state
+function newCircles() {
+  return CIRCLE_COST.map((c, i) => ({ level: i === 0 ? 5 : 0, asc: 0, baseL: c, multL: 0, progress: 0, speedL: NEG, ppsL: NEG, lapsL: NEG }));
+}
+function newPromotions(icDone) { return [0, 1, 2, 3].map(() => ({ xpL: icDone ? LOG2 : 0, level: 0, next: 0, eff: 1, effNext: 1 })); }
+function newRun(c, p) {
+  return {
+    t: 0, timeInf: 0, scoreL: NEG, spL: NEG, siL: NEG, pe: [1, 1], pmL: [0, 0], expon: 1, circles: newCircles(),
+    promos: newPromotions(c.icDone), activePromo: 0, lastPrestige: 0, lastPromote: 0, slowdown: 0,
+    IPL: NEG, infsL: NEG, upg: new Set(), gens: GEN_BASE.map((_, i) => ({ amount: i === 0 ? 1 : 0, fL: i === 0 ? 0 : NEG })),
+    genPowerL: 0, genMultL: 0, genExp: .666, stars: 0, starUpg: [0, 0], sdUpg: [0, 0, 0, 0], stardustL: NEG, starExp: .4, sdEffL: 0,
+    passiveInf: 0, fastestInf: c.ecMil[3] ? Math.max(p.fastestInf, .01) : 1e9, IPGainL: NEG, infGainL: 0, lastInfinityReal: -1,
+    infinities: 0, prestiges: 0, promotions: 0, broken: c.icDone
+  };
+}
+function clearPrestige(r) { r.circles = newCircles(); r.scoreL = NEG; }
+function clearPromote(r) { r.spL = NEG; r.pe = [1, 1]; r.pmL = [0, 0]; r.lastPrestige = 0; clearPrestige(r); }
+function clearInfinity(r, c) {
+  r.siL = NEG; r.timeInf = 0; r.lastPrestige = 0; r.lastPromote = 0; r.promos = newPromotions(c.icDone); r.activePromo = 0;
+  r.slowdown = 0; r.genPowerL = 0; r.stardustL = NEG; r.gens.forEach(g => { g.fL = g.amount > 0 ? L(g.amount) : NEG; });
+  clearPromote(r);
+}
+
+// ---------------------------------------------------------------- per-frame pieces
+function promoEffect(type, lv, p4, c, r) {
+  const A = c.A, has = id => r.upg.has(id);
+  let e;
+  if (type === 0) {
+    e = (Math.floor(lv ** 1.5) + 1) * p4;
+    if (has(21)) e = e ** (1 + lv ** .75 / 100);
+    if (A(43)) e = (e - 1) * 10 + 1;
+  } else if (type === 1) {
+    e = (1 + .5 * Math.sqrt(lv)) * p4;
+    if (c.icDone) e = e ** 1.1;
+  } else if (type === 2) {
+    e = (10 + lv ** .8 / 2) * p4;
+    if (has(37)) e *= 1 + r.genMultL / 40;
+    if (A(34)) e = (e - 1) * 1.5 + 1;
+  } else {
+    e = 1 + .05 * lv ** .48;
+    if (c.ach(20)) e = (e - 1) * 1.15 + 1;
+    if (c.ach(39)) e = (e - 1) * 1.25 + 1;
+    if (c.icDone) e = (e - 1) * 1.2 + 1;
+    if (A(33)) e = (e - 1) * 1.45 + 1;
+    if (has(29) && c.icDone) e *= 1 + Math.log2(3600 / Math.max(c.ic9Best, .01) + 1) / 5;
+  }
+  if (c.icDone && e > 0) e = e ** 1.05;   // IC5 reward
+  return Number.isFinite(e) ? e : 1;
+}
+
+function prestigeValues(r, c) {
+  if (r.spL > 10) {
+    let pe = (r.spL - 5) / 225 + 1;
+    if (r.upg.has(6)) {
+      let fL = .02 * lAdd(r.infsL, 0);
+      if (fL > 50) fL = 50 + (fL - 50) * .001;
+      pe = (pe - 1) * 10 ** fL + 1;
+    }
+    if (pe > 1.2) pe = (pe / 1.2) ** .7 * 1.2;
+    if (pe > 1.333) pe = (pe / 1.333) ** .4 * 1.333;
+    if (pe > 2) pe = (pe / 2) ** .1 * 2;
+    if (pe > 1000) pe = (pe / 1000) ** .01 * 1000;
+    pe *= c.reward[5];
+    r.pe[1] = pe;
+    let pm = L(2.56) * (r.spL - 3) / 2.25;
+    if (r.upg.has(5)) pm *= (L(r.timeInf + 10) - 1) / 10 + 1;
+    if (pm > 33) pm = 33 + (pm - 33) * .8;
+    if (c.ach(21)) pm *= 1.01;
+    if (pm > BRKL) pm = BRKL + (pm - BRKL) * .2;
+    if (pm > 1000) pm = 1000 + (pm - 1000) * .25;
+    if (pm > 1e8) pm = 1e8 * (pm / 1e8) ** .15;
+    r.pmL[1] = pm * c.reward[5];
+  }
+  if (r.pe[0] > r.pe[1]) r.pe[1] = r.pe[0];
+  if (r.pmL[0] > r.pmL[1]) r.pmL[1] = r.pmL[0];
+}
+
+function updatePromotions(r, c) {
+  const xpGainL = r.pmL[1] - 3 > 0 ? lFloor(.75 * (r.pmL[1] - 3)) : NEG;
+  for (let t = 0; t < 4; t++) {
+    const pr = r.promos[t];
+    pr.level = Math.floor(pr.xpL / LOG2 + 1e-9);
+    pr.next = Math.floor(lAdd(pr.xpL, xpGainL) / LOG2 + 1e-9);
+    pr.xpGainL = xpGainL;
+    const p4 = r.promos[3].eff;
+    pr.eff = promoEffect(t, pr.level, t === 3 ? 1 : p4, c, r);
+    pr.effNext = promoEffect(t, pr.next, t === 3 ? 1 : p4, c, r);
+  }
+}
+
+function multipliers(r, c) {
+  const A = c.A, has = id => r.upg.has(id);
+  const infs1L = lAdd(r.infsL, 0);
+  // mult gain base
+  let base = L(.01) + L(r.promos[0].eff) + c.achBonusL + (c.ach(15) ? L(1.05) : 0) + (c.ach(29) ? L(1.1) : 0) + r.genMultL + c.bonusL[0];
+  if (c.icDone) base += .2 * L(r.timeInf + 1);
+  // ascension power
+  let asc = r.promos[2].eff + (has(20) ? 1 : 0) + (has(8) ? 2 : 0) + (c.icDone ? 2 : 0);
+  let ascL = L(asc);
+  if (has(9)) ascL += .016 * infs1L;
+  if (c.icDone) ascL += L(1.2);
+  if (has(28)) ascL += L(infs1L / L(8) / 10 + 1);
+  ascL += c.bonusL[2] + L(c.rpE[1]) + L(c.reward[4]);
+  if (A(36)) ascL += LOG2;
+  if (c.inEC(4)) ascL *= c.penalty;
+  // lap speed
+  let lapL = L(r.promos[1].eff) + (c.ach(10) ? L(1.05) : 0) + (has(3) ? L(1.1) : 0) + (has(4) ? L(1.2) : 0) + (has(38) ? L(3) : 0) + c.bonusL[1];
+  if (A(22)) lapL += L(1.4);
+  if (A(23)) lapL += LOG2;
+  if (A(24)) lapL += L(3);
+  if (A(25)) lapL += L(5);
+  lapL += c.inEC(0) ? -L(c.penalty) : L(c.reward[0]);
+  r.baseL = base; r.ascL = ascL; r.lapL = lapL;
+}
+
+function exponent(r, c) {
+  const A = c.A;
+  let e = r.pe[0];
+  if (r.upg.has(1)) {
+    let x = (1 + r.sdUpg[2]) / 100;
+    if (x > .5) x = (2 * x) ** .2 * .5;
+    e += x;
+  }
+  if (c.icDone) e += .03;
+  if (A(12)) e += .03;
+  if (A(21)) e += .02;
+  if (A(53)) e += .05;
+  for (const id of [18, 28, 38, 48, 58]) if (A(id)) e += .01;
+  e += c.rpE[5];
+  if (c.reward[1] > 0) e += c.reward[1];
+  if (A(99)) e += .1;
+  if (A(16)) e *= 1.01;
+  if (A(61)) e *= 1.01;
+  if (A(27)) e *= 1.005;
+  for (let id = 81; id <= 89; id++) if (A(id)) e *= 1.001;
+  if (c.inEC(1)) e *= c.penalty;
+  r.expon = e;
+}
+
+function genExponent(r, c) {
+  const A = c.A;
+  let g = .666;
+  if (r.upg.has(22)) g = .75;
+  if (r.upg.has(36)) g = .9;
+  if (r.upg.has(40)) {
+    let d = r.genPowerL / 5 / 100;
+    if (!Number.isFinite(d) || d < 0) d = 0;
+    if (d >= .2) d = (d / .2) ** .2 * .2;
+    if (d >= .5) d = (2 * d) ** .1 * .5;
+    if (d >= 1) d = d ** .05;
+    g += d;
+  }
+  g += c.rpE[4];
+  if (A(35)) g *= 1.1;
+  if (A(52)) g *= 1.1;
+  if (A(26)) g *= 1.05;
+  for (let id = 71; id <= 79; id++) if (A(id)) g *= 1.01;
+  if (c.inEC(3)) g /= c.penalty; else g *= c.reward[3];
+  g *= c.reward[8];
+  r.genExp = g;
+}
+
+function circleCost(ci, i) { const inc = 1.2 + .04 * i + .1 * ci.asc; return { inc, incL: L(inc), totL: ci.baseL + ci.level * L(inc), cap: 100 + 10 * ci.asc }; }
+
+function revolutions(r, c, dt) {
+  const incomeL = r.expon * (r.circles.reduce((a, ci) => a + ci.multL, 0) + r.pmL[0]);
+  r.incomeL = incomeL;
+  if (!r.broken && r.scoreL > MAXL) r.scoreL = MAXL;
+  for (let i = 0; i < 10; i++) {
+    const ci = r.circles[i];
+    let sp = ci.level > 0 ? L(ci.level * .2) + r.lapL : NEG;
+    let n = r.slowdown;
+    while (n > 0 && sp !== NEG) {
+      if (sp > 0) { const k = Math.min(n, Math.ceil(sp)); sp -= k; n -= k; }
+      else if (n > 60) { sp = -1; n = 0; }
+      else { sp = (sp - 1) / 2; n -= 1; }
+    }
+    ci.speedL = sp;
+    ci.ppsL = sp - L(i + 1);
+    let multGainL = r.baseL + r.ascL * (ci.asc + r.slowdown);
+    if (i < 3 && c.ach(27)) multGainL += L(1.6);
+    // progress and laps
+    let lapsL = NEG;
+    if (sp !== NEG) {
+      const stepL = sp + L(dt * c.gameSpeed);
+      if (stepL > 12) { lapsL = stepL - L(i + 1); ci.progress = 0; }
+      else {
+        ci.progress += 10 ** stepL;
+        const laps = Math.floor(ci.progress / (i + 1));
+        if (laps > 0) { lapsL = L(laps); ci.progress -= laps * (i + 1); }
+      }
+    }
+    if (lapsL !== NEG) {
+      ci.multL = lAdd(ci.multL, multGainL + lapsL);
+      if (r.broken || r.scoreL < MAXL) {
+        const g = incomeL + lapsL;
+        r.scoreL = lAdd(r.scoreL, g); r.spL = lAdd(r.spL, g); r.siL = lAdd(r.siL, g);
+      }
+    }
+  }
+  if (!r.broken && r.scoreL > MAXL) r.scoreL = MAXL;
+}
+
+function generators(r, c, dt) {
+  const A = c.A, has = id => r.upg.has(id);
+  // genMult from genPower
+  let gm = r.genPowerL * r.genExp;
+  if (!Number.isFinite(gm)) gm = 0;
+  for (const [T, p] of GM_SOFT) if (gm > T) gm = T + (gm - T) * p;
+  for (const [T, q] of GM_LOGSOFT) if (gm > T) gm = T * (gm / T) ** q;
+  r.genMultL = gm;
+  if (r.genPowerL > 1e200) return;
+  const infsL = r.infsL, timeInf = r.timeInf;
+  const incomes = [];
+  for (let i = 0; i < 10; i++) {
+    const g = r.gens[i];
+    let m = g.amount > 0 ? (g.amount - 1) * LOG2 : -LOG2;
+    if (has(0)) { if (i <= r.sdUpg[0]) m += infsL === NEG ? -Infinity : infsL; }
+    else if (i === 0) m = NEG;
+    if (has(0) && i === 0) {
+      if (c.ach(34)) m += L(1.1);
+      if (c.ach(37)) m += L(1.1);
+      if (has(11)) m += L(L(timeInf + 8) / L(8));
+      if (has(12)) m += L(lAdd(r.genPowerL, L(16)) / L(16));
+      if (has(13)) m += L(5);
+      if (has(17)) m += L(lAdd(r.IPL, L(5)) / L(5));
+      if (has(25)) m += L(L(c.ctt + 1) / L(1.4) + 1);
+      if (has(32)) m += 1;
+    }
+    if (i === 1) {
+      if (has(14)) m += L(L(timeInf + 12) / L(12));
+      if (has(15)) m += L(3);
+      if (has(18)) m += L(lAdd(r.IPL, L(16)) / L(16));
+      if (has(19)) m += .5 * lAdd(infsL - 1, 0);
+      if (has(26)) m += L(L(c.ctt + 1) / L(1.6) + 1);
+    }
+    if (i === 2) {
+      if (has(30)) m += L(lAdd(infsL, 0) / L(3) / 3 + 1);
+      if (has(35)) m += L(r.gens[1].amount + 1);
+    }
+    if (i === 3 && has(34)) m += L(r.gens[2].amount + 1);
+    if (c.icDone) m += LOG2;
+    if (c.ach(51)) m += c.achBonusL;
+    if (has(39)) m += L(1 + (10 / r.fastestInf) ** .5);
+    m += r.sdEffL + c.bonusL[4];
+    if (A(42)) m += L(3);
+    incomes[i] = g.fL === NEG || m === NEG || Number.isNaN(m) ? NEG : g.fL + m - 2;
+  }
+  const dtL = L(dt * c.gameSpeed);
+  for (let i = 0; i < 10; i++) {
+    if (incomes[i] === NEG) continue;
+    const add = incomes[i] + dtL;
+    if (c.inEC(8)) r.genPowerL = lAdd(r.genPowerL, add);
+    else if (i > 0) r.gens[i - 1].fL = lAdd(r.gens[i - 1].fL, add);
+    else r.genPowerL = lAdd(r.genPowerL, add);
+  }
+  if (r.genPowerL > 1e200) r.genPowerL = 1e200;
+}
+
+function stars(r, c, dt) {
+  const A = c.A;
+  let base = 2.75 + c.reward[2] + (A(41) ? 1 : 0);
+  let m = c.rpE[2] * c.SN[1];
+  if (A(45)) m *= 1.3;
+  if (A(17)) m *= 1.3;
+  if (A(55)) m *= 1.5;
+  base *= m;
+  const total = base + .275 * r.starUpg[0] * m;
+  let dustL = r.stars > 0 ? r.stars * L(total) + L(.25) + c.bonusL[5] : NEG;
+  let e = .4 + .05 * r.starUpg[1];
+  if (A(54)) e += .1;
+  if (A(46)) e += .05;
+  for (const [id, f] of [[56, 1.05], [37, 1.03], [47, 1.02], [57, 1.01], [19, 1.01], [29, 1.01], [39, 1.01], [49, 1.01], [59, 1.01]]) if (A(id)) e *= f;
+  for (let id = 91; id <= 98; id++) if (A(id)) e *= 1.01;
+  r.starExp = e;
+  if (dustL !== NEG) r.stardustL = lAdd(r.stardustL, dustL + L(dt * c.gameSpeed));
+  r.sdEffL = e * lAdd(r.stardustL, 0);
+}
+
+function gains(r, c) {
+  const A = c.A, has = id => r.upg.has(id);
+  let a = 0;
+  if (c.ach(36)) a += LOG2;
+  if (c.ach(44)) a += LOG2;
+  if (has(24)) a += L(L(c.ctt + 1) / L(1.8) + 1);
+  if (has(27)) a += L(.5 * lAdd(r.infsL, 0) / L(3) + 1);
+  a += c.icDone ? 1 : 0;  // 9 completed ICs + 1 = x10
+  if (A(11)) a += L(c.sigma + 1);
+  if (A(13)) a += L(c.has.size + 1);
+  if (A(14)) a += L(c.compChallenges + 1);
+  if (A(31)) a += L(c.etrMilAmo + 1);
+  if (A(15)) a += 2;
+  if (A(62)) a += 10;
+  if (A(63)) a += 7;
+  for (let id = 64; id <= 69; id++) if (A(id)) a += 6;
+  a += c.rpE[0];
+  if (c.etrMil[10]) {
+    let E = c.sigma;
+    if (E > 1000) E = 1000 * (E / 1000) ** .1;
+    a += E * L(1.05);
+  }
+  const S = r.siL;
+  let brk = 0;
+  if (r.broken && S >= BRKL) {
+    if (S < L(1.79) + 3080) brk = L(S / BRKL);
+    else if (S < 35000) brk = 1 + (S - (L(1.79) + 3080)) / 100;
+    else brk = 1 + (35000 - (L(1.79) + 3080)) / 100 + (S - 35000) / 1500;
+  }
+  let ip = lFloor(a + brk);
+  if (c.inEC(7)) ip = lFloor(ip * c.penalty);
+  ip = lFloor(ip * c.reward[7]);
+  if (!c.eterBroken && ip > MAXL) ip = MAXL;
+  r.IPGainL = ip;
+  let g = 0;
+  if (c.icDone) g += LOG2;
+  if (has(31)) g += L(Math.round(Math.log2(c.ctt + 1) + 1));
+  if (c.ach(85)) g += LOG2;
+  g += c.bonusL[3];
+  if (A(32)) g += L(c.aniMilAmo + 1);
+  r.infGainL = g;
+}
+
+function doInfinity(r, c) {
+  r.IPL = lAdd(r.IPL, r.IPGainL);
+  if (!c.eterBroken && r.IPL > MAXL) r.IPL = MAXL;
+  r.infsL = lAdd(r.infsL, r.infGainL);
+  r.fastestInf = Math.max(.01, Math.min(r.fastestInf, r.timeInf));
+  r.infinities++;
+  clearInfinity(r, c);
+}
+
+// ---------------------------------------------------------------- automation (player policy)
+function buyCircles(r, c, s) {
+  let changed = false;
+  for (let i = 0; i < 10; i++) {
+    const ci = r.circles[i];
+    // ascend
+    if (s.autoAscend && ci.asc < 8.15e9) {
+      const q = circleCost(ci, i);
+      if (ci.level >= q.cap) { ci.baseL = q.totL; ci.level = 5; ci.asc += 1; changed = true; }
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const ci = r.circles[i];
+    if (i > 0 && r.circles[i - 1].level < 5) continue;
+    if (r.scoreL === NEG) break;
+    const q = circleCost(ci, i);
+    const room = q.cap - ci.level;
+    if (room <= 0) continue;
+    const budgetL = r.scoreL + L(s.spend);
+    let n, costL, k;
+    if (!c.spendable) {
+      n = (budgetL - q.totL) / q.incL + 1;
+      k = Math.min(Math.max(1, Math.floor(n)), room);
+      costL = q.totL + (k - 1) * q.incL;
+    } else {
+      n = lAdd(budgetL - q.totL + L(q.inc - 1), 0) / q.incL;
+      k = Math.min(Math.max(1, Math.floor(n)), room);
+      costL = q.totL + lSub(k * q.incL, 0) - L(q.inc - 1);
+    }
+    if (budgetL >= costL) {
+      if (c.spendable) r.scoreL = lSub(r.scoreL, costL);
+      ci.level += k; changed = true;
+    }
+  }
+  return changed;
+}
+
+function automate(r, c, s, dt) {
+  const frames = Math.max(1, Math.round(dt * 60));
+  for (let k = 0, rounds = Math.min(400, 20 * frames); k < rounds; k++) if (!buyCircles(r, c, s)) break;
+  // prestige
+  if (r.timeInf - r.lastPrestige >= s.prestigeMinTime) {
+    const gainL = r.pmL[1] - r.pmL[0];
+    const minL = c.noPrestigeReset ? L(s.prestigeMultAfter) : L(s.prestigeMult);
+    if (gainL >= minL && gainL >= L(1.01) && r.pe[1] - r.pe[0] >= s.prestigeExp) {
+      r.pe[0] = r.pe[1]; r.pmL[0] = r.pmL[1]; r.prestiges++;
+      if (!c.noPrestigeReset) clearPrestige(r);
+      r.lastPrestige = r.timeInf;
+    }
+  }
+  // promotions: round robin over P1..P4, waiting on each until it gains levelGain levels
+  for (let f = 0; f < frames; f++) {
+    const t = r.activePromo, pr = r.promos[t];
+    if (r.timeInf - r.lastPromote < s.promoteTime) break;
+    if (pr.next - pr.level < s.promoteLevels) break;
+    pr.xpL = lAdd(pr.xpL, pr.xpGainL);
+    r.promotions++;
+    if (!c.noPromoteReset) clearPromote(r);
+    r.lastPromote = r.timeInf;
+    r.activePromo = (t + 1) % 4;
+    updatePromotions(r, c);
+    if (!c.noPromoteReset) break;
+  }
+  // generators (IP), index order, max buy each
+  for (let i = 0; i < 10; i++) {
+    const g = r.gens[i];
+    if (r.IPL === NEG) break;
+    const totL = GEN_BASE[i] + GEN_INC[i] * g.amount, inc = 10 ** GEN_INC[i];
+    if (r.IPL < totL) continue;
+    const n = Math.floor(lAdd(r.IPL - totL + L(inc - 1), 0) / GEN_INC[i]);
+    if (n < 1) continue;
+    const costL = totL + lSub(n * GEN_INC[i], 0) - L(inc - 1);
+    r.IPL = lSub(r.IPL, costL); g.amount += n; g.fL = lAdd(g.fL, L(n));
+  }
+  // stars and star/stardust upgrades
+  if (r.upg.has(41) && !c.inEC(2)) {
+    while (r.IPL >= starCostL(r.stars)) { r.IPL = lSub(r.IPL, starCostL(r.stars)); r.stars++; }
+    for (let j = 0; j < 2; j++) {
+      const bL = j ? 39 : 36, iL = j ? 21 : 12;
+      const totL = bL + iL * r.starUpg[j];
+      if (r.IPL < totL) continue;
+      const n = Math.max(1, Math.floor(lAdd(r.IPL - totL + L(10 ** iL - 1), 0) / iL));
+      const costL = totL + lSub(n * iL, 0) - L(10 ** iL - 1);
+      if (r.IPL >= costL) { r.IPL = lSub(r.IPL, costL); r.starUpg[j] += n; }
+    }
+    for (let j = 0; j < 4; j++) {
+      const [bL, iL, max] = SD_UPG[j];
+      if (r.sdUpg[j] >= max) continue;
+      const totL = bL + iL * r.sdUpg[j];
+      if (r.stardustL < totL) continue;
+      const n = Math.min(max - r.sdUpg[j], Math.max(1, Math.floor(lAdd(r.stardustL - totL + L(10 ** iL - 1), 0) / iL)));
+      const costL = totL + lSub(n * iL, 0) - L(10 ** iL - 1);
+      if (r.stardustL >= costL) { r.stardustL = lSub(r.stardustL, costL); r.sdUpg[j] += n; }
+    }
+  }
+  // infinity upgrades, id order
+  for (let id = 0; id < 42; id++) {
+    if (r.upg.has(id) || r.IPL < IU_COST[id]) continue;
+    r.IPL = lSub(r.IPL, IU_COST[id]); r.upg.add(id);
+  }
+  // infinity
+  if (!r.broken && r.scoreL >= MAXL + L(.999)) doInfinity(r, c);
+  else if (r.broken && r.scoreL >= BRKL && r.IPGainL >= (r.IPL === NEG ? NEG : r.IPL + L(s.infinityIPMult))) doInfinity(r, c);
+  // slowdown
+  if (s.autoSlowdown && c.slowdownUnlocked) {
+    for (let f = 0; f < frames; f++) {
+      if (!r.circles.every(ci => ci.ppsL >= L(s.slowdownAt))) break;
+      r.slowdown++;
+      for (const ci of r.circles) ci.ppsL -= 1;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- main loop
+const DEFAULT_SETTINGS = {
+  spend: 1, autoAscend: true, prestigeMult: 1000, prestigeMultAfter: 1.01, prestigeExp: 0, prestigeMinTime: 0,
+  promoteLevels: 1, promoteTime: 0, autoSlowdown: true, slowdownAt: 10, infinityIPMult: 1,
+  maxTime: 7 * 86400, accuracy: 1, fps: 60, checkpoints: [], stopOnStall: true
+};
+function simulate(profile, settings = {}, onProgress) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const c = derive(profile);
+  c.gameSpeed = profile.gameSpeed || 1;
+  const r = newRun(c, profile);
+  const trace = [];
+  let nextTrace = 0, steps = 0, bestL = 0, bestT = 0, stalled = false;
+  const snaps = [];
+  let nextSnap = 0;
+  const unsupported = c.ec === 9 ? 'EC10 depends on Dilation, which this simulator does not model.' : null;
+  if (unsupported) return { reached: false, unsupported, c };
+  while (r.t < s.maxTime) {
+    // one game frame (60 fps) while things change fast; longer steps later in long runs
+    const dt = Math.min(5, Math.max(1 / s.fps, r.t / 600 / s.accuracy));
+    r.t += dt; r.timeInf += dt * c.gameSpeed;
+    if (r.scoreL >= c.goalL) break;
+    prestigeValues(r, c);
+    updatePromotions(r, c);
+    multipliers(r, c);
+    revolutions(r, c, dt);
+    if (c.inEC(5)) { r.pe[1] = 1; r.pmL[1] = 0; for (const pr of r.promos) pr.eff = 1; }
+    exponent(r, c);
+    genExponent(r, c);
+    if (r.upg.has(33)) {
+      r.passiveInf += dt * c.gameSpeed * 1.05 ** r.sdUpg[3];
+      const T = 2 * r.fastestInf;
+      if (r.passiveInf >= T) {
+        const k = Math.floor(r.passiveInf / T);
+        r.infsL = lAdd(r.infsL, L(k) + r.infGainL + L(r.sdUpg[1] + 1));
+        r.passiveInf -= T * k;
+      }
+    }
+    stars(r, c, dt);
+    generators(r, c, dt);
+    gains(r, c);
+    if (c.passiveIP && r.IPGainL !== NEG) {
+      r.IPL = lAdd(r.IPL, r.IPGainL + L(dt * c.gameSpeed));
+      if (!c.eterBroken && r.IPL > MAXL) r.IPL = MAXL;
+    }
+    automate(r, c, s, dt);
+    while (nextSnap < s.checkpoints.length && r.t >= s.checkpoints[nextSnap]) { snaps.push(snapshot(r)); nextSnap++; }
+    if (r.t >= nextTrace) {
+      trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
+      nextTrace = r.t * 1.05 + 1;
+    }
+    if (onProgress && ++steps % 20000 === 0) onProgress(r.t, r.scoreL);
+    // stall detection: stop when the best score has not risen by 0.1% for as long as the run took to get there
+    if (r.scoreL > bestL * 1.001 + 1e-9) { bestL = r.scoreL; bestT = r.t; }
+    else if (s.stopOnStall && r.t > 30 && r.t > 2 * bestT + 30) { stalled = true; break; }
+  }
+  trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
+  return {
+    reached: r.scoreL >= c.goalL, stalled, time: r.t, scoreL: r.scoreL, goalL: c.goalL, trace, snapshots: snaps,
+    stats: { infinities: r.infinities, prestiges: r.prestiges, promotions: r.promotions, slowdown: r.slowdown, expon: r.expon,
+      genExp: r.genExp, IPL: r.IPL, stars: r.stars, upgrades: r.upg.size, freeRP: c.free, ascensions: r.circles.map(ci => ci.asc) }
+  };
+}
+
+
+function snapshot(r) {
+  return { t: r.t, scoreL: r.scoreL, IPL: r.IPL, infsL: r.infsL, genPowerL: r.genPowerL, stardustL: r.stardustL, stars: r.stars,
+    starUpg: [...r.starUpg], sdUpg: [...r.sdUpg], infinities: r.infinities, slowdown: r.slowdown, expon: r.expon, pe: r.pe[0], pmL: r.pmL[0],
+    asc: r.circles.map(ci => ci.asc), levels: r.circles.map(ci => ci.level), multL: r.circles.map(ci => ci.multL), gens: r.gens.map(g => g.amount),
+    promoLevels: r.promos.map(pr => pr.level) };
+}
+
+// ---------------------------------------------------------------- save import
+// Parses a BigDouble as serialised in saves ("e116172.8", "28899", "1.2e5") into log10.
+function bigL(v) {
+  if (v === undefined || v === null) return NEG;
+  const s = String(v).trim();
+  if (s[0] === 'e') return Number(s.slice(1));
+  const n = Number(s);
+  return n > 0 ? L(n) : NEG;
+}
+const bigN = v => 10 ** bigL(v);
+// Animal list indices are row-major over the 9x9 grid: index i -> id (row+1)*10 + col+1
+const animalId = i => (Math.floor(i / 9) + 1) * 10 + (i % 9) + 1;
+function profileFromSave(save, ec = 0, difficulty = 1) {
+  const e = save.eternity || {}, inf = save.infinity || {};
+  const ics = inf.challenges || [];
+  const fast = ics.map(x => Number(x.fastest) || 0);
+  return {
+    ec, difficulty,
+    eternities: Math.floor(bigN(e.eters)),
+    supernova: e.supernovaLv || 0,
+    animals: (e.ownedAnimals || []).map(animalId),
+    ecDone: (e.challenges || []).map(x => x.completeDiff || 0).concat(Array(10).fill(0)).slice(0, 10),
+    ecNext: (e.challenges || []).map(x => x.curDiff || 1).concat(Array(10).fill(1)).slice(0, 10),
+    rp: (e.RsPUpgrades || []).map(x => Number(x.level) || 0).concat(Array(6).fill(0)).slice(0, 6),
+    maximumRP: Number(e.maximumRP) || 0,
+    achList: (save.unlockedAch || []).filter(id => id < 10000).map(id => id + 1),
+    icKept: ics.length === 9 && ics.every(x => x.complete),
+    icTimeTotal: fast.reduce((a, b) => a + b, 0) || 9,
+    ic9Best: fast[8] || 1,
+    fastestInf: bigN(save.fastestInf) || 1,
+    gameSpeed: 1
+  };
+}
+function settingsFromSave(save) {
+  const a = save.automation || {};
+  const promos = a.promotions || [];
+  return {
+    spend: Math.max(...(a.buyables || [1])) || 1,
+    autoAscend: (a.ascends || []).length > 0,
+    prestigeMult: bigN(a.prestigeMinMultGain) || 1.01, prestigeMultAfter: bigN(a.prestigeMinMultGain) || 1.01,
+    prestigeExp: a.prestigeMinExpGain || 0, prestigeMinTime: a.prestigeMinTime || 0,
+    promoteLevels: promos.length ? Math.min(...promos.map(x => x.levelGain)) : 1,
+    promoteTime: promos.length ? Math.min(...promos.map(x => x.time)) : 0,
+    autoSlowdown: !!a.autoSlowdown, slowdownAt: a.slowdownMult || 10,
+    infinityIPMult: a.autoInfinityIP ? bigN(a.ipMultGain) || 1 : 1
+  };
+}
+
+
+// RP upgrades that can matter in a challenge: none in EC7 (Lab disabled), no Star Base in EC3 (stars locked).
+const activeRP = ec => ec === 7 ? [] : [0, 1, 2, 3, 4, 5].filter(i => !(ec === 3 && i === 2));
+
+// Searches RP splits by simulation: a coarse grid over IP / Gen / Common, probes of the other upgrades,
+// then pairwise transfers of decreasing size around the best build until no single transfer helps.
+function optimizeRP(profile, settings = {}, budget = 400, onProgress) {
+  const R = profile.maximumRP;
+  const active = activeRP(profile.ec);
+  const cache = new Map();
+  let runs = 0, best = null;
+  const evaluate = rp => {
+    const key = rp.join(',');
+    if (cache.has(key)) return cache.get(key);
+    const res = simulate({ ...profile, rp }, { maxTime: 3600, ...settings });
+    const out = { rp, value: objective(res), reached: res.reached, time: res.time, scoreL: res.scoreL };
+    cache.set(key, out); runs++;
+    if (!best || out.value > best.value) best = out;
+    if (onProgress && runs % 5 === 0) onProgress({ runs, best });
+    return out;
+  };
+  const build = (parts) => { const rp = [0, 0, 0, 0, 0, 0]; for (const [i, v] of parts) rp[i] += v; return rp; };
+  if (!active.length || R === 0) {
+    const r = evaluate([0, 0, 0, 0, 0, 0]);
+    return { ...r, runs, evaluated: [...cache.values()], tie: true };
+  }
+  if (profile.rp && profile.rp.reduce((a, b) => a + b, 0) === R) evaluate(profile.rp);
+  // coarse grid
+  for (const ipShare of [0, .25, .5]) {
+    const ip = Math.round(R * ipShare), rest = R - ip;
+    for (let g = 0; g <= 8; g++) {
+      const gen = Math.round(rest * g / 8);
+      evaluate(build([[0, ip], [4, gen], [5, rest - gen]]));
+    }
+  }
+  for (const i of active.filter(i => i >= 1 && i <= 3)) {
+    const b = best.rp.slice(), q = Math.round(R / 4);
+    const donor = b[5] >= b[4] ? 5 : 4;
+    const moved = Math.min(q, b[donor]);
+    b[donor] -= moved; b[i] += moved;
+    evaluate(b);
+  }
+  // pairwise transfer refinement
+  for (let step = Math.max(1, Math.round(R / 8)); step >= 1 && runs < budget; step = step > 1 ? Math.max(1, Math.floor(step / 2)) : 0) {
+    let improved = true;
+    while (improved && runs < budget) {
+      improved = false;
+      const base = best;
+      for (const from of active) for (const to of active) {
+        if (from === to || base.rp[from] === 0 || runs >= budget) continue;
+        const rp = base.rp.slice(), m = Math.min(step, rp[from]);
+        rp[from] -= m; rp[to] += m;
+        if (evaluate(rp).value > base.value + 1e-9) improved = true;
+      }
+    }
+  }
+  return { ...best, runs, budgetHit: runs >= budget, evaluated: [...cache.values()] };
+}
+
+// Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
+const objective = res => res.reached ? 1e15 - res.time : res.scoreL;
+
+const api = { simulate, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.RISim = api;
+// Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
+if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
+  root.onmessage = e => {
+    const { id, kind, profile, settings, budget } = e.data;
+    if (kind === 'optimize') {
+      const result = optimizeRP(profile, settings, budget, p => root.postMessage({ id, progress: p }));
+      root.postMessage({ id, result });
+    } else root.postMessage({ id, result: simulate(profile, settings) });
+  };
+}
+})(typeof self !== 'undefined' ? self : globalThis);
