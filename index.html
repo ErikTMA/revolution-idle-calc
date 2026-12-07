@@ -847,7 +847,9 @@ el('apUse').onclick = () => {
 };
 
 // ---------------------------------------------------------------- dilation
-const dpText = l => l === -Infinity ? '0' : scoreFmt(Math.floor(l * 100) / 100);
+// log10 value → readable number: plain below a million (4 significant digits), e-notation above
+const numText = l => l === -Infinity ? '0' : l < 6 ? format(Number((10 ** l).toPrecision(4))) : 'e' + format(Math.floor(l * 100) / 100);
+const dpText = numText;
 function duEffectText(i, d) {
  const x = v => format(Math.round(v * 1000) / 1000);
  return [ 'penalties: exponent ÷' + x(d.pen.power) + ', generator exponent ÷' + x(d.pen.genExp) + ', IP gain ^' + x(d.pen.ip),
@@ -868,14 +870,14 @@ function renderDil() {
   (d.treeUnlocked ? 'The Dilation Tree is unlocked. ' : 'The Dilation Tree unlocks at 50 Eternity Challenge completions; you have ' + comp + '. ') +
   'While Dilated, the common exponent, generator and star exponents, ascension power, lap speed and IP gain are penalized; EC10 applies the same penalties cubed without Dilating you. Dilation Upgrade 1 weakens all of them.');
  const lines = [
-  'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? scoreFmt(Math.floor(d.maxScoreL * 100) / 100) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
-  'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + scoreFmt(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
+  'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? numText(d.maxScoreL) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
+  'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
  ];
  el('dilNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
  el('duTableWrap').hidden = false;
  el('duTable').replaceChildren(...RISim.DU_INFO.map((name, i) => {
   const tr = document.createElement('tr');
-  for (const v of ['DU' + (i + 1) + ' · ' + name, format(d.du[i]), duEffectText(i, d), scoreFmt(Math.floor(RISim.duCostL(i, d.du[i] + 1) * 100) / 100) + ' DP']) tr.insertCell().textContent = v;
+  for (const v of ['DU' + (i + 1) + ' · ' + name, format(d.du[i]), duEffectText(i, d), numText(RISim.duCostL(i, d.du[i] + 1)) + ' DP']) tr.insertCell().textContent = v;
   return tr;
  }));
  if (simBusy) return;
@@ -883,7 +885,7 @@ function renderDil() {
  if (!r) { el('dilOut').replaceChildren(); return; }
  const a = document.createElement('p'), b = document.createElement('p');
  a.className = 'best';
- a.textContent = 'Best Dilated run: ' + buildText(r.rp) + ' reaches Score ' + scoreFmt(Math.floor(r.peakL * 100) / 100) + ' in ' + timeText(r.time) + '.';
+ a.textContent = 'Best Dilated run: ' + buildText(r.rp) + ' reaches Score ' + numText(r.peakL) + ' in ' + timeText(r.time) + '.';
  b.textContent = r.improves ? 'Banking it gives ' + dpText(r.dpAfterL) + ' DP per second (now ' + dpText(r.dpNowL) + ').' : 'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second.';
  el('dilOut').replaceChildren(a, b);
 }
