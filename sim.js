@@ -769,17 +769,42 @@ function planSupernovas(profile, settings = {}, count = 5, onProgress) {
   return { steps, total };
 }
 
+// Next-step finder: every Eternity Challenge that is unlocked and not finished, at its next difficulty, plus the
+// next Supernova. Each candidate gets its fastest simulated RP build; clearable ones are ranked by time.
+// EC(k+1) unlocks when EC k is completed at difficulty 2 or more. EC10 needs Dilation and is listed as not simulated.
+function nextSteps(profile, settings = {}, onProgress) {
+  const done = profile.ecDone, cands = [];
+  for (let k = 0; k < 10; k++) {
+    const unlocked = k === 0 || done[k - 1] >= 2;
+    if (unlocked && done[k] < 5) cands.push({ kind: 'ec', ec: k + 1, difficulty: done[k] + 1 });
+  }
+  cands.push({ kind: 'supernova', level: profile.supernova + 1 });
+  const out = [];
+  cands.forEach((c, i) => {
+    if (c.kind === 'ec' && c.ec === 10) { out.push({ ...c, unsupported: true }); return; }
+    const p = c.kind === 'ec' ? { ...profile, ec: c.ec, difficulty: c.difficulty } : { ...profile, ec: 0, target: 'supernova' };
+    const o = optimizeRP(p, settings, 250, q => onProgress && onProgress({ done: i, total: cands.length, current: c, runs: q.runs }));
+    const goalL = c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(profile.supernova);
+    out.push({ ...c, rp: o.rp, reached: o.reached, time: o.time, scoreL: o.scoreL, goalL, progress: Math.min(1, o.scoreL / goalL), runs: o.runs });
+    if (onProgress) onProgress({ done: i + 1, total: cands.length, results: out });
+  });
+  out.sort((a, b) => (b.reached - a.reached) || (a.reached ? a.time - b.time : (b.progress || 0) - (a.progress || 0)));
+  return { results: out, best: out.find(r => r.reached) || null };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 const objective = res => res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { simulate, simulateSupernovas, planSupernovas, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { simulate, simulateSupernovas, planSupernovas, nextSteps, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'supernovas') {
+    if (kind === 'next') {
+      root.postMessage({ id, result: nextSteps(profile, settings, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'supernovas') {
       root.postMessage({ id, result: planSupernovas(profile, settings, budget || 5, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'optimize') {
       const result = optimizeRP(profile, settings, budget, p => root.postMessage({ id, progress: p }));

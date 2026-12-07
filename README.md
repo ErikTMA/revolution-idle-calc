@@ -6,6 +6,10 @@ run simulator that estimates how long a challenge takes with your real progressi
 
 Live: https://rev.home.etma.dk
 
+The page has five tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
+Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
+(Supernova plan), **Save** (import) and **About** (model and sources).
+
 ## Evidence levels shown on the page
 
 - **Simulated** (with an imported save). `sim.js` reimplements the game's per-frame update for the Eternity stage:
