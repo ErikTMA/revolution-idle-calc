@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.num th,.num td{text-align:right!important;font-family:var(--mono)}.num th:first-child,.num td:first-child{text-align:left!important;font-family:inherit}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.num th,.num td{text-align:right!important;font-family:var(--mono)}.num th:first-child,.num td:first-child{text-align:left!important;font-family:inherit}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .drop{border:1px dashed #ffac98;color:#ffac98}.legend .drop{color:#ffac98}.agrid .plan{background:#1a2c3a;border-color:#7fb8ff;color:var(--text)}.legend .plan{color:#7fb8ff}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 </style>
 </head>
 <body>
@@ -105,14 +105,14 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="row spread"><h2 id="animalsTitle">Animals</h2><span id="animalsStatus" class="status"></span></div>
 <p id="apInfo">Import your save on the Save tab first.</p>
 <div id="animalGrid" class="agrid" aria-label="Animal grid"></div>
-<p class="legend"><span class="owned">Owned</span> <span class="avail">Within AP to spend</span> <span class="open">Unlocked, needs more AP</span> <span>Locked</span></p>
+<p class="legend"><span class="owned">Owned / kept</span> <span class="plan">Bought by the plan</span> <span class="drop">Dropped by a respec</span> <span class="avail">Within AP to spend</span> <span class="open">Unlocked, needs more AP</span> <span>Locked</span></p>
 <h3>Get more AP</h3>
 <p>AP bought with Score or IP depends on how high they peak in a run. This finds the RP build with the highest Score and IP within one ordinary Eternity and how many AP that buys at your AP prices. Buy the AP just before that Eternity ends.</p>
 <div class="form"><label>Eternity length<select id="apCap"><option value="10">10 seconds</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option></select></label></div>
 <div class="row" style="margin-top:12px"><button type="button" class="primary" id="apPlan">Plan AP</button><button type="button" id="apUse" hidden>Plan animals with this AP</button></div>
 <div id="apOut" role="status"></div>
 <h3>Which animals to buy</h3>
-<div class="form" style="margin-top:12px"><label>Goal<select id="animalGoal"></select></label><label>AP to spend<input id="animalBudget" type="number" min="0" step="1"></label></div>
+<div class="form" style="margin-top:12px"><label>Goal<select id="animalGoal"></select></label><label>AP to spend<input id="animalBudget" type="number" min="0" step="1"></label><label>Grid shows<select id="animalView"><option value="own">What you own</option><option value="add">Add-on plan</option><option value="respec">Respec plan</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="animalAdvise">Recommend animals</button></div>
 <div id="animalOut" role="status"></div>
 </section>
@@ -673,6 +673,10 @@ function renderAnimals() {
   animalSig = sig;
  }
  const budgetAP = Math.max(0, Math.floor(Number(el('animalBudget').value) || 0));
+ const advice = data['animals/' + imported.at + '/' + el('animalGoal').value + '/' + el('animalBudget').value]?.animals;
+ let viewSet = null, viewBase = ap.owned;
+ if (advice && el('animalView').value === 'add') viewSet = new Set([...p.animals, ...advice.plan.map(x => x.id)]);
+ if (advice?.respec && el('animalView').value === 'respec') { viewSet = new Set(advice.respec.steps.map(x => x.id)); viewBase = new Set(p.animals.filter(id => viewSet.has(id))); }
  const cells = [];
  // In the game an animal [x;y] sits in column x, row y (Cat [1;1], Mouse [2;1] to its right); id = 10x + y
  for (let y = 1; y <= 9; y++) for (let x = 1; x <= 9; x++) {
@@ -680,6 +684,7 @@ function renderAnimals() {
   const d = document.createElement('div');
   const owned = ap.owned.has(a[0]), open = RISim.animalUnlocked(ap.owned, a[0]);
   d.className = owned ? 'owned' : open && a[2] <= budgetAP ? 'avail' : open ? 'open' : '';
+  if (viewSet) d.className = viewSet.has(a[0]) ? (viewBase.has(a[0]) ? 'owned' : 'plan') : ap.owned.has(a[0]) ? 'drop' : RISim.animalUnlocked(viewSet, a[0]) ? 'open' : '';
   const b = document.createElement('b'); b.textContent = a[1];
   d.append(b, a[2] + ' AP');
   d.title = a[1] + ' [' + Math.floor(a[0] / 10) + ';' + a[0] % 10 + '] (' + a[2] + ' AP): ' + a[3] + (owned ? ' · owned' : open ? '' : ' · needs the animal above or to the left');
@@ -694,8 +699,17 @@ function renderAnimals() {
  const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
  line('Now: ' + goalText(res.base) + ' with ' + buildText(res.base.rp) + '.');
  if (res.plan.length) {
-  line('Buy ' + res.plan.map(x => x.name + ' (' + x.cost + ' AP)').join(', then ') + ' → ' + goalText(res.planResult) + ' with RP ' + buildText(res.planRP) + '.', 'best');
- } else line('No animal within ' + res.budget + ' AP improves this goal.', 'best');
+  line('Without a respec: buy ' + res.plan.map(x => x.name + ' (' + x.cost + ' AP)' + (x.opens ? ' to open ' + x.opens : '')).join(', then ') + ' → ' + goalText(res.planResult) + ' with RP ' + buildText(res.planRP) + '.', 'best');
+ } else line('Without a respec, no animal within ' + res.budget + ' AP improves this goal.', 'best');
+ if (res.respec) {
+  const r2 = res.respec;
+  const kept = r2.steps.filter(x => p.animals.includes(x.id)).length, dropped = p.animals.filter(id => !r2.steps.some(x => x.id === id));
+  line('If you respec (refund all ' + format(r2.budget) + ' AP and rebuild): ' + goalText(r2.result) + ' with RP ' + buildText(r2.rp) + ', using ' + r2.cost + ' AP on ' + r2.steps.length +
+   ' animals (' + kept + ' of yours kept, ' + dropped.length + ' dropped). A respec costs one Eternity; animal milestones count the most animals you ever owned, so they stay.', 'best');
+  const ol = document.createElement('ol');
+  for (const x of r2.steps) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP)' + (x.opens ? ', opens ' + x.opens : '') + ' → ' + goalText(x); ol.append(li); }
+  const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = 'Respec purchase order'; det.append(sm, ol); nodes.push(det);
+ }
  if (res.singles.length) {
   line('Each animal you can buy, on its own:');
   const ol = document.createElement('ol');
@@ -704,11 +718,12 @@ function renderAnimals() {
  }
  el('animalOut').replaceChildren(...nodes);
 }
-for (const id of ['animalGoal', 'animalBudget']) el(id).addEventListener('input', () => render());
+for (const id of ['animalGoal', 'animalBudget', 'animalView']) el(id).addEventListener('input', () => render());
 el('animalAdvise').onclick = () => withBusy(async () => {
  const key = el('animalGoal').value, opt = goalOptions().find(o => o.key === key), budget = Math.max(0, Math.floor(Number(el('animalBudget').value) || 0));
- const r = await runJob({ kind: 'animals', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal, apBudget: budget },
-  p => setText('animalOut', p.stage === 'single' ? 'Simulating each animal · ' + p.done + ' of ' + p.total : 'Planning purchases · step ' + p.done));
+ const spent = RISim.apStatus(imported.profile).spent;
+ const r = await runJob({ kind: 'animals', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal, apBudget: budget, respecBudget: budget + spent },
+  p => setText('animalOut', p.stage === 'single' ? 'Simulating each animal · ' + p.done + ' of ' + p.total : p.stage === 'respec' ? 'Planning a respec · ' + p.bought + ' animals chosen' : 'Planning purchases · step ' + p.done));
  (data['animals/' + imported.at + '/' + key + '/' + el('animalBudget').value] ||= emptyCase()).animals = r;
  persist();
 });

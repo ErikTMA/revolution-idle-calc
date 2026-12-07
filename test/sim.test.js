@@ -79,6 +79,12 @@ assert.equal(ap.total, 5 + 11 + 2);
 const adv = S.adviseAnimals({ ...base, animals: all.slice(0, 20) }, { maxTime: 300 }, { kind: 'farm', cap: 30 }, 20);
 assert.ok(adv.singles.every(c => c.cost <= 20));
 assert.ok(adv.plan.reduce((x, c) => x + c.cost, 0) <= 20);
+const advR = S.adviseAnimals({ ...base, animals: all.slice(0, 20), maxAnimals: 20 }, { maxTime: 300 }, { kind: 'farm', cap: 30 }, 20, null, 60);
+assert.ok(advR.respec.cost <= 60);
+const seen = new Set();
+for (const st of advR.respec.steps) { assert.ok(S.animalUnlocked(seen, st.id), 'respec order respects the unlock rule'); seen.add(st.id); }
+// milestones use the most animals ever owned
+assert.ok(S.derive({ ...base, animals: [], maxAnimals: 20 }).aniMil[4] && !S.derive({ ...base, animals: [], maxAnimals: 0 }).aniMil[4]);
 // laboratory
 assert.equal(S.labCostL(0, 0), 1);
 assert.ok(Math.abs(S.labCostL(1, 1) - Math.log10(225)) < 1e-12);

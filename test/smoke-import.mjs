@@ -55,9 +55,14 @@ check(Number(await page.inputValue('#animalBudget')) === apTotal, 'AP plan fills
 await page.fill('#animalBudget', '19');
 await page.selectOption('#animalGoal', 'farm60');
 await page.click('#animalAdvise');
-await page.waitForFunction(() => /Now:/.test(document.getElementById('animalOut').textContent), null, { timeout: 240000 });
+await page.waitForFunction(() => /Now:/.test(document.getElementById('animalOut').textContent), null, { timeout: 420000 });
 console.log('   ', (await text('#animalOut')).slice(0, 240));
-check(/Buy Frog/.test(await text('#animalOut')), 'recommends Frog for EP farming');
+check(/buy Frog/.test(await text('#animalOut')), 'recommends Frog for EP farming without a respec');
+check(/If you respec/.test(await text('#animalOut')), 'respec plan shown');
+await page.selectOption('#animalView', 'respec');
+check(await page.locator('#animalGrid .plan').count() > 0, 'grid shows the respec plan');
+check(await page.locator('#animalGrid .drop').count() > 0, 'grid marks animals a respec drops');
+await page.selectOption('#animalView', 'own');
 await page.click('#tab-lab');
 check(/next RP in/.test(await text('#labNow')) && /Best use of/.test(await text('#labNow')), 'Lab status and best purchase');
 check(await page.locator('#labTable tr').count() === 3, 'Lab projection rows');

@@ -66,7 +66,8 @@ function derive(p) {
   const sigma = p.eternities;
   const compChallenges = p.ecDone.reduce((a, b) => a + b, 0);
   const etrMil = ETR_MIL.map(t => sigma >= t);
-  const aniMil = ANIMAL_MIL.map(t => has.size >= t);
+  // animal milestones count the most animals ever owned, so they survive an animal respec
+  const aniMil = ANIMAL_MIL.map(t => Math.max(has.size, p.maxAnimals || 0) >= t);
   const ecMil = EC_MIL.map(t => compChallenges >= t);
   const count = a => a.filter(Boolean).length;
   const ec = p.ec ? p.ec - 1 : -1, d = p.difficulty;   // ec 0 = ordinary Eternity, no challenge
@@ -910,14 +911,54 @@ function goalProfile(profile, goal) {
   if (goal.kind === 'supernova') return [{ ...profile, ec: 0, target: 'supernova' }, {}];
   return [{ ...profile, ec: 0, target: 'ep' }, { maxTime: goal.cap || 60 }];
 }
-// Animal advisor: which affordable animal helps a goal most, and a greedy purchase plan within an AP budget.
+// Purchase plan with one step of lookahead: each step considers every animal available now and every pair "an animal plus
+// one it unlocks", so a weak animal that opens a strong one is bought. Picks the best goal gain per AP until nothing helps
+// or the budget runs out. The unlock rule is applied after every purchase.
+function planPurchases(start, budget, rp, startValue, valueWith, describe, onProgress) {
+  const steps = [];
+  let animals = [...start], left = budget, cur = startValue;
+  for (let step = 0; step < 81; step++) {
+    const own = new Set(animals);
+    const avail = ANIMALS.filter(a => !own.has(a[0]) && animalUnlocked(own, a[0]) && a[2] <= left);
+    const moves = avail.map(a => [a]);
+    for (const a of avail) {
+      const own2 = new Set([...own, a[0]]);
+      for (const b of ANIMALS) if (!own2.has(b[0]) && !animalUnlocked(own, b[0]) && animalUnlocked(own2, b[0]) && a[2] + b[2] <= left) moves.push([a, b]);
+    }
+    let pick = null;
+    for (const m of moves) {
+      const cost = m.reduce((x, a) => x + a[2], 0);
+      const v = valueWith([...animals, ...m.map(a => a[0])], rp);
+      if (!(v.value > cur + 1e-9)) continue;
+      const score = cur === -Infinity ? v.value / cost : (v.value - cur) / cost;
+      if (!pick || score > pick.score) pick = { m, v, score, cost };
+    }
+    if (onProgress) onProgress({ stage: 'plan', done: step + 1, bought: steps.length });
+    if (!pick) break;
+    // buy the first animal of the move; a pair's second animal is reconsidered next step
+    const a = pick.m[0];
+    animals.push(a[0]); left -= a[2];
+    const v = valueWith(animals, rp);
+    cur = Math.max(cur, v.value);
+    steps.push({ id: a[0], name: a[1], cost: a[2], value: v.value, ...describe(v), opens: pick.m.length > 1 ? pick.m[1][1] : null });
+  }
+  return steps;
+}
+
+// Animal advisor: which affordable animal helps a goal most, and a purchase plan within an AP budget (optionally from a respec).
 // Candidates are scored with the goal's best RP build for the current animals; the top three are re-scored with
 // their own best RP build.
-function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress) {
+function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress, respecBudget = 0) {
+  profile = { ...profile, maxAnimals: Math.max(profile.maxAnimals || 0, profile.animals.length) };   // milestones survive a respec
   const [gp, extra] = goalProfile(profile, goal);
   const s = { maxTime: 3600, ...settings, ...extra };
   const base = optimizeRP(gp, s, 200);
-  const valueWith = (animals, rp) => { const r = simulate({ ...gp, animals, rp }, s); return { value: objective(r), res: r }; };
+  const cache = new Map();
+  const valueWith = (animals, rp) => {
+    const key = [...animals].sort((x, y) => x - y).join(',') + '|' + rp.join(',');
+    if (!cache.has(key)) { const r = simulate({ ...gp, animals, rp }, s); cache.set(key, { value: objective(r), res: r }); }
+    return cache.get(key);
+  };
   const describe = (v) => v.res.farm ? { rateL: v.res.farm.best ? v.res.farm.best.rateL : null } : { reached: v.res.reached, time: v.res.time, scoreL: v.res.scoreL };
   const owned = new Set(profile.animals);
   const cands = ANIMALS.filter(a => !owned.has(a[0]) && animalUnlocked(owned, a[0]) && a[2] <= apBudget);
@@ -931,26 +972,21 @@ function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress) {
     if (o.value > c.value) { c.value = o.value; c.rp = o.rp; Object.assign(c, describe(valueWith([...profile.animals, c.id], o.rp))); }
   }
   scored.sort((x, y) => y.value - x.value);
-  // greedy plan: buy the best-value animal per AP among those that improve the goal, until the budget runs out
-  const plan = [];
-  let animals = [...profile.animals], left = apBudget, cur = base.value, rp = base.rp;
-  for (let step = 0; step < 12; step++) {
-    const own = new Set(animals);
-    const opts = ANIMALS.filter(a => !own.has(a[0]) && animalUnlocked(own, a[0]) && a[2] <= left);
-    let pick = null;
-    for (const a of opts) {
-      const v = valueWith([...animals, a[0]], rp);
-      if (v.value > cur + 1e-9 && (!pick || v.value > pick.v.value)) pick = { a, v };
-    }
-    if (onProgress) onProgress({ stage: 'plan', done: step + 1 });
-    if (!pick) break;
-    animals.push(pick.a[0]); left -= pick.a[2]; cur = pick.v.value;
-    plan.push({ id: pick.a[0], name: pick.a[1], cost: pick.a[2], ...describe(pick.v) });
+  const plan = planPurchases(profile.animals, apBudget, base.rp, base.value, valueWith, describe, onProgress);
+  let animals = [...profile.animals, ...plan.map(x => x.id)], cur = plan.length ? plan[plan.length - 1].value : base.value, rp = base.rp;
+  // respec: refund every animal and rebuild from Cat with all AP ever earned plus the extra budget
+  let respec = null;
+  if (respecBudget) {
+    const steps = planPurchases([], respecBudget, base.rp, -Infinity, valueWith, describe, q => onProgress && onProgress({ ...q, stage: 'respec' }));
+    const set = steps.map(x => x.id);
+    const o = optimizeRP({ ...gp, animals: set }, s, 150);
+    const best = o.value > (steps.length ? steps[steps.length - 1].value : -Infinity) ? o.rp : base.rp;
+    respec = { steps, rp: best, result: describe(valueWith(set, best)), value: valueWith(set, best).value, cost: steps.reduce((x, y) => x + y.cost, 0), budget: respecBudget };
   }
   let planRP = rp;
   if (plan.length) { const o = optimizeRP({ ...gp, animals }, s, 150); if (o.value > cur) { cur = o.value; planRP = o.rp; } }
   return { base: { rp: base.rp, value: base.value, ...describe(valueWith(profile.animals, base.rp)) }, singles: scored, plan, planValue: cur, planRP,
-    planResult: describe(valueWith(animals, planRP)), budget: apBudget };
+    planResult: describe(valueWith(animals, planRP)), budget: apBudget, respec };
 }
 
 // ---------------------------------------------------------------- laboratory
@@ -1171,7 +1207,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     } else if (kind === 'tune') {
       root.postMessage({ id, result: tuneAutomation(profile, settings, e.data.goal, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'animals') {
-      root.postMessage({ id, result: adviseAnimals(profile, settings, e.data.goal, e.data.apBudget, p => root.postMessage({ id, progress: p })) });
+      root.postMessage({ id, result: adviseAnimals(profile, settings, e.data.goal, e.data.apBudget, p => root.postMessage({ id, progress: p }), e.data.respecBudget || 0) });
     } else if (kind === 'farm') {
       root.postMessage({ id, result: farmEP(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'next') {
