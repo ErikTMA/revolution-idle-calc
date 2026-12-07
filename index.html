@@ -95,9 +95,10 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <section aria-labelledby="farmTitle">
 <div class="row spread"><h2 id="farmTitle">EP farming</h2><span id="farmStatus" class="status"></span></div>
 <p id="farmInfo">Import your save on the Save tab first.</p>
-<div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option><option value="7200" selected>2 hours</option></select></label></div>
+<div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300" selected>5 minutes</option><option value="1800">30 minutes</option><option value="7200">2 hours</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="farmBest">Find fastest EP build</button></div>
 <div id="farmOut" role="status"></div>
+<div class="scroll"><table class="num" id="farmTableWrap" hidden><thead><tr><th>Eternity length</th><th>EP per Eternity</th><th>EP per second</th><th>Your build, EP per second</th></tr></thead><tbody id="farmTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-animals" aria-labelledby="tab-animals" hidden>
@@ -613,21 +614,32 @@ function renderFarm() {
  el('farmBest').disabled = !on || simBusy;
  if (!on) { setText('farmInfo', 'Import your save on the Save tab first. This finds the RP build and Eternity length that earn the most EP per second in ordinary Eternities.'); setText('farmStatus', ''); return; }
  setText('farmInfo', 'Simulates ordinary Eternities with your progression and automation, at ' + format(settings().rp) +
-  ' RP, and finds the RP build and Eternity length with the most EP per second. EP per Eternity grows with the IP you hold, so longer Eternities can pay off; cap the length to what you are willing to run. Eternity count still rises by one per Eternity.');
+  ' RP, and finds the RP build and Eternity length with the most EP per second, within the length you choose. EP per Eternity grows with the IP you hold, mostly in the first minute or two.');
  if (simBusy) return;
  const r = data[farmKey()]?.farm;
  setText('farmStatus', r ? 'Simulated' : '');
- if (!r) { el('farmOut').replaceChildren(); return; }
+ if (!r) { el('farmOut').replaceChildren(); el('farmTableWrap').hidden = true; return; }
  const b = r.best, c = r.current;
+ const rng = (lo, hi) => Math.abs(hi - lo) < .05 ? scoreFmt(Math.floor(lo * 10) / 10) : scoreFmt(Math.floor(lo * 10) / 10) + ' to ' + scoreFmt(Math.floor(hi * 10) / 10);
+ const lenText = t => t >= 3600 ? t / 3600 + ' h' : t >= 60 ? t / 60 + ' min' : t + ' s';
  const lines = [];
- lines.push(['best', 'Fastest EP: ' + buildText(b.rp) + ', ending each Eternity after about ' + timeText(b.time) + ' (' + scoreFmt(Math.floor(b.epL * 100) / 100) +
-  ' EP each, ' + scoreFmt(Math.floor(b.rateL * 100) / 100) + ' EP per second, ' + perHour(b.time) + ' Eternities per hour).']);
- lines.push(['', 'Set auto-Eternity to wait about ' + Math.ceil(b.time) + ' s, or to an EP target near ' + scoreFmt(Math.floor(b.epL)) + '.']);
- if (c) {
-  const x = b.rateL - c.rateL;
-  lines.push(['', 'Your current build ' + buildText(c.rp) + (c.atWait ? ' with your auto-Eternity wait of ' + timeText(c.time) : ' at its best length of ' + timeText(c.time)) +
-   ': ' + scoreFmt(Math.floor(c.rateL * 100) / 100) + ' EP per second. ' + (x > .005 ? 'The build above gives ' + (x < 6 ? format(Number((10 ** x).toPrecision(2))) : 'e' + format(Math.round(x * 10) / 10)) + '× more EP per second.' : 'That is already as good as the best found.')]);
+ if (r.bestCurve) {
+  const pk = r.pick;
+  lines.push(['best', 'Best build: ' + buildText(b.rp) + '. Best length about ' + lenText(pk.time) + ': ' + rng(pk.rateLo, pk.rateHi) + ' EP per second (' + rng(pk.epLo, pk.epHi) + ' EP per Eternity).']);
+  lines.push(['', 'Ranges show how much a run of that length varies with Infinity timing; real runs vary just as much. Set auto-Eternity to wait about ' + pk.time + ' s.']);
+  el('farmTableWrap').hidden = false;
+  el('farmTable').replaceChildren(...r.bestCurve.map(x => {
+   const tr = document.createElement('tr'); const cc = r.curCurve?.find(y => y.time === x.time);
+   for (const v of [lenText(x.time), rng(x.epLo, x.epHi), rng(x.rateLo, x.rateHi), cc ? rng(cc.rateLo, cc.rateHi) : '–']) tr.insertCell().textContent = v;
+   if (x.time === pk.time) tr.className = 'active';
+   return tr;
+  }));
+ } else {
+  el('farmTableWrap').hidden = true;
+  lines.push(['best', 'Fastest EP: ' + buildText(b.rp) + ', ending each Eternity after about ' + timeText(b.time) + ' (' + scoreFmt(Math.floor(b.epL * 100) / 100) + ' EP each). Run it again for the range by run length.']);
  }
+ if (c) lines.push(['', 'Your current setup, ' + buildText(c.rp) + (c.atWait ? ', with auto-Eternity at ' + scoreFmt(Math.floor(c.minEPL)) + ' EP: Eternities of about ' + timeText(c.time) + ', ' : ': ') + 'about ' + scoreFmt(Math.floor(c.rateL * 100) / 100) + ' EP per second in one simulated run.']);
+ lines.push(['', 'Not yet confirmed: Eternities longer than a few minutes. Real run histories show EP levelling off after a few minutes, while the simulator keeps it growing slowly, so treat the long rows as optimistic.']);
  el('farmOut').replaceChildren(...lines.map(([cls, t]) => { const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; return p; }));
 }
 el('farmCap').addEventListener('input', () => render());

@@ -64,6 +64,7 @@ assert.ok(farm.best.time > 0 && farm.best.time <= 121 && Number.isFinite(farm.be
 assert.ok(farm.current && farm.best.rateL >= farm.current.rateL - 1e-9);
 const capped = S.farmEP({ ...base, ec: 0 }, { maxTime: 10 });
 assert.ok(capped.best.time <= 11 && capped.best.rateL <= farm.best.rateL + 1e-9);
+assert.ok(farm.bestCurve.length >= 3 && farm.bestCurve.every(x => x.rateLo <= x.rateHi && x.epLo <= x.epHi) && farm.pick);
 // animals
 assert.equal(S.ANIMALS.length, 81);
 assert.equal(S.ANIMALS.reduce((x, a) => x + a[2], 0), 1524);

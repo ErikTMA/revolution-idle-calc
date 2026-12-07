@@ -647,6 +647,9 @@ function simulate(profile, settings = {}, onProgress) {
         const rate = ep - L(r.t);
         if (!farm.best || rate > farm.best.rateL) farm.best = { rateL: rate, time: r.t, epL: ep };
         if (s.farmAt && !farm.at && r.t >= s.farmAt) farm.at = { rateL: rate, time: r.t, epL: ep };
+        // auto-Eternity: fires once the wait has passed and the EP gain reaches the EP target
+        if (s.farmEnd && !farm.at && r.t >= s.farmEnd.wait && ep >= s.farmEnd.minEPL) farm.at = { rateL: rate, time: r.t, epL: ep };
+        if (s.farmTimes) for (const ft of s.farmTimes) if (r.t >= ft && !(farm.points ||= {})[ft]) farm.points[ft] = { rateL: rate, time: r.t, epL: ep };
       }
       if (farm.best && r.t > 3 * farm.best.time + 10) break;
     }
@@ -860,12 +863,29 @@ function farmEP(profile, settings = {}, onProgress) {
   const bestRun = simulate({ ...p, rp: best.rp }, s);
   let current = null;
   if (profile.rp.reduce((a, b) => a + b, 0) <= profile.maximumRP) {
-    const at = settings.autoEternity && settings.eternityWait > 0 ? settings.eternityWait : 0;
-    const run = simulate(p, { ...s, farmAt: at || undefined, maxTime: Math.max(s.maxTime, at + 1) });
-    current = run.farm && (at ? run.farm.at : run.farm.best) || null;
-    if (current) current = { ...current, rp: profile.rp, atWait: !!at };
+    const auto = settings.autoEternity;
+    const run = simulate(p, { ...s, farmEnd: auto ? { wait: settings.eternityWait || 0, minEPL: settings.eternityMinEPL ?? NEG } : undefined, maxTime: Math.max(s.maxTime, 600) });
+    current = run.farm && (auto && run.farm.at ? run.farm.at : run.farm.best) || null;
+    if (current) current = { ...current, rp: profile.rp, atWait: !!(auto && run.farm.at), minEPL: settings.eternityMinEPL };
   }
-  return { best: { rp: best.rp, ...(bestRun.farm.best || {}), firstEternity: bestRun.farm.first }, current, runs: best.runs };
+  // EP per Eternity and per second at several run lengths. Infinity timing makes single runs noisy (real runs of the same
+  // length differ several-fold), so each length is simulated at several frame rates and reported as a range.
+  const lengths = [10, 20, 30, 40, 60, 120, 300, 600, 1800, 3600, 7200].filter(t => t <= s.maxTime);
+  const curve = rp => {
+    const pts = {};
+    for (const fps of [60, 100, 144, 240]) {
+      const r = simulate({ ...p, rp }, { ...s, fps, maxTime: s.maxTime + 1, stopOnStall: false, farmTimes: lengths });
+      for (const t of lengths) { const q = r.farm.points?.[t]; if (q) (pts[t] ||= []).push(q); }
+    }
+    return lengths.filter(t => pts[t]).map(t => {
+      const ep = pts[t].map(q => q.epL).sort((x, y) => x - y), rt = pts[t].map(q => q.rateL).sort((x, y) => x - y);
+      return { time: t, epLo: ep[0], epHi: ep[ep.length - 1], rateLo: rt[0], rateHi: rt[rt.length - 1], rateMid: (rt[1] + rt[rt.length - 2]) / 2 };
+    });
+  };
+  const bestCurve = curve(best.rp);
+  const curCurve = profile.rp.reduce((a, b) => a + b, 0) <= profile.maximumRP ? curve(profile.rp) : null;
+  const pick = bestCurve.reduce((x, y) => !x || y.rateMid > x.rateMid + 1e-9 ? y : x, null);
+  return { best: { rp: best.rp, ...(bestRun.farm.best || {}), firstEternity: bestRun.farm.first }, current, runs: best.runs, bestCurve, curCurve, pick };
 }
 
 // ---------------------------------------------------------------- animals

@@ -37,9 +37,10 @@ check(/clears in/.test(await text('#all tr.active td:last-child')), 'overview sh
 await page.click('#tab-farm');
 await page.selectOption('#farmCap', '60');
 await page.click('#farmBest');
-await page.waitForFunction(() => /Fastest EP/.test(document.getElementById('farmOut').textContent), null, { timeout: 180000 });
+await page.waitForFunction(() => /Best build/.test(document.getElementById('farmOut').textContent), null, { timeout: 300000 });
 console.log('   ', (await text('#farmOut')).slice(0, 260));
-check(/EP per second/.test(await text('#farmOut')) && /current build/.test(await text('#farmOut')), 'EP farming result with current-build comparison');
+check(/EP per second/.test(await text('#farmOut')) && /current setup/.test(await text('#farmOut')), 'EP farming result with current-setup comparison');
+check(await page.locator('#farmTable tr').count() >= 4, 'EP farming table by run length');
 await page.click('#tab-animals');
 check(await page.locator('#animalGrid .owned').count() === 33, 'animal grid shows 33 owned animals');
 const cells = await page.locator('#animalGrid b').allTextContents();
