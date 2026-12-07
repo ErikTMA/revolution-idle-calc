@@ -674,14 +674,15 @@ function renderAnimals() {
  }
  const budgetAP = Math.max(0, Math.floor(Number(el('animalBudget').value) || 0));
  const cells = [];
- for (let r = 1; r <= 9; r++) for (let c = 1; c <= 9; c++) {
-  const a = RISim.ANIMALS.find(x => x[0] === r * 10 + c);
+ // In the game an animal [x;y] sits in column x, row y (Cat [1;1], Mouse [2;1] to its right); id = 10x + y
+ for (let y = 1; y <= 9; y++) for (let x = 1; x <= 9; x++) {
+  const a = RISim.ANIMALS.find(q => q[0] === x * 10 + y);
   const d = document.createElement('div');
   const owned = ap.owned.has(a[0]), open = RISim.animalUnlocked(ap.owned, a[0]);
   d.className = owned ? 'owned' : open && a[2] <= budgetAP ? 'avail' : open ? 'open' : '';
   const b = document.createElement('b'); b.textContent = a[1];
   d.append(b, a[2] + ' AP');
-  d.title = a[1] + ' (' + a[0] + ', ' + a[2] + ' AP): ' + a[3] + (owned ? ' · owned' : open ? '' : ' · needs the animal above or to the left');
+  d.title = a[1] + ' [' + Math.floor(a[0] / 10) + ';' + a[0] % 10 + '] (' + a[2] + ' AP): ' + a[3] + (owned ? ' · owned' : open ? '' : ' · needs the animal above or to the left');
   cells.push(d);
  }
  el('animalGrid').replaceChildren(...cells);

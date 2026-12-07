@@ -42,6 +42,8 @@ console.log('   ', (await text('#farmOut')).slice(0, 260));
 check(/EP per second/.test(await text('#farmOut')) && /current build/.test(await text('#farmOut')), 'EP farming result with current-build comparison');
 await page.click('#tab-animals');
 check(await page.locator('#animalGrid .owned').count() === 33, 'animal grid shows 33 owned animals');
+const cells = await page.locator('#animalGrid b').allTextContents();
+check(cells[0] === 'Cat' && cells[1] === 'Mouse' && cells[9] === 'Dog' && cells[80] === 'Nu', 'animal grid uses the game layout ([x;y] = column;row)');
 check(/11 AP unspent/.test(await text('#apInfo')), 'AP status from save');
 await page.click('#apPlan');
 await page.waitForFunction(() => /Total:/.test(document.getElementById('apOut').textContent), null, { timeout: 240000 });
