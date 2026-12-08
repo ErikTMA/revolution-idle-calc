@@ -386,4 +386,60 @@ const plU = S.planTarot(pU);
 assert.ok(plU.buy && plU.buy.i === 0 && plU.buy.s < 3 && near(plU.buy.parts.res, .01));
 assert.ok(plU.goal && plU.goal.s === 3 && plU.goal.i === 0 && near(plU.goal.time, (1e6 - 1e5) / 10 ** stU.rateL[3], 1e-3));
 assert.ok(plU.options.every(o => o.i === 0) && plU.options.length === 4);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements and Tarot checks.');
+// Plague: save parsing, the starter reticulum, stage runs, rewards, plStats and their hooks (neutral until refine node 103)
+const starter = { type: 'Strain', rarity: 'D', level: '0', spreadPower: '0.05', infectivity: '0.1', stealth: '0.1', essence: '0.1' };
+const plSave = (nodes, extra = {}) => ({ minerals: { refineNodes: Object.fromEntries(nodes.map(k => [k, { level: 1 }])) }, plague: { virus: { equipedId: 0 }, endoInventory: [starter], ...extra } });
+const pq0 = S.profileFromSave(plSave([]));
+assert.ok(pq0.plague.inv.length === 1 && pq0.plague.inv[0].type === 3 && pq0.plague.inv[0].rarity === 1 && pq0.plague.equipped === 0 && pq0.plague.statL.every(v => v === -Infinity));
+const pqc0 = S.plagueCore(pq0);
+assert.ok(!pqc0.unlocked && near(pqc0.lsL, 0) && near(pqc0.ppgL, Math.log10(.25)) && pqc0.virus.sp === .05);
+assert.deepEqual(S.plagueVirus({ inv: [], equipped: -1 }), { sp: .01, inf: .01, st: .01, er: null, idx: -1 });
+// spread per second at I infected = 0.05·I^0.1·((N−I)/N)^0.9 / immunity; Houses 1 (5 people): the sum of the waits for people 2..5, to within a few frames (leftover progress carries over)
+const plSpr = (I, N, imm) => .05 * I ** .1 * ((N - I) / N) ** .9 / imm;
+let plExpT = 0; for (let I = 1; I < 5; I++) plExpT += 1 / plSpr(I, 5, 1);
+const ph1 = S.simulatePlagueStage(pqc0, 0, 0);
+assert.ok(ph1.win && !ph1.estimate && ph1.peak === 5 && Math.abs(ph1.time - plExpT) < 5 / 60, 'Houses 1 ' + ph1.time + ' vs ' + plExpT);
+// twice the local speed halves the time (to a frame); the continuous estimate after a tiny budget agrees within 5 %
+assert.ok(Math.abs(S.simulatePlagueStage({ ...pqc0, lsL: Math.log10(2) }, 0, 0).time - ph1.time / 2) < 5 / 60);
+const pt1 = S.simulatePlagueStage(pqc0, 1, 0), pt1e = S.simulatePlagueStage(pqc0, 1, 0, { budget: 30 });
+assert.ok(pt1.win && pt1e.win && pt1e.estimate && Math.abs(pt1e.time / pt1.time - 1) < .05);
+// a stage that cannot be won: on Planets 12 the cure is ready at once and pushes the infected back to 0
+const pl12 = S.simulatePlagueStage(pqc0, 4, 11);
+assert.ok(!pl12.win && pl12.lose && pl12.time < 60);
+assert.ok(!S.simulatePlagueStage(pqc0, 1, 11, { maxTime: 3600 }).win);   // Towns 12 needs far more than an hour
+const pu0 = S.simulateUniverse(pqc0, { horizon: 60 });
+assert.ok(pu0.lost && pu0.peak >= 1);
+assert.ok(near(S.plPeakWithin(0, 0, 1, -1), .25, 1e-6));   // Hermite through 0 → 0 with slopes 1 and −1 peaks at t = 0.5
+// rewards: base ÷ (1 + times beaten); refine node 123 ×10, node 124 ^1.05; node 121 with Singularity milestone 3 stops the divisor
+assert.ok(near(S.plagueRewardL(pqc0, 0, 11, 3), Math.log10(1000 / 4)) && near(S.plagueRewardL(pqc0, 4, 11, 0), 16 + Math.log10(3)));
+const pcR = S.plagueCore(S.profileFromSave(plSave([102, 122, 123])));
+assert.ok(near(S.plagueRewardL(pcR, 0, 11, 3), 4 * 1.05 - Math.log10(4)));
+const pcN = S.plagueCore(S.profileFromSave({ ...plSave([102, 120]), singularity: { singMilestonesSingularity: [{}, {}, { reached: true }] } }));
+assert.ok(pcN.noDivide && near(S.plagueRewardL(pcN, 0, 11, 3), 3));
+// auto-repeat farming over an hour: Houses 1 every 100 s gives 1 + 1/2 + … + 1/36
+let plHs = 0; for (let k = 1; k <= 36; k++) plHs += 1 / k;
+assert.ok(near(S.plagueFarmL(pqc0, 0, 0, 0, 100), Math.log10(plHs)) && near(S.plagueFarmL(pqc0, 0, 0, 0, 7200), Math.log10(.5)));
+// plStats: effects at zero are neutral; Max stage 10 → ^1.1; Max Universe infected 100 → 1 + L²·(1.15 + L/75)^L with L = log10(101)
+assert.ok([0, 1, 2, 3, 4, 5].every(i => S.plagueStatEffL(i, -Infinity) === 0));
+assert.ok(near(S.plagueStatEffL(0, 1), Math.log10(1.1)) && near(S.plagueStatEffL(5, 2), Math.log10(1 + Math.log10(101) ** 2 * (1.15 + Math.log10(101) / 75) ** Math.log10(101))));
+assert.ok(near(S.plagueStatEffL(3, 3, Array(200).fill(1)), 1.25 * S.plagueStatEffL(3, 3)));
+// crafting: ERP for level 0 is 100; rarity chances sum to 1 and start at the game's defaults
+assert.ok(near(S.erpNeedL(0), 2) && S.erpNeedL(201) > S.erpNeedL(200));
+assert.ok([1, 1.5, 2.5, 7, 15, 50, 500, 1e5].every(l => near(S.erChances(l).reduce((a, b) => a + b, 0), 1)));
+assert.ok(S.erChances(1).every((x, i) => near(x, [.05, .75, .16, .03, .009, .001][i])) && S.erChances(1e5)[5] === 1);
+// hooks: neutral while Plague is locked, then gold ^ Max stage effect, Ace ^ Max infected effect, golden resources × Max PlP effect
+const plStats = { plagueStats: { MaxStage: { value: '10' }, MaxInfected: { value: '1e100' }, MaxPlP: { value: '1e10' } } };
+const ppL = { ...pAt, plague: S.profileFromSave(plSave([], plStats)).plague }, ppU = { ...pAt, minerals: { ...M0, nodes: M0.nodes.map((v, i) => i === 102 ? 1 : v) } };
+assert.deepEqual(S.plagueMods(ppL), { ...S.PM0, stealth: .1 });
+assert.deepEqual(S.simulateAttacks(ppL, { marks: [600] }).marks[0], ga);
+const gU0 = S.simulateAttacks(ppU, { marks: [600] }).marks[0], gU = S.simulateAttacks({ ...ppU, plague: ppL.plague }, { marks: [600] }).marks[0];
+assert.ok(near(S.plagueMods({ ...ppU, plague: ppL.plague }).goldPow, 1.1) && gU.goldL > gU0.goldL);
+const pqT = withT({ ...pm, achList: [390] }, T => { T.lv[0][0] = 100; });
+const rqT0 = S.tarotState(pqT).rateL[0], pqTP = { ...pqT, minerals: { ...pqT.minerals, nodes: M0.nodes.map((v, i) => i === 102 ? 1 : v) }, plague: ppL.plague };
+assert.ok(near(S.tarotState({ ...pqT, plague: ppL.plague }).rateL[0], rqT0) && near(S.tarotState(pqTP).rateL[0], Math.log10(2) * 2));
+assert.ok(near(S.goldMult(pqTP, S.tarotState(pqTP).T), 10 ** S.plagueStatEffL(3, 10)) && S.goldMult({ ...pqT, plague: ppL.plague }, S.tarotState(pqT).T) === 1);
+// H37: Pentacle 12's game speed is LogPow(gsb, stealth) with the virus stealth, NaN without Plague data
+assert.ok(Number.isNaN(S.tarotGsbL(10, 2, 11, [0, 0, 0, 0], false)) && near(S.tarotGsbL(10, 2, 11, [0, 0, 0, 0], false, .1), S.logPowL(10, .1)));
+const plRep = S.plagueReport(pq0, { maxTime: 86400 });
+assert.ok(plRep.stages.length === 60 && plRep.best && plRep.best.g === 0 && plRep.stages.filter(s => s.open).length === 1 && plRep.universe.lost);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot and Plague checks.');

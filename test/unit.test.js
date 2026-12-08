@@ -114,6 +114,27 @@ assert.match(tarotText,/Buy next: Sword upgrade 1 \\(level 1\\) for e6 swords \\
 assert.match(tarotText,/Save for: Cup upgrade 1/);
 assert.match(el('tarotUpgB').children[0].children[5].textContent,/Affordable/);
 delete data[tarotKey()];
+// Plague tab: locked preview (no reticulum: stats 0.01), every table listed; a simulated report with the starter reticulum names the best stage
+imported = {at:4, profile:RISim.profileFromSave({}), settings:{}};
+renderPlague();
+assert.equal(el('plStatus').textContent,'Locked');
+assert.equal(el('plStatB').children.length,6);
+assert.equal(el('plStageB').children.length,61);
+assert.equal(el('plChanceB').children.length,8);
+assert.equal(el('plUpgB').children.length,7);
+assert.equal(el('plInvB').children.length,0);
+assert.match(el('plOut').children[0].textContent,/Simulate every stage/);
+const pp = RISim.profileFromSave({minerals:{refineNodes:{102:{level:1}}}, plague:{virus:{equipedId:0}, endoInventory:[{type:'Strain', rarity:'D', level:'0', spreadPower:'0.05', infectivity:'0.1', stealth:'0.1', essence:'0.1'}]}});
+imported = {at:5, profile:pp, settings:{}};
+renderPlague();
+assert.equal(el('plStatus').textContent,'Unlocked');
+assert.equal(el('plInvB').children.length,1);
+data[plKey()] = {plague:JSON.parse(JSON.stringify(RISim.plagueReport(pp, {maxTime:86400})))};
+renderPlague();
+assert.match(el('plOut').children[0].textContent,/Best stage to farm: Houses 1, cleared in 2 min 49 s/);
+assert.match(el('plStageB').children[0].children[6].textContent,/2 min 49 s/);
+assert.match(el('plStageB').children[59].children[6].textContent,/cannot win/);
+delete data[plKey()];
 imported = null;
 for (let t=0;t<500;t++) {
  const rp=(t*137)%1000;

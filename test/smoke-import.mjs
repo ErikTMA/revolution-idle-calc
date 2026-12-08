@@ -129,6 +129,13 @@ check(/10 draws in one draw/.test(await text('#tarotDrawOut')) && /Swords\s*0\s*
 await page.click('#tarotPlan');
 await page.waitForFunction(() => /Nothing you can afford|Buy next/.test(document.getElementById('tarotOut').textContent), null, { timeout: 120000 });
 check(/Upgrades are locked/.test(await text('#tarotOut')), 'tarot advice before upgrades unlock');
+await page.click('#tab-plague');
+check(/Locked/.test(await text('#plStatus')) && /not unlocked in this save/.test(await text('#plInfo')), 'Plague tab: locked for this save');
+check(await page.locator('#plStageB tr').count() === 61 && await page.locator('#plStatB tr').count() === 6 && await page.locator('#plChanceB tr').count() === 8, 'plague stages, stats and rarity chances listed');
+check(/Strain D level 0/.test(await text('#plNow')) && /next unbeaten stage: Houses 1/.test(await text('#plNow')), 'starter reticulum equipped, Houses 1 next');
+await page.click('#plRun');
+await page.waitForFunction(() => /Best stage to farm|No stage you can select/.test(document.getElementById('plOut').textContent), null, { timeout: 120000 });
+check(/Best stage to farm: Houses 1/.test(await text('#plOut')) && /Universe: the cure ends the run/.test(await text('#plOut')), 'plague stage simulation with the starter reticulum');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));

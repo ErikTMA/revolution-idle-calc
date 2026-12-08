@@ -27,6 +27,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-min" aria-controls="panel-min">Minerals</button>
 <button type="button" role="tab" id="tab-elem" aria-controls="panel-elem">Elements</button>
 <button type="button" role="tab" id="tab-tarot" aria-controls="panel-tarot">Tarot</button>
+<button type="button" role="tab" id="tab-plague" aria-controls="panel-plague">Plague</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -269,7 +270,30 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <h3>Challenges</h3>
 <p id="tarotChalInfo"></p>
 <div class="scroll"><table class="num"><thead><tr><th>Challenge</th><th>Goal</th><th>Best</th><th>Reward</th><th>Game speed bonus while in it</th><th>Status</th></tr></thead><tbody id="tarotChalB"></tbody></table></div>
-<p><small>Tarot follows the game code for card effects (all 78, with their softcaps, the suit chain and the Page multipliers), arcana values and cooldowns, resources per second, Tarot and artifact local speed, upgrade costs and effects, draws, artifact parts, the Flush penalty and golden gain, and challenge goals and rewards. The calculator treats every challenge as not running: their penalties are not modelled, only the game speed bonus a challenge would leave you is shown. Used on the other tabs: the Knight of Swords (common exponent), Nine of Cups (Infinity upgrade 2;1 bonus, mineral cost), Nine of Swords (Dilation Tree Middle-2), the cards that change relics 3, 13, 14, 17, 20, 28, 31, 33, 36, 37, attack gold, the attack exponent, polish effects and costs, mineral cost scaling and special mineral strength, the Wand cards and Kings on element factors 1 and 2 (factor 2 opens with the King of its suit), tarot resources in element node 8, upgrades 2 and 3 on factor 2, the passive Magician, Emperor, Hierophant, Lovers, Hanged Man, Strength (with refine node 92) and Temperance, and the artifact parts that change those relics, polish, special minerals and element factors. Not modelled: draws from Black gems, active arcana in simulations, the Devil's debuffs (the ShadowSelf game speed penalty is only shown), cards whose effect has no known reader (Seven of Swords, Nine of Wands, Five, Seven and Eight of Cups, the Queens) and effects on systems the calculator does not have yet (VP rewards, zodiac selling and sacrifice, special mineral spawning, sacrifice dust, runes, Plague, Singularity, Particles). Shop boosts count as 1. Upgrades 2 and 3 are read as boosting the element of their own suit (Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water). Nothing here is checked against a save with Tarot yet.</small></p>
+<p><small>Tarot follows the game code for card effects (all 78, with their softcaps, the suit chain and the Page multipliers), arcana values and cooldowns, resources per second, Tarot and artifact local speed, upgrade costs and effects, draws, artifact parts, the Flush penalty and golden gain, and challenge goals and rewards. The calculator treats every challenge as not running: their penalties are not modelled, only the game speed bonus a challenge would leave you is shown. Used on the other tabs: the Knight of Swords (common exponent), Nine of Cups (Infinity upgrade 2;1 bonus, mineral cost), Nine of Swords (Dilation Tree Middle-2), the cards that change relics 3, 13, 14, 17, 20, 28, 31, 33, 36, 37, attack gold, the attack exponent, polish effects and costs, mineral cost scaling and special mineral strength, the Wand cards and Kings on element factors 1 and 2 (factor 2 opens with the King of its suit), tarot resources in element node 8, upgrades 2 and 3 on factor 2, the passive Magician, Emperor, Hierophant, Lovers, Hanged Man, Strength (with refine node 92) and Temperance, and the artifact parts that change those relics, polish, special minerals and element factors. Not modelled: draws from Black gems, active arcana in simulations, the Devil's debuffs (the ShadowSelf game speed penalty is only shown), cards whose effect has no known reader (Seven of Swords, Nine of Wands, Five, Seven and Eight of Cups, the Queens) and effects on systems the calculator does not have yet (VP rewards, zodiac selling and sacrifice, special mineral spawning, sacrifice dust, runes, Singularity, Particles; Plague: see its tab). Shop boosts count as 1. Upgrades 2 and 3 are read as boosting the element of their own suit (Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water). Nothing here is checked against a save with Tarot yet.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-plague" aria-labelledby="tab-plague" hidden>
+<section aria-labelledby="plTitle">
+<div class="row spread"><h2 id="plTitle">Plague</h2><span id="plStatus" class="status"></span></div>
+<p id="plInfo">Import your save on the Save tab first.</p>
+<div id="plNow"></div>
+<h3>Plague stats</h3>
+<p>Each stat keeps the best value you reached and boosts another stage once Plague is unlocked.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Stat</th><th>Value</th><th>Effect</th><th>What it boosts</th></tr></thead><tbody id="plStatB"></tbody></table></div>
+<h3>Stages</h3>
+<p>A run starts with 1 infected. Each second the virus infects spread power × infected^infectivity × (healthy share)^(1 − stealth) ÷ immunity people, in whole people, at Plague local speed. From Islands on a cure grows with the healthy people and decays once the infected outnumber them; once it passes its requirement it slows the spread and can push the infected back to 0, which loses the run. A cleared stage pays its PlG reward divided by 1 + the times you beat it before.</p>
+<div class="form"><label>Reticulum<select id="plEr"></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="plRun">Simulate every stage</button></div>
+<div id="plOut" role="status"></div>
+<div class="scroll"><table class="num"><thead><tr><th>Stage</th><th>Population</th><th>Immunity</th><th>Base PlG</th><th>Beaten</th><th>Next clear gives</th><th>Time to clear</th><th>PlG in the next hour (auto-repeat)</th></tr></thead><tbody id="plStageB"></tbody></table></div>
+<h3>Endoplasmic reticula</h3>
+<p id="plCraftInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>#</th><th>Type</th><th>Rarity</th><th>Level</th><th>Spread power</th><th>Infectivity</th><th>Stealth</th><th>Essence</th><th>Status</th></tr></thead><tbody id="plInvB"></tbody></table></div>
+<p>Rarity chances of a crafted reticulum by crafting luck (your luck is the first row; its type is one of the five with 20 % each).</p>
+<div class="scroll"><table class="num"><thead><tr><th>Luck</th><th>F</th><th>D</th><th>C</th><th>B</th><th>A</th><th>S</th></tr></thead><tbody id="plChanceB"></tbody></table></div>
+<div class="scroll"><table class="num"><thead><tr><th>Upgrade</th><th>Level</th><th>Max</th><th>Effect (wiki)</th></tr></thead><tbody id="plUpgB"></tbody></table></div>
+<p><small>Plague follows the game code for stage populations, immunity and rewards, the spread formula, whole-person infection, the sub-step time stepping per frame (60 fps), the cure (growth, decay, requirement with refine node 115 and relic 68, and the slowdown it causes), winning and losing, the reward divisor, PlP per PlG (Wand artifact part 11, relic 61, refine nodes 109 and 154, the Max Universe infected stat), Plague local speed (Tarot local speed bonus ^0.05 × game speed), the six Plague stats and their effects, crafting ERP needs and rarity chances. Very long runs switch from frame-by-frame to a continuous estimate (marked "about"). The Universe stage uses the game's adaptive integrator; it cannot be cleared, only its peak counts. Used on the other tabs: Max stage (attack gold ^), Max infected (every Tarot Ace ^), Max PlP (golden resources ×) and the virus stealth in the Pentacle 12 challenge game speed. Not modelled: how a reticulum's stats follow from its level, type and rarity (the calculator reads them from your save), the ER upgrade costs and effects (wiki values, base 1 assumed: used for ViP per second, crafting luck and the stat preview), ERP per second while crafting, refine nodes 105, 106, 110, 111, 116 and 117 (their values are not known), the Black gem boost from Total infected (no Black gem model), Max PlG (no known reader), Singularity and Particles effects, inventory slots and shop boosts (×1). Nothing here is checked against a save with Plague yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -520,6 +544,7 @@ function render() {
  if (typeof renderMin === 'function') renderMin();
  if (typeof renderElem === 'function') renderElem();
  if (typeof renderTarot === 'function') renderTarot();
+ if (typeof renderPlague === 'function') renderPlague();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1412,7 +1437,7 @@ function renderTarot() {
   const best = c.bestL === -Infinity || c.bestL === null ? '—' : rar ? RISim.RARITIES[Math.round(10 ** c.bestL)] || format(10 ** c.bestL) : numText(c.bestL);
   const status = c.soon ? 'Not in the game yet' : c.done ? 'Done' + (c.in ? ', running' : '') : c.in ? 'Running (its penalties are not modelled)' : c.locked ? (s === 4 && id === 19 && id <= st.nDone[4] ? 'Needs refine node 195' : 'Locked (complete the one before)') : 'Open';
   crow.push({ cls: c.in ? 'active' : '', v: [tarotCardName(s, id), c.goalL === null ? '—' : goal + ' (' + RISim.CHAL_METRIC[s](id) + ')', best, '×' + format(c.reward) + (s === 4 ? ', passive' : ''),
-   c.gsbL === null ? 'unchanged' : Number.isNaN(c.gsbL) ? 'depends on Plague' : '×' + numText(c.gsbL), status] });
+   c.gsbL === null ? 'unchanged' : Number.isNaN(c.gsbL) ? 'depends on the Plague virus stealth' : '×' + numText(c.gsbL), status] });
  }));
  tRows('tarotChalB', crow);
  if (simBusy) return;
@@ -1439,6 +1464,82 @@ el('tarotPlan').onclick = () => withBusy(async () => {
  const key = tarotKey();
  const r = await runJob({ kind: 'tarot', profile: imported.profile }, q => setText('tarotOut', 'Simulating upgrades · ' + q.done));
  (data[key] ||= emptyCase()).tarot = r;
+ persist();
+});
+const plKey = () => 'plague/' + imported.at + '/' + el('plEr').value;
+let plSig = null;
+function renderPlague() {
+ const on = !!imported && !!imported.profile?.plague;
+ el('plRun').disabled = !on || simBusy;
+ const ids = ['plNow', 'plStatB', 'plOut', 'plStageB', 'plInvB', 'plChanceB', 'plUpgB'];
+ if (!on) { setText('plInfo', imported ? 'This save was imported before Plague support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('plStatus', ''); setText('plCraftInfo', '');
+  for (const id of ids) el(id).replaceChildren(); return; }
+ const p = imported.profile, pc = RISim.plagueCore(p), P = pc.P, pm = RISim.plagueMods(p), T = RISim.PL_TYPES;
+ setText('plStatus', pc.unlocked ? 'Unlocked' : 'Locked');
+ setText('plInfo', pc.unlocked ? 'Your Plague from the save.' : 'Plague unlocks with refine node 103. It is not unlocked in this save yet, so everything below starts from zero. You can still preview it.');
+ const erName = (e, i) => '#' + (i + 1) + ' ' + RISim.ER_TYPES[e.type] + ' ' + RISim.ER_RAR[e.rarity] + ' level ' + format(e.level);
+ const sig = imported.at + '|' + P.inv.length;
+ if (sig !== plSig) {
+  el('plEr').replaceChildren(new Option(P.equipped >= 0 && P.inv[P.equipped] ? 'Equipped: ' + erName(P.inv[P.equipped], P.equipped) : 'None equipped (stats 0.01)', String(P.equipped)),
+   ...P.inv.map((e, i) => new Option(erName(e, i), String(i))).filter((_, i) => i !== P.equipped));
+  el('plEr').value = String(P.equipped); plSig = sig;
+ }
+ const v = RISim.plagueVirus(P);
+ const sel = P.selType, selId = P.selected[sel] || 0;
+ const bonusLv = Math.floor(P.craftMaxLvl / 2), er = v.er;
+ const lines = [
+  'PlG ' + numText(P.PlGL) + ' · PlP ' + numText(P.PlPL) + ' · VE ' + numText(P.VEL) + ' · ViP ' + numText(P.ViPL) + ' · Plague local speed ×' + numText(pc.lsL) + ' (game speed × Tarot local speed bonus ^0.05).',
+  'PlP per PlG per second ×' + numText(pc.ppgL) + ' (' + pc.ppg.map(([n, l]) => n + ' ×' + numText(l)).join(', ') + (pc.ppgL !== pc.ppg.reduce((a, [, l]) => a + l, 0) ? ', then ^1.5 from refine node 154' : '') + '): PlP ' +
+   numText(pc.plpRateL) + ' per second. ViP ' + numText(pc.vipRateL) + ' per second (VE × ER upgrade 7, wiki value).',
+  'Virus: ' + (er ? erName(er, v.idx) : 'no reticulum equipped') + ' · spread power ' + format(Number(v.sp.toPrecision(4))) + ', infectivity ' + format(Number(v.inf.toPrecision(4))) + ', stealth ' + format(Number(v.st.toPrecision(4))) +
+   (P.queued >= 0 ? ' · #' + (P.queued + 1) + ' is queued for after this run' : '') + '.',
+  'Stage: ' + T[sel] + ' ' + (selId + 1) + (P.infection ? ' (infecting now' + (P.autoRepeat ? ', auto-repeat on' : '') + ')' : ' (not running' + (P.autoRepeat ? ', auto-repeat on' : '') + ')') + ' · next unbeaten stage: ' +
+   (P.maxStage < 60 ? T[Math.floor(P.maxStage / 12)] + ' ' + (P.maxStage % 12 + 1) : 'all beaten') + (P.autoHighest ? ' · auto highest stage on' : '') + '.',
+  'Unity Bonus trial: clear Planets 5 with a Decay reticulum of level ' + bonusLv + ' or less (half your best crafted level ' + format(P.craftMaxLvl) + ') · equipped: ' +
+   (er && er.type === 4 && er.level <= bonusLv ? 'qualifies' : 'does not qualify') + '.'
+ ];
+ el('plNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ tRows('plStatB', RISim.PL_STATS.map((n, i) => { const vL = nl(P.statL[i]), eL = RISim.plagueStatEffL(i, i === 0 ? Math.max(vL, P.maxStage > 0 ? Math.log10(P.maxStage) : -Infinity) : vL, p.minerals?.nodes || []);
+  return { v: [['Max stage', 'Max infected', 'Total infected', 'Max PlP', 'Max PlG', 'Max Universe infected'][i], numText(vL), (i < 2 ? '^' : '×') + numText(eL),
+   RISim.PL_STAT_USE[i] + (i === 2 ? ' (not modelled)' : i === 4 ? '' : i === 5 ? ' (and The Tower challenge unlocks at 20,000)' : '') + (pc.unlocked ? '' : ' · inactive until Plague unlocks')] }; }));
+ const r = data[plKey()]?.plague;
+ const byG = new Map((r?.stages || []).map(s => [s.g, s]));
+ const rows = [];
+ for (let t = 0; t < 5; t++) for (let id = 0; id < 12; id++) {
+  const g = t * 12 + id, s = byG.get(g), beat = P.stages[t][id].beat;
+  const time = !s ? '—' : s.win ? (s.estimate ? 'about ' : '') + timeText(s.time) : s.lose ? 'cannot win (the cure wins after ' + timeText(s.time) + ', peak ' + format(s.peak) + ')' : 'cannot win within a year (peak ' + format(s.peak) + ')';
+  rows.push({ cls: r?.best && r.best.g === g ? 'active' : '', v: [T[t] + ' ' + (id + 1) + (g > P.maxStage ? ' (locked)' : ''), format(RISim.PL_POP[t][id]), format(RISim.PL_IMM[t]), format(RISim.PL_REWARD[t][id]), format(beat),
+   numText(RISim.plagueRewardL(pc, t, id, beat)) + ' PlG', time, s && s.win ? numText(nl(s.farmL)) + ' PlG' : '—'] });
+ }
+ rows.push({ v: ['Universes 1', '1.08e308', format(1e6), '1.08e308', format(P.stages[5][0].beat), '—', !r ? '—' : 'cannot be cleared', '—'] });
+ tRows('plStageB', rows);
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ if (simBusy) {} else if (!r) line('Press "Simulate every stage" to time each stage with the chosen reticulum.');
+ else {
+  const b = r.best;
+  line(b ? 'Best stage to farm: ' + T[b.t] + ' ' + (b.id + 1) + ', cleared in ' + (b.estimate ? 'about ' : '') + timeText(b.time) + ', ' + numText(b.farmL) + ' PlG in the next hour with auto-repeat (' +
+   numText(b.rewardL) + ' PlG for the next clear; each clear divides the next reward by one more).' : 'No stage you can select is won with this reticulum.', 'best');
+  const u = r.universe;
+  line('Universe: ' + (u.lost ? 'the cure ends the run after ' + timeText(u.time) : u.failed ? 'the integration stops after ' + timeText(u.time) : 'still infecting after ' + timeText(u.time)) + ', peak ' + numText(Math.log10(Math.max(1, u.peak))) +
+   ' infected (Max Universe infected multiplies PlP per PlG by ' + numText(RISim.plagueStatEffL(5, Math.log10(Math.max(1, u.peak)))) + ' at that value).');
+ }
+ el('plOut').replaceChildren(...nodes);
+ const lv = P.craftLvl, prev = RISim.erPreview(pc, lv);
+ setText('plCraftInfo', (pc.erOpen ? 'Crafting is unlocked (refine node 104).' : 'Crafting unlocks with refine node 104.') + ' You put PlP into a craft (' + P.flushPct + ' % flush setting); it makes ERP per second = ER upgrade 4 effect × PlP put in. ' +
+  'A level ' + format(lv) + ' reticulum needs ' + numText(RISim.erpNeedL(lv)) + ' ERP (level ' + format(lv + 1) + ': ' + numText(RISim.erpNeedL(lv + 1)) + ')' + (pc.rn110 ? ', less with refine node 111 (not modelled)' : '') +
+  '. Crafted so far up to level ' + format(P.craftMaxLvl) + (P.craftFlushedL > -Infinity ? '; crafting now: ' + numText(P.craftERPL) + ' ERP from ' + numText(P.craftFlushedL) + ' PlP' : '') + '. After each craft there is a cooldown of 1 s of Plague time (' +
+  timeText(1 / 10 ** pc.lsL) + '). Base stats at level ' + format(lv) + ' before type and rarity: spread power ' + format(Number(prev.sp.toPrecision(4))) + ', infectivity ' + format(Number(prev.inf.toPrecision(4))) +
+  ', stealth ' + format(Number(prev.st.toPrecision(4))) + '. Dissolving a reticulum gives its essence as VE.');
+ tRows('plInvB', P.inv.map((e, i) => ({ cls: i === P.equipped ? 'active' : '', v: ['#' + (i + 1), RISim.ER_TYPES[e.type], RISim.ER_RAR[e.rarity], format(e.level), format(Number(e.sp.toPrecision(4))), format(Number(e.inf.toPrecision(4))),
+  format(Number(e.st.toPrecision(4))), format(Number(e.essence.toPrecision(4))), (i === P.equipped ? 'equipped' : i === P.queued ? 'queued' : '') + (e.locked ? ' locked' : '')] })));
+ tRows('plChanceB', [pc.luck, 1, 2, 3, 5, 10, 20, 100].map((l, i) => ({ cls: i === 0 ? 'active' : '', v: [format(Number(l.toPrecision(4))) + (i === 0 ? ' (yours)' : ''), ...RISim.erChances(l).map(x => format(Math.round(x * 10000) / 100) + ' %')] })));
+ tRows('plUpgB', RISim.ER_UPG.map((n, i) => ({ v: [n, format(P.up[i]), format(RISim.ER_UPG_MAX[i]), (i === 4 ? '+' : '×') + format(Number(pc.upEff[i].toPrecision(5)))] })));
+}
+el('plEr').addEventListener('input', () => render());
+el('plRun').onclick = () => withBusy(async () => {
+ const key = plKey(), er = Number(el('plEr').value);
+ const r = await runJob({ kind: 'plague', profile: imported.profile, opts: { er } }, q => setText('plOut', 'Simulating stages · ' + q.done + ' of 60'));
+ (data[key] ||= emptyCase()).plague = r;
  persist();
 });
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
@@ -1581,7 +1682,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1602,7 +1703,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

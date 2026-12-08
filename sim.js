@@ -872,7 +872,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save), tarot: tarotFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save), tarot: tarotFromSave(save), plague: plagueFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1633,6 +1633,7 @@ function simulateAttacks(profile, opts = {}) {
   const zls = (profile.unity && profile.unity.equipped || []).reduce((a, z) => a + (z.level || 0), 0);
   let maxRelic = 0; while (maxRelic < 75 && at.maxLevel >= RELIC_DATA[maxRelic][2] && ((at.relics || [])[maxRelic] || {}).amount > 0) maxRelic++;
   const eh = elemHooks(profile);   // Elements: Earth node 3 powers gold, Wind node 6 multiplies ascension power by relic 1
+  const pgPow = plagueMods(profile).goldPow;   // Plague: gold ^ Max stage stat
   const ap = (owned(17) ? R[17] : 2) * (eh.ascR0 ? R[0] : 1);
   const pc = at.prestigeL || 0;
   const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000, pExp = (pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0) + tm.atkExp;
@@ -1647,7 +1648,7 @@ function simulateAttacks(profile, opts = {}) {
   let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
   while (t < end - 1e-9) {
     t += dt;
-    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow * tm.goldPow); level++; hpL = attackHPL(level); curL = hpL; }
+    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow * tm.goldPow * pgPow); level++; hpL = attackHPL(level); curL = hpL; }
     const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
     let dmgL = NEG;
     for (let i = 0; i < 5; i++) {
@@ -1894,7 +1895,7 @@ function simulateMinerals(profile, opts = {}) {
   const dt = Math.max(1, end / (opts.steps || 20000)), mode = opts.merge || 'manual';
   const upg = [...m0.upg], cnt = new Map();
   let n = 0, vpL = m0.vpL, gainedL = NEG, costL = m0.costL, goldL = opts.goldL ?? (profile.attacks ? profile.attacks.gold : NEG);
-  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL) * elemHooks(profile).goldPow;
+  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL) * elemHooks(profile).goldPow * plagueMods(profile).goldPow;
   let magnets = m0.magnets, mLv = m0.mergeLevel, mExp = m0.mergeExp, best = m0.best, accP = 0, accM = 0, since = m0.mergeProgress || 0;
   let spawns = 0, merges = 0, incomeL = NEG, dirty = true, par = new Map();
   const auto = opts.autoSpawn ?? (K.autoSpawnOK && m0.autoSpawn), margin = auto && !K.freeSpawn ? 1 : 0;
@@ -2443,7 +2444,7 @@ function tarotCalc(p, T) {
   T = tN(T);
   const RN = k => (((p.minerals || {}).nodes) || [])[k] || 0, m = p.minerals || {};
   const achSet = p.achList ? new Set(p.achList) : null, ach = n => achSet ? achSet.has(n) : false;
-  const rl = relicEffects(p.attacks || { relics: [] }, ach), A = artState(T, p);
+  const rl = relicEffects(p.attacks || { relics: [] }, ach), A = artState(T, p), acePow = plagueMods(p).acePow;   // Plague: Ace ^ Max infected stat
   const unl = (s, id) => T.lv[s][id] > 0;
   // challenge rewards: per card, per suit (upgrade 7 of the suit raises it), total
   const done = T.chal.map(cs => cs.map(c => c.done)), nDone = done.map(cs => cs.filter(Boolean).length);
@@ -2487,7 +2488,7 @@ function tarotCalc(p, T) {
         a += extra + L(chalEff[s][id]);
         if (s === 0 && id === 1) a += L(u5(0));
         if (A.on && A.arts[s].tot > 0) a *= A.arts[s].E1;
-        if (id === 0) { ace0 = a; if (A.on) a *= A.arts[s].nerf; }
+        if (id === 0) { a *= acePow; ace0 = a; if (A.on) a *= A.arts[s].nerf; }
       }
       w[id] = a;
     }
@@ -2561,15 +2562,16 @@ let tmLast = null;
 function tarotMods(p) {
   const T = tN(p && p.tarot);
   if (!T || !T.lv || !(T.lv.some(a => a.some(v => v > 0)) || T.chal.some(a => a.some(c => c.done)) || T.art.some(a => a.level > 0) || T.resL.some(r => r > NEG))) return TM0;
-  if (tmLast && tmLast.T === T && tmLast.m === p.minerals && tmLast.e === p.elements && tmLast.a === p.attacks && tmLast.ach === p.achList) return tmLast.mods;
+  if (tmLast && tmLast.T === T && tmLast.m === p.minerals && tmLast.e === p.elements && tmLast.a === p.attacks && tmLast.ach === p.achList && tmLast.pl === p.plague) return tmLast.mods;
   const mods = tarotCalc(p, T).mods;
-  tmLast = { T, m: p.minerals, e: p.elements, a: p.attacks, ach: p.achList, mods };
+  tmLast = { T, m: p.minerals, e: p.elements, a: p.attacks, ach: p.achList, pl: p.plague, mods };
   return mods;
 }
 // LogPow(x, b) = 10^((log10(x+1)+1)^b − 1) − 1, in log10
 const logPowL = (xL, b) => { const y = (lAdd(xL, 0) + 1) ** b - 1; return y > 0 ? lSub(y, 0) : NEG; };
 // H29-H38: game speed bonus (log10) while a tarot challenge runs (s, id) or under the Devil's ShadowSelf debuff; null = unchanged, NaN = depends on Plague
-function tarotGsbL(gL, s, id, lp, debuff) {
+// (H37, Pentacle 12: LogPow with the virus stealth, NaN without Plague data)
+function tarotGsbL(gL, s, id, lp, debuff, stealth = NaN) {
   const ll = v => L(lAdd(v, 0));
   if (debuff) gL *= .66666;
   if (s === 0 && (id === 1 || id === 8)) return ll(ll(gL));
@@ -2579,7 +2581,7 @@ function tarotGsbL(gL, s, id, lp, debuff) {
   const lpow = b => Math.max(-2, logPowL(gL, b));
   if (s === 1 && id === 9) return lpow(lp[1]);
   if (s === 2 && id === 9) return lpow(lp[2]);
-  if (s === 2 && id === 11) return NaN;
+  if (s === 2 && id === 11) return Number.isFinite(stealth) ? lpow(stealth) : NaN;
   if (s === 4 && id === 11) return lpow((lp[0] + lp[1] + lp[2] + lp[3]) / 4);
   return debuff ? gL : null;
 }
@@ -2597,6 +2599,7 @@ function goldMult(p, T) {
   if (RN(111)) g *= Math.PI;
   if (T.upg[2][9] > 0) g *= 1.25 ** T.upg[2][9];
   if (unityLayer(p).group('B')) g *= 10;
+  const pm = plagueMods(p); if (pm.on) g *= 10 ** pm.goldenL;   // Plague: Max PlP stat
   return g;
 }
 // Everything the Tarot tab shows: card effects, resources per second, upgrades, artifacts with the best Flush interval, challenges
@@ -2618,7 +2621,7 @@ function tarotState(p, T) {
   const lp = C.A.arts.map(a => C.A.on ? a.lp : 0);
   const unlockedChal = (RN(88) > 0 && SPECIALS.every((_, t) => (((p.minerals || {}).sacri || [])[t] || 0) >= 27)) || T.singularity >= 1;
   const chal = T.chal.map((cs, s) => cs.map((c, id) => ({ ...c, goalL: CHAL_GOAL[s][id], reward: s < 4 ? REG_REWARD[id][s] : ARCAN_REWARD[id],
-    soon: s === 4 && id >= 20, locked: id > C.nDone[s] || (s === 4 && id === 19 && !RN(194)), gsbL: tarotGsbL(gsbL, s, id, lp, false) })));
+    soon: s === 4 && id >= 20, locked: id > C.nDone[s] || (s === 4 && id === 19 && !RN(194)), gsbL: tarotGsbL(gsbL, s, id, lp, false, plagueMods(p).stealth) })));
   return { ...C, T, unlocked: RN(69) > 0, upgOpen: (p.achList || []).includes(390), chalOpen: unlockedChal, artOpen: C.A.on, lsbL, lsL, lsArtL, lsPow, artPow, mlsbL, rateL,
     upgs, flush, goldNow, passiveGold, gsbL, debuffGsbL: T.debuff === 1 ? tarotGsbL(gsbL, -1, -1, lp, true) : null, chal, dustBonus: 1.2 ** C.totalDone,
     chanceOldNow: T.lv.slice(0, 4).map(a => chanceOld(leadRun(a))) };
@@ -2743,11 +2746,264 @@ function planTarot(profile, opts = {}, onProgress) {
 }
 function tarotReport(profile, opts = {}, onProgress) { return { plan: planTarot(profile, opts, onProgress) }; }
 
+// ---------------------------------------------------------------- Plague
+const PL_TYPES = ['Houses', 'Towns', 'Islands', 'Countries', 'Planets', 'Universes'];
+const PL_IMM = [1, 2, 4, 10, 160, 1e6];
+const PL_POP = [[5, 7, 10, 12, 16, 20, 25, 40, 60, 100, 220, 400], [80, 92, 360, 800, 1200, 2000, 2500, 3200, 4500, 7000, 10000, 24000],
+  [120, 150, 500, 1250, 3000, 5000, 11000, 25000, 42000, 67000, 100000, 125000],
+  [860, 38300, 390000, 3.8e6, 1.14e7, 1.85e7, 4.1e7, 67676767, 69696969, 143676961, 342420067, 1413121110],
+  [7e6, 4.5e7, 6e8, 2.8e9, 8.3e9, 1.15e10, 1.62e10, 2.25e10, 3.8e10, 6.1e10, 2.45e11, 7e11], [1.08e308]];
+const PL_REWARD = [[1, 2, 4, 5, 8, 12, 16, 40, 75, 160, 420, 1000], [300, 450, 2500, 7200, 12000, 16000, 21000, 28000, 36000, 50000, 70000, 200000],
+  [2500, 3500, 8000, 35000, 80000, 140000, 300000, 640000, 900000, 1.2e6, 1.8e6, 2.5e6], [1.5e5, 8e6, 7e7, 5e8, 1.4e9, 2.5e9, 5.5e9, 8.5e9, 1e10, 1.6e10, 4e10, 2e11],
+  [8e11, 3e12, 8e12, 7e13, 2e14, 4e14, 1e15, 3e15, 7e15, 1e16, 2e16, 3e16], [1.08e308]];
+const PL_STATS = ['MaxStage', 'MaxInfected', 'TotalInfected', 'MaxPlP', 'MaxPlG', 'UniInfected'];
+const PL_STAT_USE = ['attack gold ^', 'Ace (first effect) of every Tarot suit ^', 'Black gem effect ×', 'golden resources per Flush ×', 'none known', 'PlP per PlG ×'];
+const ER_TYPES = ['Outbreak', 'Virulent', 'Latent', 'Strain', 'Decay'], ER_RAR = ['F', 'D', 'C', 'B', 'A', 'S'];
+const ER_UPG = ['Spread power', 'Infectivity', 'Stealth', 'ERP per second', 'Dissolve efficiency', 'Crafting luck', 'ViP per VE'];
+const ER_UPG_MAX = [9900, 9500, 9500, 7996, 9990, 9900, 9998];
+const ER_UPG_WIKI = [.025, .02, .02, .0025, .2, .01, .05];   // wiki effect per level (not decompiled)
+function plagueFromSave(save) {
+  const P = save.plague || {}, gs = P.globalStages || {}, sg = save.singularity || {};
+  const reached = (a, i) => !!(((sg[a] || [])[i]) || {}).reached, n = x => { const v = Number(x); return Number.isFinite(v) ? v : num0(x); };   // exact for plain numbers
+  const er = e => ({ type: Math.max(0, enumIdx(e.type, ER_TYPES)), rarity: Math.max(0, enumIdx(e.rarity, ER_RAR)), level: n(e.level), locked: !!e.locked,
+    sp: n(e.spreadPower), inf: n(e.infectivity), st: n(e.stealth), essence: n(e.essence) });
+  const eq = Number((P.virus || {}).equipedId);
+  return {
+    PlGL: bigL(P.PlG), PlPL: bigL(P.PlP), VEL: bigL(P.VE), ViPL: bigL(P.ViP), infection: !!P.infection, autoRepeat: !!P.autoRepeat, autoHighest: !!P.autoHighestStage,
+    maxStage: num0(P.maxStage), selType: Math.max(0, enumIdx(P.selectedStageType, PL_TYPES)), queued: Number(P.queuedId ?? -1), cureL: bigL(P.cureProgValue),
+    statL: PL_STATS.map(k => bigL(((P.plagueStats || {})[k] || {}).value)),
+    equipped: Number.isFinite(eq) ? eq : -1, inv: (P.endoInventory || []).filter(Boolean).map(er),
+    up: Array.from({ length: 7 }, (_, i) => num0(((P.endoUpgrades || [])[i] || {}).level)),
+    craftLvl: num0(P.craftLvl), craftMaxLvl: num0(P.craftMaxLvl), craftERPL: bigL(P.craftERP), craftFlushedL: bigL(P.craftPlPFlushed), craftCd: num0(P.craftCooldown), flushPct: Number(P.flushCraftAmo) || 0,
+    stages: PL_TYPES.map((k, t) => PL_POP[t].map((_, id) => { const s = ((gs[k] || {}).stages || [])[id] || {}; return { infected: num0(s.infected), beat: num0(s.beatTimes), peak: num0(s.infectedPeak) }; })),
+    selected: PL_TYPES.map(k => Number((gs[k] || {}).selectedId) || 0), sing2: reached('singMilestonesSingularity', 2), atoms4: reached('singMilestonesAtoms', 4)
+  };
+}
+const plN = P => ({ ...P, PlGL: P.PlGL ?? NEG, PlPL: P.PlPL ?? NEG, VEL: P.VEL ?? NEG, ViPL: P.ViPL ?? NEG, cureL: P.cureL ?? NEG, craftERPL: P.craftERPL ?? NEG,
+  craftFlushedL: P.craftFlushedL ?? NEG, statL: P.statL.map(v => v ?? NEG) });   // log10 values come back as null from localStorage
+// one plague stat effect (log10) from its value (log10); refine node 118 powers Max PlP ^1.25 (node 115 on stats 1 and 2: value not known)
+function plagueStatEffL(i, vL, N = []) {
+  const Lv = lAdd(vL, 0);
+  switch (i) {
+    case 0: return L(1 + .01 * 10 ** vL);
+    case 1: return L(1 + .01 * Lv);
+    case 2: return L(1 + .05 * Lv) + .25 * Lv;
+    case 3: return (2.5 * L(1 + .004 * Lv * Lv) + Lv * L(1.025)) * (N[118] > 0 ? 1.25 : 1);
+    case 4: return L(1 + .003 * Lv * 10 ** (.025 * Lv) / 25);
+    default: return Lv > 0 ? lAdd(0, 2 * L(Lv) + Lv * L(1.15 + Lv / 75)) : 0;
+  }
+}
+const PM0 = { on: false, goldPow: 1, acePow: 1, blackL: 0, goldenL: 0, stealth: NaN };
+// what the other stages read from Plague: neutral (PM0) until refine node 103 (index 102) opens it
+function plagueMods(p) {
+  const P = p && p.plague, N = ((p && p.minerals) || {}).nodes || [];
+  if (!P || !P.statL) return PM0;
+  const stealth = plagueVirus(P).st;
+  if (!(N[102] > 0)) return { ...PM0, stealth };
+  const vL = P.statL.map((v, i) => i === 0 ? Math.max(v ?? NEG, P.maxStage > 0 ? L(P.maxStage) : NEG) : v ?? NEG), e = vL.map((v, i) => plagueStatEffL(i, v, N));
+  return { on: true, goldPow: 10 ** e[0], acePow: 10 ** e[1], blackL: e[2], goldenL: e[3], uniL: e[5], stealth, vL, effL: e };
+}
+// the equipped (or chosen) ER's stats as the virus uses them; no ER: 0.01 each
+function plagueVirus(P, idx) {
+  const i = idx ?? P.equipped, e = (P.inv || [])[i];
+  return e ? { sp: e.sp, inf: e.inf, st: e.st, er: e, idx: i } : { sp: .01, inf: .01, st: .01, er: null, idx: -1 };
+}
+// everything outside the stages: local speed, PlP per PlG, cure requirement factors, crafting
+function plagueCore(p) {
+  const P = plN(p.plague), N = (p.minerals || {}).nodes || [], RN = k => N[k] || 0;
+  const achSet = p.achList ? new Set(p.achList) : null, rl = relicEffects(p.attacks || { relics: [] }, k => achSet ? achSet.has(k) : false);
+  const T = p.tarot ? tN(p.tarot) : null, ts = T ? tarotState(p, T) : null, A = T ? artState(T, p) : null;
+  const part = (s, i) => A && A.on && A.arts[s].unl[i] ? A.arts[s].pe[i] : 1;
+  const lsL = L(p.gameSpeed || 1) + .05 * (ts ? ts.lsbL : 0);
+  const pm = plagueMods(p), e5 = pm.on ? pm.effL[5] : 0;
+  const ppg = [['base', L(.25)], ['Occipital Bone (Wand artifact part 11)', L(part(1, 10))], ['relic 61', rl.owned(60) ? L(1 + .04 * rl.x(60) * 1.01 ** rl.x(60)) : 0],
+    ['refine node 109', RN(108) ? 1 : 0], ['Max Universe infected stat', e5 > 0 ? e5 : 0]].filter(([, v], i) => i === 0 || v !== 0);
+  let ppgL = ppg.reduce((a, [, v]) => a + v, 0);
+  if (RN(153)) ppgL *= 1.5;
+  const cureMul = (RN(114) ? 1.2 ** RN(114) : 1) * (rl.owned(67) ? 1 + .2 * rl.x(67) : 1);
+  const upEff = P.up.map((lv, i) => 1 + ER_UPG_WIKI[i] * lv);
+  const luck = upEff[5];
+  const plpRateL = P.PlGL === NEG ? NEG : P.PlGL + ppgL + lsL, vipRateL = P.VEL === NEG ? NEG : P.VEL + L(upEff[6]) + lsL;
+  const v = plagueVirus(P);
+  const r61 = rl.owned(61) ? (1 + .1 * rl.x(61)) * (rl.owned(65) ? 1 + .6 * rl.x(65) : 1) : 1, spMul = part(0, 7) * r61 * (RN(113) ? 1.25 : 1);
+  return { P, unlocked: RN(102) > 0, erOpen: RN(103) > 0, lsL, ppg, ppgL, plpRateL, vipRateL, cureMul, upEff, luck, virus: v, pm, spMul, rewardMul: RN(122) ? 10 : 1, rewardPow: RN(123) ? 1.05 : 1,
+    noDivide: RN(120) > 0 && P.sing2, rn110: RN(110), rn115: RN(115) > 0, rn116: RN(116) > 0 };
+}
+// PlG for clearing a stage that has been beaten `beat` times (log10)
+function plagueRewardL(pc, t, id, beat) {
+  const r = (L(PL_REWARD[t][id]) + L(pc.rewardMul)) * pc.rewardPow;
+  return pc.noDivide ? r : r - L(1 + beat);
+}
+const plCureMax = (pop, mul) => Math.round(Math.round(1e8 / pop ** .0125) * mul);
+const plNerf = (c, max) => { const q = c / max; return q < 1 ? 0 : Math.min(c, (q - 1) ** 2 * 100 * (q >= 10 ? 1.4 ** (q - 10) : 1)); };
+const plCureRate = (h, I, uni) => uni ? (1e9 + I ** .88) / 1000 : h / 1000 - I ** .9 / 5000;
+// One run of a standard stage (types 0-4) from 1 infected, frame by frame at `fps` like the game: each frame's plague time is split into
+// sub-steps of 0.01, doubling (×1.1 from 1 on), the spread is re-evaluated after each, people are infected in whole numbers and the cure
+// (Islands on) grows and decays per sub-step. While nothing changes for many frames they are skipped in one go (same result). After
+// `budget` loop rounds the rest is integrated in plague time (RK4, whole people, estimate). Returns {win, lose, time (real s), peak, estimate}.
+function simulatePlagueStage(pc, t, id, opts = {}) {
+  const v = opts.virus || pc.virus, pop = PL_POP[t][id], imm = PL_IMM[t], cure = t >= 2, fps = opts.fps || 60;
+  const el = 10 ** pc.lsL / fps, maxT = opts.maxTime || 3.15e7, cureMax = plCureMax(pop, pc.cureMul);
+  const base = I => I <= 0 ? 0 : v.sp * I ** v.inf * Math.max(0, (pop - I) / pop) ** (1 - v.st) / imm;
+  let I = 1, prog = 0, c = 0, peak = 1, frames = 0, rounds = 0, spread = base(1);
+  const apply = () => {
+    if (prog >= 1) { const f = Math.floor(prog); I += Math.min(f, pop - I); prog -= f; }
+    if (prog < 0) { const k = Math.ceil(-prog); I -= Math.min(k, I); prog += k; }
+    if (I > peak) peak = I;
+  };
+  const upd = () => { apply(); spread = base(I) - plNerf(c, cureMax); };
+  const cureUpd = g => { if (!cure) return; const r = plCureRate(pop - I, I, false); c += r * g; if (r < 0) c *= .999 ** (g * L(1 - r)); if (c < 0) c = 0; };
+  const steps = sign => { const out = []; let e = el, s = .01, i = 0; while (s < e && i < 256) { i++; out.push(s); e -= s; s *= (s < 1 || sign) ? 2 : 1.1; } out.push(e); return out; };
+  const sub = steps(false);
+  const done = () => pop - I <= 0 ? 'win' : I <= 0 ? 'lose' : null;
+  const budget = opts.budget || 2e5;
+  while (rounds++ < budget) {
+    const time = frames / fps;
+    if (time >= maxT) return { win: false, lose: false, time: maxT, peak, estimate: false, capped: true };
+    // skip frames that infect nobody and leave the cure short of its requirement
+    if (spread > 0 && plNerf(c, cureMax) === 0) {
+      let n = Math.floor((1 - prog) / (spread * el)) - 1;
+      const r = cure ? plCureRate(pop - I, I, false) : 0;
+      if (cure && r > 0) n = Math.min(n, Math.floor((cureMax - c) / (r * el)) - 1);
+      n = Math.min(n, Math.ceil((maxT - time) * fps));
+      if (n >= 2) {
+        prog += n * spread * el; frames += n;
+        if (cure && r > 0) c += n * r * el;
+        else if (cure && r < 0) { let a = 1, b = 0; for (const g of sub) { const d = .999 ** (g * L(1 - r)); b = (b + r * g) * d; a *= d; } c = a === 1 ? Math.max(0, c + n * b) : Math.max(0, a ** n * c + b * (1 - a ** n) / (1 - a)); }
+        continue;
+      }
+    }
+    // one exact frame
+    let e = el, s = .01, i = 0;
+    while (s < e && i < 256) { i++; prog += spread * s; upd(); cureUpd(s); e -= s; s *= (s < 1 || spread < 0) ? 2 : 1.1; }
+    prog += spread * e; upd(); cureUpd(e);
+    frames++;
+    const d = done();
+    if (d) return { win: d === 'win', lose: d === 'lose', time: frames / fps, peak, estimate: false };
+  }
+  // continuous continuation (RK4 in plague time) up to the time cap
+  let y = I + prog, tp = frames / fps * 10 ** pc.lsL;
+  const tMax = maxT * 10 ** pc.lsL;
+  const f = (yy, cc) => { const Iy = Math.min(Math.max(Math.floor(yy), 0), pop), dy = base(Iy) - plNerf(cc, cureMax);   // whole people, as in the game
+    if (!cure) return [dy, 0]; const r = plCureRate(pop - Iy, Iy, false); return [dy, r + (r < 0 ? cc * Math.log(.999) * L(1 - r) : 0)]; };
+  for (let k = 0; k < 1e5 && tp < tMax; k++) {
+    const [dy, dc] = f(y, c);
+    let h = tMax - tp;
+    if (dy !== 0) h = Math.min(h, .02 * Math.max(1, Math.min(y, pop - y)) / Math.abs(dy));
+    // the cure only limits the step once it slows the spread, or while it grows towards its requirement
+    if (c >= cureMax && dc !== 0) h = Math.min(h, .02 * Math.max(1, c) / Math.abs(dc));
+    else if (dc > 0) h = Math.min(h, Math.max(1e-6, (cureMax - c) / dc * 1.0001));
+    if (cure && c > 0) { const r = plCureRate(pop - Math.floor(y), Math.floor(y), false); if (r < 0) h = Math.min(h, .5 / (-Math.log(.999) * L(1 - r))); }   // keeps the decay stable
+    const [a2, b2] = f(y + h / 2 * dy, c + h / 2 * dc), [a3, b3] = f(y + h / 2 * a2, c + h / 2 * b2), [a4, b4] = f(y + h * a3, c + h * b3);
+    y += h / 6 * (dy + 2 * a2 + 2 * a3 + a4); c = Math.max(0, c + h / 6 * (dc + 2 * b2 + 2 * b3 + b4)); tp += h;
+    if (y > peak) peak = Math.min(pop, Math.floor(y));
+    if (y >= pop) return { win: true, lose: false, time: tp / 10 ** pc.lsL, peak: pop, estimate: true };
+    if (y < 1) return { win: false, lose: true, time: tp / 10 ** pc.lsL, peak, estimate: true };
+  }
+  return { win: false, lose: false, time: maxT, peak, estimate: true, capped: true };
+}
+// The Universe stage: the game's adaptive Bogacki-Shampine 3(2) integration, frame by frame, until the infection dies out or `horizon`
+// real seconds pass. Clearing it is out of reach (1.08e308 people); what counts is the peak, the Max Universe infected stat.
+function simulateUniverse(pc, opts = {}) {
+  const v = opts.virus || pc.virus, pop = PL_POP[5][0], imm = 1e6, fps = opts.fps || 60, el = 10 ** pc.lsL / fps, horizon = opts.horizon || 3600;
+  const cureMax = plCureMax(pop, pc.cureMul), tol = 1e-5;
+  const cl = y => Math.min(Math.max(y, 0), pop);
+  const F = s => { const I = cl(s.y), pk = Math.max(s.peak, I);
+    return [v.sp * I ** v.inf * (1e30 / (pk * pk + 1e30)) ** (1 - v.st) / imm - plNerf(s.c, cureMax), (1e9 + I ** .88) / 1000]; };
+  const trial = (s0, y, c) => ({ y: cl(y), peak: Math.max(s0.peak, cl(y)), c: Math.max(0, c) });
+  let s = { y: 1, peak: 1, c: 0 }, hs = 0, frames = 0, fails = 0;
+  while (frames < horizon * fps) {
+    let rem = el;
+    while (rem > 0 && Math.floor(s.y) > 0) {
+      const k1 = F(s);
+      let h = hs > 0 ? Math.min(rem, hs) : rem;
+      if (k1[0] !== 0) h = Math.min(h, .75 * Math.max(1, s.y) / Math.abs(k1[0]));
+      if (k1[1] > 0) h = Math.min(h, .75 * Math.max(1, s.c) / k1[1]);
+      const s2 = trial(s, s.y + h / 2 * k1[0], s.c + h / 2 * k1[1]), k2 = F(s2);
+      const s3 = trial(s, s.y + 3 * h / 4 * k2[0], s.c + 3 * h / 4 * k2[1]), k3 = F(s3);
+      const s4 = trial(s, s.y + h * (2 / 9 * k1[0] + k2[0] / 3 + 4 / 9 * k3[0]), s.c + h * (2 / 9 * k1[1] + k2[1] / 3 + 4 / 9 * k3[1])), k4 = F(s4);
+      const zy = s.y + h * (7 / 24 * k1[0] + k2[0] / 4 + k3[0] / 3 + k4[0] / 8), zc = s.c + h * (7 / 24 * k1[1] + k2[1] / 4 + k3[1] / 3 + k4[1] / 8);
+      const err = Math.max(Math.abs(s4.y - zy) / Math.max(.001, tol * Math.max(Math.abs(s.y), Math.abs(s4.y))), Math.abs(s4.c - zc) / Math.max(.001, tol * Math.max(s.c, s4.c)));
+      if (!(h > 0) || !Number.isFinite(h) || !Number.isFinite(err)) { hs = .1 * h; if (++fails > 31) return { lost: false, failed: true, peak: s.peak, time: frames / fps }; continue; }
+      hs = err <= 0 ? 5 * h : h * Math.min(5, Math.max(.1, .9 / err ** (1 / 3)));
+      if (err > 1) { if (++fails > 31) return { lost: false, failed: true, peak: s.peak, time: frames / fps }; continue; }
+      fails = 0;
+      if (k1[0] > 0 && k4[0] < 0) s4.peak = Math.max(s4.peak, Math.min(pop, plPeakWithin(s.y, s4.y, h * k1[0], h * k4[0])));
+      s = { y: s4.y, peak: Math.max(s4.peak, Math.floor(s4.y)), c: s4.c };
+      rem = Math.max(0, rem - h);
+    }
+    frames++;
+    if (Math.floor(s.y) <= 0) return { lost: true, peak: s.peak, time: frames / fps };
+  }
+  return { lost: false, peak: s.peak, time: horizon, infected: Math.floor(s.y) };
+}
+// peak of the cubic Hermite through (0, a, slope sa) and (1, b, slope sb)
+function plPeakWithin(a, b, sa, sb) {
+  const A = sa + sb - 2 * (b - a), B = 3 * (b - a) - 2 * sa - sb, n = Math.max(Math.abs(3 * A), Math.abs(2 * B), Math.abs(sa)) || 1;
+  const g = t => (sa + 2 * B * t + 3 * A * t * t) / n;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2; if (g(m) > 0) lo = m; else hi = m; }
+  const t = (lo + hi) / 2;
+  return a + t * (sa + t * (B + t * A));
+}
+// rarity chances of a crafted ER at crafting luck l (F, D, C, B, A, S)
+function erChances(luck) {
+  const l = Math.max(1, luck);
+  let w;
+  if (l < 2) w = [.05 * (2 - l), .75 * 2 ** (l - 1), .16 * 2.5 ** (l - 1), .03 * 3 ** (l - 1), .009 * 2 ** (l - 1), .001 * 2 ** (l - 1)];
+  else if (l < 3) w = [0, .75 * (3 - l), .32 * 2 ** (l - 2), .075 * 4 ** (l - 2), .027 * 2.96296 ** (l - 2), .002 * 2.5 ** (l - 2)];
+  else if (l < 4) w = [0, 0, .64, .3 * 3 ** (l - 3), .08 * 2 ** (l - 3), .005 * 2 ** (l - 3)];
+  else if (l < 5) w = [0, 0, .64 * .5 ** (l - 4), .9, .16 * 2.5 ** (l - 4), .01 * 2 ** (l - 4)];
+  else if (l < 6) w = [0, 0, .32 * .5 ** (l - 5), .9 * (2 / 3) ** (l - 5), .4 * 1.5 ** (l - 5), .02 * 2 ** (l - 5)];
+  else if (l < 7) w = [0, 0, .16 * .625 ** (l - 6), .6 * .75 ** (l - 6), .6 * 1.25 ** (l - 6), .04 * 1.25 ** (l - 6)];
+  else if (l < 8) w = [0, 0, .1 * .5 ** (l - 7), .45 * (2 / 3) ** (l - 7), .75 * 1.0666667 ** (l - 7), .05 * 1.6 ** (l - 7)];
+  else if (l < 9) w = [0, 0, .05 * .4 ** (l - 8), .3 * (2 / 3) ** (l - 8), .8, .08 * 1.25 ** (l - 8)];
+  else if (l < 10) w = [0, 0, .02 * .5 ** (l - 9), .2 * .25 ** (l - 9), .8, .1 * 2 ** (l - 9)];
+  else if (l < 20) w = [0, 0, .01 * (20 - l) / 10, .05 * .2 ** ((l - 10) / 10), .8 * .75 ** ((l - 10) / 10), .2 * 2 ** ((l - 10) / 10)];
+  else if (l < 100) w = [0, 0, 0, .01 * (100 - l) / 80, .6 * .8333 ** ((l - 20) / 80), .4 * 1.25 ** ((l - 20) / 80)];
+  else if (l < 65536) w = [0, 0, 0, 0, .5 * .9999 ** (l - 100), .5 * 1.0001 ** (l - 100)];
+  else w = [0, 0, 0, 0, 0, 1];
+  const s = w.reduce((a, b) => a + b, 0);
+  return w.map(x => x / s);
+}
+// log10 ERP needed to craft an ER at level lv (refine node 111 and the epsilon tree not included)
+function erpNeedL(lv) { let e = 2 + lv ** .96 * L(1.5 + .08 * lv); if (lv >= 200) e *= 1 + .025 * (lv - 199); return e; }
+// base stats of an ER at level lv before its type and rarity (those are not decompiled); ER upgrade effects from the wiki
+function erPreview(pc, lv) {
+  const soft = v => { if (v > .3) v = .3 * (v / .3) ** .67; if (v > .5) v = .5 * (v / .5) ** .25; if (v > .8) v = .8 * (v / .8) ** .04; return v; };
+  const q = u => { const x = .1 + lv * u * .01; return soft(x / (.9 + x)); };
+  return { sp: (2 + lv) ** 1.6 * 1.1 ** lv / 75 * pc.upEff[0] * pc.spMul, inf: q(pc.upEff[1]), st: q(pc.upEff[2]) };
+}
+// PlG from auto-repeating one stage for `secs` real seconds (clear time `time`), starting at `beat` clears (log10)
+function plagueFarmL(pc, t, id, beat, time, secs = 3600) {
+  if (!(time > 0)) return NEG;
+  if (time >= secs) return plagueRewardL(pc, t, id, beat) + L(secs / time);
+  const n = Math.floor(secs / time), r = plagueRewardL(pc, t, id, 0);
+  if (pc.noDivide) return r + L(n);
+  let s = 0; for (let k = 0; k < Math.min(n, 1e6); k++) s += 1 / (1 + beat + k);
+  if (n > 1e6) s += Math.log((1 + beat + n) / (1 + beat + 1e6));
+  return r + L(s);
+}
+// The Plague tab: every stage with the chosen ER (default: equipped), the best stage to farm and the Universe run
+function plagueReport(profile, opts = {}, onProgress) {
+  const pc = plagueCore(profile), P = pc.P, v = plagueVirus(P, opts.er), sv = { ...pc, virus: v };
+  const stages = [];
+  for (let t = 0; t < 5; t++) for (let id = 0; id < 12; id++) {
+    const g = t * 12 + id, beat = P.stages[t][id].beat;
+    const r = simulatePlagueStage(sv, t, id, { maxTime: opts.maxTime });
+    stages.push({ t, id, g, beat, open: g <= P.maxStage, ...r, rewardL: plagueRewardL(pc, t, id, beat), farmL: r.win ? plagueFarmL(pc, t, id, beat, r.time) : NEG });
+    if (onProgress) onProgress({ done: stages.length });
+  }
+  const best = stages.filter(s => s.open && s.win).sort((a, b) => b.farmL - a.farmL)[0] || null;
+  return { stages, best, universe: simulateUniverse(sv, { horizon: opts.horizon || 3600 }), er: v.idx };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
+const api = { plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
+  PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
   SUITS, SUIT_RES, SUIT_ELEM, CARD_NAMES, ARCANA, CARD_E2, CARD_USE, ARC_USE, REG_REWARD, ARCAN_REWARD, CHAL_GOAL, CHAL_METRIC, CHAL_RARITY, ART_MAX, ART_TH, ART_NAMES, ART_USE, UPG_N, UPG_INFO, DEVIL_DEBUFFS, TM0,
   elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2756,7 +3012,9 @@ root.RISim = api;
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'dilation') {
+    if (kind === 'plague') {
+      root.postMessage({ id, result: plagueReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tarot') {
       root.postMessage({ id, result: tarotReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
