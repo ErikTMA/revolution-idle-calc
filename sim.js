@@ -1164,9 +1164,20 @@ function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress, respe
   const plan = planPurchases(profile.animals, apBudget, base.rp, base.value, valueWith, describe, onProgress);
   let animals = [...profile.animals, ...plan.map(x => x.id)], cur = plan.length ? plan[plan.length - 1].value : base.value, rp = base.rp;
   // respec: refund every animal and rebuild from Cat with all AP ever earned plus the extra budget
+  // Every animal is a pure bonus, so owning more never hurts: a respec can only help when the AP you have cannot reach the
+  // rest of the grid without it. Skipped when the add-on budget already covers every animal you lack.
   let respec = null;
-  if (respecBudget) {
+  const missingAP = ANIMALS.filter(a => !owned.has(a[0])).reduce((x, a) => x + a[2], 0);
+  if (respecBudget && missingAP > apBudget) {
     const steps = planPurchases([], respecBudget, base.rp, -Infinity, valueWith, describe, q => onProgress && onProgress({ ...q, stage: 'respec' }));
+    // spend what is left on any other animal (cheapest first): it never lowers the result
+    let left = respecBudget - steps.reduce((x, y) => x + y.cost, 0);
+    for (let added = true; added;) {
+      added = false;
+      const own = new Set(steps.map(x => x.id));
+      const a = ANIMALS.filter(z => !own.has(z[0]) && animalUnlocked(own, z[0]) && z[2] <= left).sort((x, y) => x[2] - y[2])[0];
+      if (a) { left -= a[2]; steps.push({ id: a[0], name: a[1], cost: a[2], filler: true }); added = true; }
+    }
     const set = steps.map(x => x.id);
     const o = optimizeRP({ ...gp, animals: set }, s, 150);
     const best = o.value > (steps.length ? steps[steps.length - 1].value : -Infinity) ? o.rp : base.rp;
@@ -1175,7 +1186,8 @@ function adviseAnimals(profile, settings = {}, goal, apBudget, onProgress, respe
   let planRP = rp;
   if (plan.length) { const o = optimizeRP({ ...gp, animals }, s, 150); if (o.value > cur) { cur = o.value; planRP = o.rp; } }
   return { base: { rp: base.rp, value: base.value, ...describe(valueWith(profile.animals, base.rp)) }, singles: scored, plan, planValue: cur, planRP,
-    planResult: describe(valueWith(animals, planRP)), budget: apBudget, respec };
+    planResult: describe(valueWith(animals, planRP)), budget: apBudget, ownsAll: missingAP === 0,
+    respec: respec && respec.value > cur + 1e-9 ? respec : null, respecWorse: respec && !(respec.value > cur + 1e-9) ? respec : null, respecNeedless: !!respecBudget && missingAP <= apBudget };
 }
 
 // ---------------------------------------------------------------- laboratory

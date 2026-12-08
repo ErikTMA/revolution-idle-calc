@@ -70,10 +70,13 @@ await page.click('#animalAdvise');
 await page.waitForFunction(() => /Now:/.test(document.getElementById('animalOut').textContent), null, { timeout: 420000 });
 console.log('   ', (await text('#animalOut')).slice(0, 240));
 check(/buy Frog/.test(await text('#animalOut')), 'recommends Frog for EP farming without a respec');
-check(/If you respec/.test(await text('#animalOut')), 'respec plan shown');
-await page.selectOption('#animalView', 'respec');
-check(await page.locator('#animalGrid .plan').count() > 0, 'grid shows the respec plan');
-check(await page.locator('#animalGrid .drop').count() > 0, 'grid marks animals a respec drops');
+const respecShown = /If you respec/.test(await text('#animalOut'));
+check(respecShown || /A respec (would not|cannot) help/.test(await text('#animalOut')), 'respec verdict shown');
+if (respecShown) {
+ await page.selectOption('#animalView', 'respec');
+ check(await page.locator('#animalGrid .plan').count() > 0, 'grid shows the respec plan');
+ check(await page.locator('#animalGrid .drop').count() > 0, 'grid marks animals a respec drops');
+}
 await page.selectOption('#animalView', 'own');
 await openTab('lab');
 check(/next RP in/.test(await text('#labNow')) && /Best use of/.test(await text('#labNow')), 'Lab status and best purchase');

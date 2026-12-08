@@ -992,14 +992,17 @@ function renderAnimals() {
  line('Now: ' + goalText(res.base) + ' with ' + buildText(res.base.rp) + '.');
  if (res.plan.length) {
   line('Without a respec: buy ' + res.plan.map(x => x.name + ' (' + x.cost + ' AP)' + (x.opens ? ' to open ' + x.opens : '')).join(', then ') + ' → ' + goalText(res.planResult) + ' with RP ' + buildText(res.planRP) + '.', 'best');
- } else line('Without a respec, no animal within ' + res.budget + ' AP improves this goal.', 'best');
+ } else line(res.ownsAll ? 'You own every animal, so there is nothing left to buy.' : 'Without a respec, no animal within ' + res.budget + ' AP improves this goal.', 'best');
+ if (res.respecNeedless) line(res.ownsAll ? 'A respec cannot help: every animal only adds a bonus, the order they were bought in does not matter, and you already own them all.' :
+  'A respec cannot help: every animal only adds a bonus and your AP already covers every animal you lack.');
+ else if (res.respecWorse) line('A respec would not help: the best rebuild found (' + goalText(res.respecWorse.result) + ') is no better than keeping your animals.');
  if (res.respec) {
   const r2 = res.respec;
   const kept = r2.steps.filter(x => p.animals.includes(x.id)).length, dropped = p.animals.filter(id => !r2.steps.some(x => x.id === id));
   line('If you respec (refund all ' + format(r2.budget) + ' AP and rebuild): ' + goalText(r2.result) + ' with RP ' + buildText(r2.rp) + ', using ' + r2.cost + ' AP on ' + r2.steps.length +
    ' animals (' + kept + ' of yours kept, ' + dropped.length + ' dropped). A respec costs one Eternity; animal milestones count the most animals you ever owned, so they stay.', 'best');
   const ol = document.createElement('ol');
-  for (const x of r2.steps) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP)' + (x.opens ? ', opens ' + x.opens : '') + ' → ' + goalText(x); ol.append(li); }
+  for (const x of r2.steps) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP)' + (x.opens ? ', opens ' + x.opens : '') + (x.filler ? ' (leftover AP)' : ' → ' + goalText(x)); ol.append(li); }
   const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = 'Respec purchase order'; det.append(sm, ol); nodes.push(det);
  }
  if (res.singles.length) {
