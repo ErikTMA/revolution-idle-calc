@@ -25,7 +25,7 @@ speed) and **About**.
   fastest build" searches RP splits by simulated time to clear (coarse grid, probes, then pairwise transfers down
   to 1 RP). Validation so far: simulating a real player's ordinary Eternity reproduced IP, Infinities, generator
   power and stardust within 0.3% and score within 4%, and a predicted clear of an uncleared challenge (EC6 D3)
-  succeeded in the game. Assumes 60 fps and the chosen game speed; Dilation and EC10 follow the game's formulas but are not yet checked against a Dilated save; Unity-era systems are not modelled.
+  succeeded in the game. Assumes 60 fps and the chosen game speed; Dilation and EC10 follow the game's formulas but are not yet checked against a Dilated save; the later stages (Unity with zodiacs, planets and trials; Attacks and relics; Minerals; Elements; Tarot; Plague; Singularity; Particles) each have their own tab and feed their effects into the core simulation, built from the game's formulas but not yet checked against a save that has reached them.
 - **Supernova plan** (with an imported save). For each next Supernova level, the fastest RP build found by
   simulating an ordinary Eternity until the Supernova Score requirement, chained level by level (stronger bonuses,
   higher requirement) until a level is not reachable with the current progression. Assumes auto-Eternity off during the
