@@ -19,12 +19,13 @@ const PICK = {
   timeFlux: true, tfCustomSpeed: true, tfCapacityLevel: true, tfGainLevel: true,
   // later stages: whole game-state subtrees (no account or device data in them)
   unityBroken: true, fastestUnity: true, scoreUnity: true, scoreEquality: true, timeUnity: true, timeEquality: true, timeInf: true, timeEtr: true,
+  checkpoints: true,
   unity: true, attacks: true, minerals: true, elements: true, tarot: true, plague: true, singularity: true, particles: true,
   automation: {
     autoAll: true, autoPrestige: true, autoInfinity: true, autoInfinityIP: true, autoEternity: true, autoInfTree: true, autoSlowdown: true,
     autoPromote: true, buyables: true, ascends: true, promotions: true, generators: true, stars: true, prestigeMinExpGain: true,
     prestigeMinTime: true, prestigeMinMultGain: true, ipMultGain: true, infIpGain: true, infTimeWait: true, etrEpGain: true, etrTimeWait: true,
-    slowdownMult: true
+    slowdownMult: true, autoMinMerge: true, autoSetMineralLvl: true
   },
   infinity: { IP: true, infs: true, ownedInfUpgrades: true, challenges: true, stars: true, starUpgrades: true, stardustUpgrades: true, generators: true },
   eternity: {

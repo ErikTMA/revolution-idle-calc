@@ -202,4 +202,47 @@ assert.ok(sa[1].dealtL > sa[0].dealtL && sa[1].level >= sa[0].level);
 const pr = { ...base, attacks: { ...atk0, relics: [0, 0, 0, 0, 0, { amount: 100 }].map(r => typeof r === 'object' ? r : { amount: 0 }) } };
 const eR = S.simulate({ ...pr, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon;
 assert.ok(Math.abs(eR - e0 * 1.5 ** 2) < 1e-9);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');
+// Minerals: income per level, spawn cost floor and growth, polish/refine points, upgrade and polish costs
+const M0 = S.mineralsFromSave({});
+assert.ok(!M0.unlocked && M0.grid.length === 0 && M0.upg.every(x => x === 1) && M0.costL === 108);
+const pm = { ...base, minerals: M0 }, km = S.mineralState(pm);
+assert.ok(Math.abs(km.incL(1, 0) + 2) < 1e-12 && Math.abs(km.incL(100, 0) - (Math.log10(1.72) + 45)) < .01);   // 0.01·3^(L−1): 0.01, … 1.72e45
+assert.equal(km.goalL(1), 108); assert.equal(km.goalL(10), 117); assert.ok(Math.abs(km.goalL(60) - 167 * 1.2) < 1e-9);
+assert.ok(Math.abs(km.costPar(1).incL - Math.log10(2)) < 1e-12 && km.costPar(1).decL === 5);
+assert.ok(Math.abs(km.costPar(20).incL - Math.log10(2) * 2.5) < 1e-12);
+assert.equal(km.ppL(29), -Infinity); assert.equal(Math.round(10 ** km.ppL(30) * 1e9) / 1e9, 5);   // floor(1.1^10·1.5^2)
+assert.equal(Math.round(10 ** km.ppL(40)), Math.floor(1.1 ** 20 * 1.5 ** 4));
+assert.equal(km.rfpL(69), -Infinity); assert.equal(km.rfpL(70), 0);
+assert.equal(Math.round(10 ** km.rfpL(79)), Math.floor(Math.round(2 ** 1.3) * (1 + 4 * .3 ** .5)));
+assert.ok(km.gridSize === 9 && km.maxLevel === 1 && km.LS === 1);
+assert.equal(S.minUpgCostL(0, 1), 1); assert.ok(Math.abs(S.minUpgCostL(1, 1) - 6) < 1e-12);
+assert.ok(Math.abs(S.minUpgCostL(0, 11) - (1 + 10 * Math.log10(7)) * (1 + 1 / 30)) < 1e-9);
+assert.equal(S.minUpgCostL(10, 1), Math.log10(4)); assert.equal(S.minUpgCostL(14, 3), Math.log10(360));
+assert.equal(S.polCostL(0, 0), 0); assert.ok(Math.abs(S.polCostL(1, 3) - Math.log10(2 * 1.15 ** 3)) < 1e-12);
+assert.ok(Math.abs(S.polishEffect(0, 2, 1, km.ms) - 2 ** .9) < 1e-12 && S.polishEffect(4, 0, 1, km.ms) === .1);
+// neutrality: a save without Minerals leaves the core untouched; mineral upgrade 8 and white minerals feed the core (H44, H28)
+assert.deepEqual(S.mineralCore(pm), { expMult: 1, gs: 1, goldL: 0 });
+const eM = S.simulate({ ...pm, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon;
+assert.equal(eM, e0);
+const pm7 = { ...base, minerals: { ...M0, upg: M0.upg.map((v, t) => t === 7 ? 11 : v) } };
+assert.ok(Math.abs(S.simulate({ ...pm7, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon - e0 * 1.1) < 1e-9);
+const pmW = { ...base, minerals: { ...M0, specials: [{ type: 8, level: 3 }] } };
+assert.ok(Math.abs(S.mineralCore(pmW).gs - 1.2) < 1e-12);   // 1 + 0.05·2^(3−1)
+const swW = S.simulate({ ...pmW, ec: 0 }, { maxTime: 20, stopOnStall: false }), sw12 = S.simulate({ ...pm, ec: 0, gameSpeed: 1.2 }, { maxTime: 20, stopOnStall: false });
+assert.equal(swW.scoreL, sw12.scoreL);   // white minerals act exactly like game speed
+// simulation: gold e130 buys a burst of level-1 spawns that merge up; income matches the grid
+const pg = { ...pm, attacks: { ...atk0, gold: 130 }, minerals: { ...M0, unlocked: true, vpL: 8, ppL: 1 } };
+const sm = S.simulateMinerals(pg, { marks: [60, 3600] }).marks;
+assert.ok(sm[0].spawns > 50 && sm[0].best >= 6 && sm[0].count <= 9 && sm[0].goldL < 130 && sm[1].vpL > 8);
+assert.ok(sm[0].goldL < sm[0].costL && sm[0].count < 9);   // stopped because the next spawn is unaffordable
+assert.equal(S.simulateMinerals(pm, { marks: [3600] }).marks[0].spawns, 0);   // no gold, no spawns
+// advisor: the first Sword level (×10 VP) beats everything; MaxLevel helps with the auto spawn level
+const pl = S.planMinerals(pg, { level: 'auto', len: 3600 });
+assert.equal(pl.best.kind, 'pol'); assert.equal(pl.best.t, 0); assert.ok(Math.abs(pl.best.gain - 1) < .01);
+assert.ok(pl.options.find(o => o.kind === 'upg' && o.t === 0).gain > .1);
+assert.ok(pl.options.find(o => o.kind === 'upg' && o.t === 4).gain === 0);   // zodiac luck: no VP effect
+assert.equal(S.planMinerals(pm, {}).best, null);
+// polish timing: a run already at level 45 with gold to spare is worth polishing at some point, and the PP match the formula
+const pp = S.prestigePlan({ ...pg, minerals: { ...pg.minerals, best: 45, grid: [45, 30] } }, { len: 3600 }, 'polish');
+assert.ok(pp.nowL === km.ppL(45) && pp.wait.ptsL >= pp.nowL);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks and Minerals checks.');

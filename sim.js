@@ -220,6 +220,7 @@ function derive(p) {
     sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1],
     // Unity: slowdown power (1 + zodiac + sacrifice), generator multiplier base 2·Z9·max(1,S9)
     relic5: p.attacks ? relicEffects(p.attacks, ach).R[5] : 1,
+    mc: mineralCore(p),
     slowdownPower: 1 + U.add(5), genBaseL: L(2) + U.ZL[9] + Math.max(0, U.SL[9])
   };
 }
@@ -373,7 +374,7 @@ function exponent(r, c) {
   e *= c.dil.du4;
   // Unity: zodiac/sacrifice Common Exponent, Easy Trial 3 (×0.6 while running, ×1.05 once done), Easy Trial 5 cap, Insane Trial 2
   const T = c.U.trials;
-  e *= c.U.zs(2) * c.relic5 ** 2;
+  e *= c.U.zs(2) * c.relic5 ** 2 * c.mc.expMult;   // H44: mineral upgrade CommonExponentMult
   if (T.ET[2].locked) e *= .6;
   if (T.ET[2].completed) e *= 1.05;
   if (T.ET[4].locked) e = Math.min(e, .7);
@@ -730,8 +731,8 @@ const DEFAULT_SETTINGS = {
 function simulate(profile, settings = {}, onProgress) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   const c = derive(profile);
-  // game speed: Time Flux × Unity game speed bonus (zodiac/sacrifice GameSpeed × planet GameSpeed)
-  c.gameSpeed = (profile.gameSpeed || 1) * c.U.zs(21) * c.U.P[8];
+  // game speed: Time Flux × Unity game speed bonus (zodiac/sacrifice GameSpeed × planet GameSpeed) × white special minerals (H28)
+  c.gameSpeed = (profile.gameSpeed || 1) * c.U.zs(21) * c.U.P[8] * c.mc.gs;
   const r = newRun(c, profile);
   const trace = [];
   let nextTrace = 0, steps = 0, bestL = 0, bestT = 0, stalled = false;
@@ -870,7 +871,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save), attacks: attacksFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1594,7 +1595,7 @@ function relicEffects(at, ach) {
   R[9] = 1 + .01 * x(9); let r10 = 1 + .002 * x(10); if (r10 >= 1.4) r10 = 1.4 * (r10 / 1.4) ** .1; R[10] = r10;
   R[11] = E(11) ? 1.1 + .002 * M(11) * (E(11) - 1) : 1; R[12] = 2 + .05 * x(12); R[13] = (2 * M(13)) ** E(13);
   R[15] = (1 + x(15)) ** R[19]; R[17] = 2 + .05 * x(17) * R[19] ** 2; R[18] = .999 ** x(18);
-  return { R, owned: k => ((at.relics || [])[k] || {}).amount > 0, lv };
+  return { R, owned: k => ((at.relics || [])[k] || {}).amount > 0, lv, x, M };
 }
 function attacksFromSave(save) {
   const a = save.attacks || {};
@@ -1625,7 +1626,7 @@ function simulateAttacks(profile, opts = {}) {
   const at = opts.at || profile.attacks, U = unityLayer(profile);
   const achSet = profile.achList ? new Set(profile.achList) : null, ach = n => achSet ? achSet.has(n) : false;
   const { R, owned } = relicEffects(at, ach);
-  const fps = opts.fps || 60, dt = 1 / fps, gs = (profile.gameSpeed || 1) * U.zs(21) * U.P[8];
+  const mc = mineralCore(profile), fps = opts.fps || 60, dt = 1 / fps, gs = (profile.gameSpeed || 1) * U.zs(21) * U.P[8] * mc.gs;
   const marks = (opts.marks || [10, 30, 60, 120, 300, 600, 1800, 3600]).slice().sort((a, b) => a - b), end = marks[marks.length - 1];
   const scoreL = opts.scoreL ?? at.scoreL;
   const zls = (profile.unity && profile.unity.equipped || []).reduce((a, z) => a + (z.level || 0), 0);
@@ -1644,7 +1645,7 @@ function simulateAttacks(profile, opts = {}) {
   let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
   while (t < end - 1e-9) {
     t += dt;
-    if (curL === NEG) { goldL = lAdd(goldL, attackGoldL(hpL, R8)); level++; hpL = attackHPL(level); curL = hpL; }
+    if (curL === NEG) { goldL = lAdd(goldL, attackGoldL(hpL, R8) + mc.goldL); level++; hpL = attackHPL(level); curL = hpL; }
     const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
     let dmgL = NEG;
     for (let i = 0; i < 5; i++) {
@@ -1685,11 +1686,346 @@ function planAttacks(profile, len = 600, onProgress) {
   return { len, base, options: res, best: res.find(o => o.gain > 1e-12) || null };
 }
 
+// ---------------------------------------------------------------- Minerals (Unity layer)
+const MIN_UPG = ['MaxLevel', 'GridHeight', 'GridWidth', 'FallSpeed', 'LuckBonus', 'QualityBonus', 'GoldGain', 'CommonExponentMult', 'MagnetChance',
+  'ChanceX2Magnets', 'VPGain', 'PPGain', 'SpawnPlusOne', 'MergePlusTwo', 'MoreMagnets'];
+const MIN_UPG_INFO = ['Highest spawn level', 'Grid rows', 'Grid columns', 'Spawn cost fall per hour', 'Zodiac luck', 'Zodiac quality', 'Attack gold',
+  'Common exponent', 'Magnet chance', 'Chance of double magnets', 'VP gain', 'Polish points gain', 'Chance to spawn one level higher',
+  'Chance to merge two levels higher', 'Magnets per successful roll'];
+const MIN_UPG_MAX = [1e9, 7, 7, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 500, 1e9, 1e9, 500, 500, 1e9];
+// types 0-9 (VP): [log10 base cost, log10 growth, soft-cap divisor]; types 10-14 (magnets): [base, growth], cost rounded up
+const MIN_UPG_COST = [[1, L(7), 30], [6, 4, 0], [12, 3, 0], [L(2e6), L(50), 100], [L(2e7), 2, 50], [L(3e7), L(80), 60], [L(4e7), L(4), 100],
+  [L(5e7), 8, 20], [290, 10, 300], [480, 20, 300], [4, 1.1], [8, 1.2], [4, 1.15], [6, 1.25], [40, 3]];
+const MIN_LOGT = new Set([3, 6, 10, 11]);   // upgrade effects kept as log10
+const POLISH = ['Sword', 'Axe', 'Spear', 'Bow', 'Knuckles'];
+const POLISH_INFO = ['VP gain', 'Spawn cost fall', 'Attack gold', 'Attack ascension power', 'Mineral local speed'];
+const POLISH_COST = [[0, L(1.1)], [L(2), L(1.15)], [L(3), L(1.2)], [L(4), L(1.25)], [L(5), L(1.4)]];
+const SPECIALS = ['Red', 'Blue', 'Green', 'Pink', 'Yellow', 'Orange', 'Darkpurple', 'Lightblue', 'White', 'Black'];
+const SPM_MULT = { 0: 3, 4: 10, 5: 1.01, 6: 1.5 }, SPM_ADD = { 1: .01, 2: .01, 3: .05, 7: .05, 8: .05, 9: .2 };
+// log10 VP/magnet price of level lv+1 (lv = current level, starts at 1); `cheap`: Bow milestone 10
+function minUpgCostL(t, lv, cheap = false) {
+  const x = lv - 1, [c, b, D] = MIN_UPG_COST[t];
+  if (t >= 10) return L(Math.ceil(c * b ** x));
+  let k = c + b * x;
+  if (t === 0 && cheap) k *= .85;
+  if (lv > 10 && D) k *= 1 + (lv - 10) / D;
+  if (t === 0) for (const [T, d] of [[250, 16], [400, 7], [900, 2.25], [1200, 1.5], [1800, 1], [2200, 1]]) if (lv > T) k *= 1 + (lv - T) / d;
+  return k;
+}
+// upgrade effect at level lv (log10 for MIN_LOGT types); refine nodes 72/69/80 from wiki texts
+function minUpgEffect(t, lv, N = []) {
+  switch (t) {
+    case 0: return N[68] ? Math.floor(lv * (1 + .01 * N[68])) : lv;
+    case 1: case 2: return lv + 2 + (N[71] ? 1 + (N[79] ? 1 : 0) : 0);
+    case 3: return (lv - 1) * L(2 + (lv - 1) / 2);
+    case 4: return .9 + .1 * lv;
+    case 5: return .8 + .2 * lv;
+    case 6: return (lv - 1) * LOG2;
+    case 7: return lv <= 1 ? 1 : .99 + .01 * lv;
+    case 8: return 1 + .01 * (lv - 1);
+    case 10: return (lv - 1) * L(4);
+    case 11: return (lv - 1) * L(1.2);
+    case 14: return lv;
+    default: return .001 * (lv - 1);   // 9, 12, 13: probabilities
+  }
+}
+// log10 PP price of polish level n+1
+function polCostL(t, n) {
+  let k = POLISH_COST[t][0] + n * POLISH_COST[t][1];
+  for (const [T, d] of [[10, 100], [25, 70], [50, 40], [100, 10], [250, 3]]) if (n > T) k *= 1 + (n - T) / d;
+  if (n > 1000) k *= 1.01 ** (n - 1000);
+  return k;
+}
+const minMilestones = m => POLISH.map((_, t) => [10, 25, 50, 100].map((T, j) => !!((m.ms || [])[t] || [])[j] || (m.pol[t] || 0) >= T));
+const polEnh = (m, t) => (1 + .01 * ((m.enh || [])[t] || 0)) * ((m.nodes || [])[51] ? 1.02 : 1);
+// polish weapon effect (log10 for Sword, Spear, Bow); refine nodes 4, 9, 37, 95, 98 from wiki texts
+function polishEffect(t, lv, enh, ms, N = []) {
+  const E = lv * enh;
+  switch (t) {
+    case 0: return E ** .9 * (ms[4][0] ? 1.2 : 1) * (N[3] ? 1 + .1 * N[3] : 1) * (N[97] ? 1000 : 1);
+    case 1: return (1 + .05 * E) * (N[8] ? 1.5 : 1);
+    case 2: return E ** .95 * L(3) * (N[94] ? 5000 : 1);
+    case 3: return E ** .75 * L(1.4);
+    default: { let e = (.1 + .005 * E ** .650514997832) * (N[36] ? 1.2 : 1); if (e > .3) e = .3 * ((e / (e + .7)) / .3) ** .6; return e; }
+  }
+}
+const sacriL = l => { if (l > 27) l = (l / 27) ** .35 * 27; if (l > 40) l = (l / 40) ** .25 * 40; return l; };
+// special mineral effects by type: log10 for Red/Yellow/Orange/Darkpurple, plain otherwise (Black chain of later stages left out)
+function specialEffects(m) {
+  const tot = [0, 1, 1, 1, 0, 0, 0, 1, 1, 0], sac = t => ((m.sacri || [])[t] || 0) >= 27;
+  const add = (t, u) => { const s = 1 + .01 * ((m.smp || [])[t] || 0); if (t in SPM_MULT) tot[t] += u * s * L(SPM_MULT[t]); else tot[t] += SPM_ADD[t] * s * u; };
+  for (const x of m.specials || []) if (x.type >= 0 && x.type < 10 && !sac(x.type)) add(x.type, 2 ** (x.level - 1));
+  for (let t = 0; t < 10; t++) if (sac(t)) add(t, 2 ** (sacriL(m.sacri[t]) - 1) / (t === 9 ? 100 : 1));
+  tot[1] = 1 / tot[1];
+  return tot;
+}
+// what the core formulas read from Minerals: H44 common exponent, H28 game speed, attack gold (log10); neutral without Minerals
+function mineralCore(p) {
+  const m = p.minerals;
+  if (!m) return { expMult: 1, gs: 1, goldL: 0 };
+  const N = m.nodes || [], sme = specialEffects(m);
+  return { expMult: minUpgEffect(7, m.upg[7], N), gs: sme[8], goldL: minUpgEffect(6, m.upg[6], N) + polishEffect(2, m.pol[2] || 0, polEnh(m, 2), minMilestones(m), N) + sme[4] };
+}
+function mineralsFromSave(save) {
+  const m = save.minerals || {}, a = save.automation || {};
+  const num = v => { const x = bigN(v); return Number.isFinite(x) ? x : 0; };
+  const byName = (o, names, f) => names.map((n, i) => f((o || {})[n] || (o || {})[i] || {}));
+  return {
+    // checkpoints 600/601 (best level 30/70 reached once); older decoded saves lack them, so earned points count too
+    unlocked: (save.unlockedAch || []).includes(239), polishOpen: (save.checkpoints || []).includes(600) || bigL(m.polishPoints) > NEG || bigL(m.refinePoints) > NEG,
+    refineOpen: (save.checkpoints || []).includes(601) || bigL(m.refinePoints) > NEG,
+    grid: Object.values(m.commonMinerals || {}).map(x => num(x && x.level)).filter(x => x >= 1),
+    curLevel: Math.max(1, num(m.curMineralLevel)), costL: m.curMineralCost !== undefined ? bigL(m.curMineralCost) : 108,
+    vpL: bigL(m.valuePoints), vpMaxL: bigL(m.valuePointsMaxTotal), best: num(m.bestMineralLevelThisRun),
+    autoSpawn: !!m.autoSpawn, autoMerge: !!a.autoMinMerge, autoLevel: !!a.autoSetMineralLvl,
+    upg: byName(m.upgrades, MIN_UPG, x => Math.max(1, num(x.level))),
+    magnets: num(m.magnets), mergeLevel: num(m.mergeLevel), mergeExp: num(m.mergeCurExp), mergeProgress: num(m.mergeProgress),
+    ppL: bigL(m.polishPoints), rfpL: bigL(m.refinePoints),
+    pol: byName(m.polishUpgrades, POLISH, x => num(x.level)), ms: byName(m.polishUpgrades, POLISH, x => (x.milestones || []).map(Boolean)),
+    enh: byName(m.polishEnchanceUpgrades, POLISH, x => num(x.level)),
+    nodes: Array.from({ length: 200 }, (_, i) => num(((m.refineNodes || {})[i] || {}).level)),
+    specials: Object.values(m.specialMinerals || {}).filter(Boolean).map(x => ({ type: enumIdx(x.type, SPECIALS), level: num(x.level) || 1 })).filter(x => x.type >= 0),
+    smp: byName(m.smpUpgrades, SPECIALS, x => num(x.upgradeLevel)), sacri: byName(m.smpSacri, SPECIALS, x => num(x.level)),
+    sunRunesL: bigL(m.sunRunes), moonRunesL: bigL(m.moonRunes), gsb: num(save.gameSpeedBonus)
+  };
+}
+const mergeNextExp = lv => { const e = 10 * (lv + 1) ** 2; return lv >= 100 ? e ** (1 + (lv - 100) / 100) : e; };
+// Everything the mineral formulas need for one state (upgrade/polish/node levels). Refine-node effects are code-gated but their
+// values come from wiki texts (the RefineNode class is not decompiled); unknown ones are left out.
+function mineralState(p, m) {
+  m = m || p.minerals;
+  const N = m.nodes || [], nv = i => N[i] || 0, has = i => nv(i) > 0;
+  const achSet = p.achList ? new Set(p.achList) : null, ach = n => achSet ? achSet.has(n) : false;
+  const rl = relicEffects(p.attacks || { relics: [] }, ach), own = rl.owned;
+  const U = unityLayer(p);
+  const ms = minMilestones(m), pe = POLISH.map((_, t) => polishEffect(t, m.pol[t] || 0, polEnh(m, t), ms, N));
+  const ue = MIN_UPG.map((_, t) => minUpgEffect(t, m.upg[t] || 1, N)), sme = specialEffects(m);
+  // local speed: core game speed bonus ^ Knuckles, soft-capped above 1e5 and 1e6
+  let a = .05, b = .04;
+  const sac = m.sacri || [];
+  if ((sac[8] || 0) >= 27) { let l2 = sac[8]; if (l2 > 45) l2 = (l2 / 45) ** .25 * 45; const e2 = 1 + .01 * (l2 - 26); a = 1 - .95 / e2; b = 1 - .96 / e2; }
+  const gsb = m.gsb > 0 ? m.gsb : U.zs(21) * U.P[8] * sme[8];
+  let lsbL = L(gsb) * pe[4];
+  if (lsbL > 5) lsbL = 5 + (lsbL - 5) * a;
+  if (lsbL > 6) lsbL = 6 + (lsbL - 6) * b;
+  const LS = (p.gameSpeed || 1) * 10 ** lsbL;
+  const r22 = 1 + .05 * rl.x(22) * (has(23) ? 1 + .1 * nv(23) : 1), r21L = r22 * L(1 + rl.x(21));
+  const r27 = rl.lv(27) >= 1 ? 1.01 + .001 * rl.M(27) * (rl.lv(27) - 1) : 1;
+  let r30 = .99 ** rl.x(30); if (r30 < .125) r30 = .125 * (r30 / .125) ** .05;
+  const r13L = rl.lv(13) * L(2 * rl.M(13));
+  const baseL = L((3 + nv(0)) * (has(72) ? 10 : 1)), mergeRateL = L(2 * (1 + .5 * nv(15)));
+  const vpConstL = L(.01) + r21L + pe[0] + (ms[1][2] ? L(5) : 0) + ue[10] + sme[0];
+  const costPar = lv => {
+    let i = LOG2;
+    if (lv < 20) i *= 1 + (lv - 1) / 19 * 1.5; else if (lv < 50) i *= (1 + (lv - 20) / 30) * 2.5; else i *= 5 * (1 + (lv - 50) / 10);
+    if (lv >= 100) i *= 1 + (lv - 100) / 20;
+    if (lv >= 200) i *= 1 + (lv - 200) / 12;
+    if (lv >= 250) i *= 1 + (lv - 250) ** 2 * 2.5;
+    if (lv >= 300) i *= 1 + (lv - 300) / 9;
+    let d = (5 + ue[3]) * pe[1];
+    // node 19 "pentates" the increase: log10 inc = 10^(log10(log10 inc)^0.85); left alone while log10 inc < 1 (inferred)
+    if (has(18)) { const x = L(i); if (x > 0) i = 10 ** (x ** (.85 / (has(24) ? 1.03 : 1))); }
+    if (has(19)) d *= 1.5 * (has(25) ? 1.1 : 1);
+    return { incL: i * sme[1], decL: Math.min(d * sme[2], 50) };
+  };
+  const goalL = lv => {
+    let c = 107 + lv;
+    if (lv >= 50) c *= 1 + (lv - 50) / 50;
+    if (lv >= 100) c *= 1 + (lv - 100) / 10;
+    if (lv >= 200) c *= 1 + (lv - 200) / 40;
+    if (lv >= 300) c *= 1 + (lv - 300) / 1.6;
+    if (has(26)) c *= .93 * (has(35) ? 1 - .01 * nv(35) : 1);
+    if (own(30)) c *= r30;
+    if (has(30)) c -= r13L;
+    return c;
+  };
+  const trialsDone = Object.values(U.trials).flat().filter(x => x.completed).length;
+  let ppBL = U.trials.IT[1].completed ? Math.max(0, L(4) + (trialsDone - 20) * L(8)) : 0;
+  if (has(44)) ppBL = Math.max(ppBL, Math.sqrt(10 ** ppBL) * LOG2);
+  const lRound = x => x < 15 ? L(Math.round(10 ** x)) : x;
+  const ppL = best => {
+    if (best < 30) return NEG;
+    let q = lFloor((best - 20) * L(1.1) + Math.floor((best - 20) / 5) * L(1.5));
+    if (best >= 50) { let x = best - 50; if (x > 10) x = 10 * (x / 10) ** .4; q = lFloor(q * (1 + x / 10)); }
+    q = lFloor(q + ppBL);
+    if (ach(267)) q += LOG2;
+    if (has(9)) q = lRound(q * (1 + .1 * nv(9)));
+    if (own(31)) q = lRound(q * (1 + .01 * rl.x(31)));
+    return q + ue[11] + sme[6];
+  };
+  const rfpL = best => {
+    if (best < 70) return NEG;
+    const y = best - 70;
+    let q = lRound((1 + y / 30) * L(1 + y / 9) + Math.floor(y / 10) * LOG2);
+    q = lFloor(q + L(1 + 4 * (y / 30) ** .5));
+    if (best >= 100) { let x = best - 100; if (x > 10) x = 10 * (x / 10) ** .3; q = lFloor(q * (1 + x / 100)); }
+    if (own(32)) q += L(1 + .1 * rl.x(32));
+    q += L(sme[7]) + nv(49) * LOG2;
+    if ((sac[7] || 0) >= 27) { let l2 = sac[7]; if (l2 > 45) l2 = (l2 / 45) ** .25 * 45; q *= 1 + .02 * (l2 - 26); }
+    return q;
+  };
+  const chance = has(17) ? .01 * ue[8] : 0, mGain = chance >= 1 ? Math.floor(ue[14] * chance) : ue[14];
+  return {
+    m, N, has, nv, ms, pe, ue, sme, LS, gsb, baseL, mergeRateL, vpConstL, costPar, goalL, ppL, rfpL, ppBL,
+    incL: (lv, mergeLevel) => (lv - 1) * baseL + vpConstL + mergeLevel * mergeRateL,
+    gridSize: Math.floor(ue[1]) * Math.floor(ue[2]), maxLevel: Math.max(1, Math.floor(ue[0])), spawnPlus: ue[12], mergePlus: ue[13],
+    expPerMerge: to => has(4) ? (own(27) ? r27 ** to : 1) : 0, magPerMerge: Math.min(1, chance) * mGain * (1 + ue[9]), magnetChance: chance,
+    passiveExp: has(4) && U.group('IT'), autoMergeT: has(5) ? 600 : 0, autoSpawnOK: ms[0][0],
+    freeSpawn: has(21), freeUpg: has(11), freeMag: has(33), freePol: has(22),
+    upgOpen: t => t < 8 || has(17), goldL: ue[6] + pe[2] + sme[4], expMult: ue[7], gs: sme[8], relic21L: r21L
+  };
+}
+// VP per local second of a grid (log10)
+function mineralIncomeL(k, grid, mergeLevel) { let s = NEG; for (const lv of grid) s = lAdd(s, k.incL(lv, mergeLevel)); return s; }
+// Minerals over time with expected values for the random rolls (spawn +1, merge +2, magnets). Gold: opts.goldL now plus
+// opts.goldRateL per real hour (log10; scaled with this state's gold multipliers). Spawning: at most one per frame (60/s), as soon as
+// gold covers the cost (10× with autospawn); spawn level `opts.level` ('auto' = highest whose floor cost the gold covers, else a number).
+// Merging: 'manual' merges every pair at once, 'auto' only on the auto-merge timer, 'none' never. opts.autoBuy buys grid, MaxLevel
+// and FallSpeed upgrades with VP whenever affordable. No deleting.
+function simulateMinerals(profile, opts = {}) {
+  const m0 = opts.m || profile.minerals;
+  let K = mineralState(profile, m0);
+  const k0 = opts.m ? mineralState(profile, profile.minerals) : K;
+  const marks = (opts.marks || [opts.len || 3600]).slice().sort((a, b) => a - b), end = marks[marks.length - 1];
+  const dt = Math.max(1, end / (opts.steps || 20000)), mode = opts.merge || 'manual';
+  const upg = [...m0.upg], cnt = new Map();
+  let n = 0, vpL = m0.vpL, gainedL = NEG, costL = m0.costL, goldL = opts.goldL ?? (profile.attacks ? profile.attacks.gold : NEG);
+  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL);
+  let magnets = m0.magnets, mLv = m0.mergeLevel, mExp = m0.mergeExp, best = m0.best, accP = 0, accM = 0, since = m0.mergeProgress || 0;
+  let spawns = 0, merges = 0, incomeL = NEG, dirty = true, par = new Map();
+  const auto = opts.autoSpawn ?? (K.autoSpawnOK && m0.autoSpawn), margin = auto && !K.freeSpawn ? 1 : 0;
+  const put = (lv, merging) => {
+    for (;;) {
+      cnt.set(lv, (cnt.get(lv) || 0) + 1); n++;
+      if (lv > best) best = lv;
+      if (!merging || cnt.get(lv) < 2) break;
+      cnt.set(lv, cnt.get(lv) - 2); n -= 2; merges++;
+      accM += K.mergePlus; let to = lv + 1; if (accM >= 1) { accM--; to++; }
+      mExp += K.expPerMerge(to); magnets += K.magPerMerge; lv = to;
+    }
+    dirty = true;
+  };
+  const mergeAll = () => { const all = [...cnt].sort((a, b) => a[0] - b[0]); cnt.clear(); n = 0; for (const [lv, c] of all) for (let j = 0; j < c; j++) put(lv, true); };
+  for (const lv of m0.grid) put(lv, false);
+  if (mode === 'manual') mergeAll();
+  const levelOf = () => {
+    if (opts.level !== 'auto') return Math.min(K.maxLevel, Math.max(1, Math.floor(Number(opts.level) > 0 ? Number(opts.level) : m0.curLevel || 1)));
+    let lo = 1, hi = K.maxLevel;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (K.goalL(mid) + margin <= goldL) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const buyLoop = () => {
+    for (let again = true; again;) {
+      again = false;
+      for (const t of [1, 2, 0, 3]) {
+        if (upg[t] >= MIN_UPG_MAX[t]) continue;
+        const c = minUpgCostL(t, upg[t], K.ms[3][0]);
+        if (c > vpL) continue;
+        if (!K.freeUpg) vpL = lSub(vpL, c);
+        upg[t]++; again = true;
+      }
+      if (again) { K = mineralState(profile, { ...m0, upg: [...upg] }); par = new Map(); dirty = true; }
+    }
+  };
+  const out = [];
+  let t = 0, mi = 0;
+  while (mi < marks.length) {
+    const h = Math.min(dt, marks[mi] - t);
+    if (h > 1e-9) {
+      t += h;
+      const LS = K.LS;
+      if (goldRateL > NEG) goldL = lAdd(goldL, goldRateL + L(h / 3600));
+      if (dirty) { incomeL = NEG; for (const [lv, c] of cnt) if (c > 0) incomeL = lAdd(incomeL, K.incL(lv, mLv) + L(c)); dirty = false; }
+      if (incomeL > NEG) { const g = incomeL + L(LS * h); vpL = lAdd(vpL, g); gainedL = lAdd(gainedL, g); }
+      const lv = levelOf(), minL = K.goalL(lv);
+      if (!par.has(lv)) par.set(lv, K.costPar(lv));
+      const cp = par.get(lv);
+      if (costL > minL) costL = Math.max(minL, costL - cp.decL * Math.min(1e100, LS) * h / 3600);
+      costL = Math.max(costL, minL);
+      for (let c = 0, cap = Math.max(1, Math.round(h * 60)); c < cap && n < K.gridSize && goldL >= costL + margin; c++) {
+        if (!K.freeSpawn) goldL = lSub(goldL, costL);
+        accP += K.spawnPlus; let s = lv; if (accP >= 1) { accP--; s++; }
+        put(s, mode === 'manual'); costL += cp.incL; spawns++;
+      }
+      if (mode === 'auto' && K.autoMergeT) { since += LS * h; if (since >= K.autoMergeT) { mergeAll(); since = 0; } }
+      if (K.passiveExp) mExp += h * LS;
+      while (mExp >= mergeNextExp(mLv)) { mExp -= mergeNextExp(mLv); mLv++; dirty = true; }
+      if (opts.autoBuy) buyLoop();
+    }
+    while (mi < marks.length && t >= marks[mi] - 1e-9) {
+      let top = 0; for (const [lv, c] of cnt) if (c > 0 && lv > top) top = lv;
+      out.push({ time: marks[mi], vpL, gainedL, rateL: gainedL === NEG ? NEG : gainedL - L(marks[mi] / 3600),
+        incomeL: incomeL === NEG ? NEG : incomeL + L(K.LS * 3600), best, top, count: n, level: levelOf(), mergeLevel: mLv, magnets, goldL, costL, spawns, merges,
+        ppL: K.ppL(best), rfpL: K.rfpL(best), upg: [...upg] });
+      mi++;
+    }
+  }
+  return { marks: out, LS: K.LS, gridSize: K.gridSize };
+}
+// Next purchase: every affordable VP/magnet upgrade and polish level is simulated for `len` seconds; the pick gains the most VP per hour.
+function planMinerals(profile, opts = {}, onProgress) {
+  const m = profile.minerals, k = mineralState(profile, m), len = opts.len || 3600;
+  const run = mm => simulateMinerals(profile, { ...opts, m: mm, marks: [len] }).marks[0];
+  const base = run(m), cand = [];
+  for (let t = 0; t < 15; t++) {
+    if (!k.upgOpen(t) || m.upg[t] >= MIN_UPG_MAX[t]) continue;
+    const costL = minUpgCostL(t, m.upg[t], k.ms[3][0]), vp = t < 10;
+    if (costL > (vp ? m.vpL : L(m.magnets))) continue;
+    const mm = { ...m, upg: m.upg.map((v, j) => j === t ? v + 1 : v) };
+    if (vp && !k.freeUpg) mm.vpL = lSub(m.vpL, costL);
+    if (!vp && !k.freeMag) mm.magnets = Math.max(0, m.magnets - 10 ** costL);
+    cand.push({ kind: 'upg', t, costL, cur: vp ? 'VP' : 'magnets', m: mm });
+  }
+  for (let t = 0; t < 5; t++) {
+    const costL = polCostL(t, m.pol[t] || 0);
+    if (costL > m.ppL) continue;
+    cand.push({ kind: 'pol', t, costL, cur: 'PP', m: { ...m, pol: m.pol.map((v, j) => j === t ? v + 1 : v), ppL: k.freePol ? m.ppL : lSub(m.ppL, costL) } });
+  }
+  const res = cand.map((o, i) => {
+    const r = run(o.m);
+    if (onProgress) onProgress({ done: i + 1, total: cand.length });
+    const gain = r.rateL === NEG ? (base.rateL === NEG ? 0 : -Infinity) : base.rateL === NEG ? 1e9 : r.rateL - base.rateL;
+    return { kind: o.kind, t: o.t, costL: o.costL, cur: o.cur, rateL: r.rateL, best: r.best, gain };
+  });
+  res.sort((a, b) => b.gain - a.gain);
+  return { len, base, options: res, best: res.find(o => o.gain > 1e-9) || null };
+}
+// When to Polish / Refine: a fresh run after the reset (autobuying grid, MaxLevel and FallSpeed upgrades) gives the best points per
+// hour r*; the current run is worth continuing while it adds points faster than r*. New points are not spent in the fresh run, and a
+// fresh Refine run does not Polish on the way.
+function prestigePlan(profile, opts = {}, which = 'polish') {
+  const m = profile.minerals, len = opts.len || 6 * 3600, n = 60, key = which === 'polish' ? 'ppL' : 'rfpL';
+  const marks = Array.from({ length: n }, (_, i) => len * (i + 1) / n);
+  const cur = simulateMinerals(profile, { ...opts, m, marks }).marks;
+  const k = mineralState(profile, m), nowL = k[key](m.best);
+  const fresh = { ...m, grid: [], vpL: NEG, best: 0, curLevel: 1, costL: L(1.01e108), upg: m.upg.map((v, t) => t < 8 ? 1 : v), mergeProgress: 0 };
+  if (which === 'polish') fresh.ppL = lAdd(m.ppL, nowL);
+  else Object.assign(fresh, { ppL: NEG, pol: m.pol.map(() => 0), mergeLevel: 0, mergeExp: 0, magnets: 0, upg: fresh.upg.map((v, t) => t < 8 ? v : 1), rfpL: lAdd(m.rfpL, nowL) });
+  const fr = simulateMinerals(profile, { ...opts, m: fresh, marks, autoBuy: true, level: 'auto' }).marks;
+  let rStar = null;
+  for (const x of fr) if (x[key] > NEG) { const rateL = x[key] - L(x.time / 3600); if (!rStar || rateL > rStar.rateL) rStar = { time: x.time, best: x.best, ptsL: x[key], rateL }; }
+  // stop the current run where (points gained) − r*·(time) is largest
+  let wait = { time: 0, best: m.best, ptsL: nowL }, bestV = 0;
+  const ref = Math.max(nowL, ...cur.map(x => x[key]), rStar ? rStar.ptsL : NEG);
+  if (ref > NEG) {
+    const v = x => 10 ** (x[key] - ref) - (rStar ? 10 ** (rStar.rateL - ref) * x.time / 3600 : 0);
+    bestV = 10 ** (nowL - ref);
+    for (const x of cur) if (x[key] > NEG && v(x) > bestV * (1 + 1e-9)) { bestV = v(x); wait = { time: x.time, best: x.best, ptsL: x[key] }; }
+  }
+  return { which, nowL, best: m.best, need: which === 'polish' ? 30 : 70, len, fresh: rStar, freshEnd: fr[fr.length - 1], wait, curEnd: cur[cur.length - 1],
+    now: nowL > NEG && wait.time === 0 };
+}
+function mineralsReport(profile, opts = {}, onProgress) {
+  const len = opts.len || 3600, marks = [60, 600, 1800, 3600, 6 * 3600, 24 * 3600].filter(x => x < len).concat([len]);
+  return { sim: simulateMinerals(profile, { ...opts, marks }), plan: planMinerals(profile, { ...opts, len }, onProgress),
+    polish: prestigePlan(profile, { ...opts, len: Math.max(len, 6 * 3600) }, 'polish'), refine: prestigePlan(profile, { ...opts, len: Math.max(len, 24 * 3600) }, 'refine') };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -1698,6 +2034,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'minerals') {
+      root.postMessage({ id, result: mineralsReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'attacks') {
       root.postMessage({ id, result: { sim: simulateAttacks(profile), plan: planAttacks(profile, e.data.len || 600, p => root.postMessage({ id, progress: p })) } });
     } else if (kind === 'planets') {

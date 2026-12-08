@@ -24,6 +24,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
 <button type="button" role="tab" id="tab-unity" aria-controls="panel-unity">Unity</button>
 <button type="button" role="tab" id="tab-atk" aria-controls="panel-atk">Attacks</button>
+<button type="button" role="tab" id="tab-min" aria-controls="panel-min">Minerals</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -198,6 +199,23 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <h3>Relics</h3>
 <div class="scroll"><table class="num"><thead><tr><th>Relic</th><th>Level</th><th>Effect</th><th>Needs attack level</th><th>Next level costs</th></tr></thead><tbody id="atkRelicsB"></tbody></table></div>
 <p><small>Attacks and relics follow the game code. Relic effects that come from later stages (Tarot, Elements, refine nodes) are not included yet, and nothing here is checked against a save with Attacks.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-min" aria-labelledby="tab-min" hidden>
+<section aria-labelledby="minTitle">
+<div class="row spread"><h2 id="minTitle">Minerals</h2><span id="minStatus" class="status"></span></div>
+<p id="minInfo">Import your save on the Save tab first.</p>
+<div id="minNow"></div>
+<h3>Mineral upgrades</h3>
+<div class="scroll"><table class="num"><thead><tr><th>Upgrade</th><th>Level</th><th>Effect</th><th>Next level costs</th><th>Affects</th></tr></thead><tbody id="minUpgB"></tbody></table></div>
+<h3>Polish upgrades</h3>
+<div class="scroll"><table class="num"><thead><tr><th>Weapon</th><th>Level</th><th>Effect</th><th>Next level costs</th><th>Milestones reached</th></tr></thead><tbody id="minPolB"></tbody></table></div>
+<h3>Simulate minerals</h3>
+<p>Simulates your mineral grid from the save: VP income per level (0.01 × mineral base<sup>level − 1</sup> × multipliers), spawning with Attacks gold (the cost falls toward its floor every local hour and rises with each spawn, at most one spawn per frame), merging pairs into the next level, merge level and magnets. Random rolls (spawn one level higher, merge two levels higher, magnets) use their expected values. Gold comes from Attacks: the simulation starts with the gold in your save and adds the gold per hour you enter. The advisor tries every upgrade and polish level you can afford now and ranks them by VP per hour over the chosen time.</p>
+<div class="form"><label>Gold per hour from Attacks<input id="minGold" placeholder="e150" autocomplete="off"></label><label>Spawn level<select id="minLevel"><option value="auto" selected>Highest your gold allows (game's auto level)</option><option value="save">Spawn level from the save</option></select></label><label>Merging<select id="minMerge"><option value="manual" selected>Merge pairs at once</option><option value="auto">Auto-merge only (every 600 local s)</option></select></label><label>Time<select id="minLen"><option value="3600" selected>1 hour</option><option value="21600">6 hours</option><option value="86400">24 hours</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="minPlan">Simulate minerals</button></div>
+<div id="minOut" role="status"></div>
+<p><small>Minerals follow the game code for spawning, spawn cost, VP income, merging, merge level, magnets, mineral and polish upgrades, Polish and Refine points. Refine-node effects come from the wiki (the game's refine node code is not read), and only these are used: nodes 1, 4, 5, 6, 9, 10, 12, 16, 18, 19, 20, 22, 23, 24, 25, 26, 27, 31, 34, 36, 37, 45, 50, 52, 69, 72, 73, 80, 95 and 98. Not modelled: runes, spawning and merging special minerals (their effects from the save are used), sacrifice dust, the other refine nodes, polish enhance costs, mineral deletion, Tarot, Elements and later stages. The common exponent (mineral upgrade 8) and white special minerals (game speed) are used in every simulation on the other tabs. Nothing here is checked against a save with Minerals yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -445,6 +463,7 @@ function render() {
  if (typeof renderMiles === 'function') renderMiles();
  if (typeof renderUnity === 'function') renderUnity();
  if (typeof renderAtk === 'function') renderAtk();
+ if (typeof renderMin === 'function') renderMin();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1091,6 +1110,75 @@ el('atkPlan').onclick = () => withBusy(async () => {
  persist();
 });
 for (const id of ['atkScore', 'atkLen']) el(id).addEventListener('input', () => render());
+const nl = v => v ?? -Infinity;   // log10 values come back as null from localStorage
+const minKey = () => 'min/' + imported.at + '/' + el('minGold').value + '/' + (el('minLevel').value || 'auto') + '/' + (el('minMerge').value || 'manual') + '/' + (el('minLen').value || 3600);
+function minUpgText(t, v) {
+ if (RISim.MIN_LOGT.has(t)) return '×' + numText(v);
+ if (t === 0) return 'level ' + format(v);
+ if (t === 1 || t === 2) return format(v);
+ if (t === 9 || t === 12 || t === 13) return format(Math.round(v * 1e5) / 1e3) + ' %';
+ return '×' + format(Math.round(v * 1e4) / 1e4);
+}
+function renderMin() {
+ const on = !!imported && !!imported.profile?.minerals;
+ el('minPlan').disabled = !on || simBusy;
+ if (!on) { setText('minInfo', imported ? 'This save was imported before Minerals support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('minStatus', '');
+  for (const id of ['minNow', 'minUpgB', 'minPolB', 'minOut']) el(id).replaceChildren(); return; }
+ const p = imported.profile, m = p.minerals, k = RISim.mineralState(p, m);
+ setText('minStatus', m.unlocked ? 'Unlocked' : 'Locked');
+ setText('minInfo', m.unlocked ? 'Your minerals from the save.' : 'Minerals are not unlocked in this save yet, so everything below starts from the default state. You can still preview the first steps.');
+ const incL = RISim.mineralIncomeL(k, m.grid, m.mergeLevel), cp = k.costPar(Math.min(m.curLevel, k.maxLevel)), gold = p.attacks ? p.attacks.gold : -Infinity;
+ const ppNext = k.ppL(m.best), rfpNext = k.rfpL(m.best);
+ const lines = [
+  'Value points (VP): ' + numText(nl(m.vpL)) + ' · ' + (incL > -Infinity ? numText(incL + Math.log10(k.LS * 3600)) + ' VP per hour now' : 'no VP income (the grid is empty)') + ' · ' + m.grid.length + ' of ' + k.gridSize +
+   ' grid slots used' + (m.grid.length ? ', levels ' + m.grid.slice().sort((a, b) => b - a).join(', ') : '') + ' · best level this run ' + format(m.best) + ' · local speed ×' + format(Number(k.LS.toPrecision(4))) + '.',
+  'Spawning at level ' + format(m.curLevel) + ' (highest allowed ' + format(k.maxLevel) + ') costs ' + numText(nl(m.costL)) + ' gold now; the cost falls ×' + numText(cp.decL) + ' per local hour to ' + numText(k.goalL(m.curLevel)) +
+   ' and rises ×' + numText(cp.incL) + ' with each spawn. Gold: ' + numText(nl(gold)) + '.' + (k.autoSpawnOK ? ' Autospawn is unlocked (it waits for 10× the cost).' : ' Autospawn unlocks at Sword level 10.'),
+  'Polish ' + (m.polishOpen ? 'unlocked' : 'locked (reach mineral level 30)') + ': ' + numText(nl(m.ppL)) + ' PP, the next Polish gives ' + numText(ppNext) + ' PP. Refine ' + (m.refineOpen ? 'unlocked' : 'locked (reach mineral level 70)') + ': ' +
+   numText(nl(m.rfpL)) + ' refine points, the next Refine gives ' + numText(rfpNext) + '.',
+  (k.has(4) ? 'Merge level ' + format(m.mergeLevel) + ' (VP ×' + numText(m.mergeLevel * k.mergeRateL) + ', ' + format(Math.floor(m.mergeExp)) + ' of ' + format(RISim.mergeNextExp(m.mergeLevel)) + ' exp to the next).' : 'Merge level: locked (refine node 5).') + ' ' +
+   (k.has(17) ? 'Magnets: ' + format(Math.floor(m.magnets)) + ' (' + format(Math.round(k.magnetChance * 1e4) / 100) + ' % chance per merge).' : 'Magnets: locked (refine node 18).')
+ ];
+ if (m.specials.length) lines.push('Special minerals on the grid: ' + m.specials.length + '. Their effects are used (VP ×' + numText(k.sme[0]) + ', game speed ×' + format(Math.round(k.sme[8] * 1e4) / 1e4) + ', spawn cost rise ^' + format(Math.round(k.sme[1] * 1e4) / 1e4) + ', cost fall ^' + format(Math.round(k.sme[2] * 1e4) / 1e4) + '), but spawning and merging them is not simulated.');
+ el('minNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ el('minUpgB').replaceChildren(...RISim.MIN_UPG.map((n, t) => { const tr = document.createElement('tr'), lv = m.upg[t], open = k.upgOpen(t), maxed = lv >= RISim.MIN_UPG_MAX[t];
+  for (const v of [(t + 1) + ' · ' + n, format(lv), minUpgText(t, k.ue[t]), maxed ? 'maxed' : numText(RISim.minUpgCostL(t, lv, k.ms[3][0])) + (t < 10 ? ' VP' : ' magnets'), RISim.MIN_UPG_INFO[t] + (open ? '' : ' (locked: refine node 18)')]) tr.insertCell().textContent = v; return tr; }));
+ el('minPolB').replaceChildren(...RISim.POLISH.map((n, t) => { const tr = document.createElement('tr'), lv = m.pol[t], e = k.pe[t];
+  const eff = t === 1 || t === 4 ? '^' + format(Math.round(e * 1e4) / 1e4) : '×' + numText(e), reached = [10, 25, 50, 100].filter((_, j) => k.ms[t][j]);
+  for (const v of [n + ' (' + RISim.POLISH_INFO[t] + ')', format(lv), eff, numText(RISim.polCostL(t, lv)) + ' PP', reached.length ? 'level ' + reached.join(', ') : 'none']) tr.insertCell().textContent = v; return tr; }));
+ if (simBusy) return;
+ const r = data[minKey()]?.min;
+ if (!r) { el('minOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ const tbl = document.createElement('table'); tbl.className = 'num';
+ const hd = tbl.createTHead().insertRow(); for (const h of ['Time', 'VP', 'VP per hour then', 'Best level', 'Spawns', 'Merge level', 'Gold left']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+ const tb = tbl.createTBody();
+ for (const x of r.sim.marks) { const tr = tb.insertRow(); for (const v of [timeText(x.time), numText(nl(x.vpL)), numText(nl(x.incomeL)), format(x.best), format(x.spawns), format(x.mergeLevel), numText(nl(x.goldL))]) tr.insertCell().textContent = v; }
+ const wrap = document.createElement('div'); wrap.className = 'scroll'; wrap.append(tbl); nodes.push(wrap);
+ const what = o => o.kind === 'pol' ? 'a Polish level of ' + RISim.POLISH[o.t] : 'mineral upgrade ' + (o.t + 1) + ' (' + RISim.MIN_UPG[o.t] + ')', b = r.plan.best, len = timeText(r.plan.len);
+ line(b ? 'Buy next: ' + what(b) + ' for ' + numText(b.costL) + ' ' + b.cur + ' (VP per hour over ' + len + ' ×' + numText(b.gain) + ', best of ' + r.plan.options.length + ' options).' :
+  r.plan.options.length ? 'None of the ' + r.plan.options.length + ' purchases you can afford raises VP per hour over ' + len + '.' : 'Your VP, magnets and PP do not buy anything yet.', 'best');
+ const rest = r.plan.options.filter(o => o !== b && !(b && o.kind === b.kind && o.t === b.t) && !(o.gain > 1e-9));
+ if (rest.length) line('No VP gain over ' + len + ': ' + rest.map(o => (o.kind === 'pol' ? RISim.POLISH[o.t] + ' (' + RISim.POLISH_INFO[o.t] + ')' : RISim.MIN_UPG[o.t] + ' (' + RISim.MIN_UPG_INFO[o.t] + ')')).join(', ') + '.');
+ for (const q of [r.polish, r.refine]) {
+  const pol = q.which === 'polish', name = pol ? 'Polish' : 'Refine', unit = pol ? 'PP' : 'refine points', H = timeText(q.len);
+  const wait = q.wait, w = nl(wait.ptsL);
+  if (q.now) line(name + ' now: it gives ' + numText(nl(q.nowL)) + ' ' + unit + ', and continuing this run adds them more slowly than a fresh run earns them.', 'best');
+  else if (w > -Infinity) line(name + ' when your best mineral reaches level ' + format(wait.best) + ' (in about ' + timeText(wait.time) + '), for ' + numText(w) + ' ' + unit + '.', 'best');
+  else line(name + ' needs a best mineral level of ' + q.need + ' this run; the simulation reaches level ' + format(q.curEnd.best) + ' within ' + H + '.');
+  line(q.fresh ? 'A fresh run after the ' + name + ' earns the most ' + unit + ' per hour by doing it again after ' + timeText(q.fresh.time) + ' (best level ' + format(q.fresh.best) + ', ' + numText(q.fresh.ptsL) + ' ' + unit + ', ' + numText(q.fresh.rateL) + ' per hour).' :
+   'A fresh run after the ' + name + ' does not reach level ' + q.need + ' within ' + H + ' (it reaches level ' + format(q.freshEnd.best) + ').');
+ }
+ el('minOut').replaceChildren(...nodes);
+}
+el('minPlan').onclick = () => withBusy(async () => {
+ const key = minKey(), g = parseScore(el('minGold').value);
+ const opts = { goldRateL: g ?? -Infinity, level: el('minLevel').value || 'auto', merge: el('minMerge').value || 'manual', len: Number(el('minLen').value) || 3600 };
+ const r = await runJob({ kind: 'minerals', profile: imported.profile, opts }, q => setText('minOut', 'Simulating purchases · ' + q.done + ' of ' + q.total));
+ (data[key] ||= emptyCase()).min = r;
+ persist();
+});
+for (const id of ['minGold', 'minLevel', 'minMerge', 'minLen']) el(id).addEventListener('input', () => render());
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -1231,7 +1319,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1252,7 +1340,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

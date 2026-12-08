@@ -106,6 +106,13 @@ check(/unlock at 15 completed Unity trials/.test(await text('#atkInfo')) && awai
 await page.click('#atkPlan');
 await page.waitForFunction(() => /Buy next|does not buy|None of the purchases/.test(document.getElementById('atkOut').textContent), null, { timeout: 120000 });
 check(/Buy next: a level of circle 1/.test(await text('#atkOut')), 'attack advice: the free first circle level');
+await page.click('#tab-min');
+check(/Locked/.test(await text('#minStatus')) && /not unlocked in this save/.test(await text('#minInfo')), 'Minerals tab: locked for this save');
+check(await page.locator('#minUpgB tr').count() === 15 && await page.locator('#minPolB tr').count() === 5, 'mineral and polish upgrade tables listed');
+check(/0 of 9 grid slots/.test(await text('#minNow')) && /costs e108 gold/.test(await text('#minNow')), 'default grid and spawn cost');
+await page.click('#minPlan');
+await page.waitForFunction(() => /Buy next|do not buy|None of the/.test(document.getElementById('minOut').textContent), null, { timeout: 120000 });
+check(/do not buy anything yet/.test(await text('#minOut')) && /Polish needs a best mineral level of 30/.test(await text('#minOut')), 'mineral advice without VP or PP');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));

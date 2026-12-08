@@ -19,12 +19,15 @@ class Element {
  replaceChildren(...children) { this.children = children; }
  addEventListener(event, callback) { this.events[event] = callback; }
  insertCell() { const e = new Element(); this.append(e); return e; }
+ insertRow() { return this.insertCell(); }
+ createTHead() { return this.insertCell(); }
+ createTBody() { return this.insertCell(); }
  setAttribute() {}
 }
 const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Element()]));
 elements.get('rp').value = '358';
 const storage = new Map();
-const context = {assert, Option:class {constructor(text,value){this.text=text;this.value=value;}}, document:{getElementById:id=>elements.get(id),createElement:()=>new Element()}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
+const context = {assert, RISim:require('../sim.js'), Option:class {constructor(text,value){this.text=text;this.value=value;}}, document:{getElementById:id=>elements.get(id),createElement:()=>new Element()}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
 vm.runInNewContext(html.match(/<script>([\s\S]+)<\/script>/)[1] + `
 assert.equal(el('all').children.length,10);
 assert.match(el('build').value,/204 \\/ 154/);
@@ -53,6 +56,22 @@ assert.equal(el('settingsError').hidden,false);
 el('rp').value='0';
 el('rp').events.input();
 assert.match(el('status').textContent,/zero budget/);
+// Minerals tab: nothing before an import; a save without Minerals shows the default state, a report renders
+renderMin();
+assert.match(el('minInfo').textContent,/Import your save/);
+imported = {at:1, profile:RISim.profileFromSave({}), settings:{}};
+renderMin();
+assert.equal(el('minStatus').textContent,'Locked');
+assert.equal(el('minUpgB').children.length,15);
+assert.equal(el('minPolB').children.length,5);
+el('minLevel').value='auto'; el('minMerge').value='manual'; el('minLen').value='3600';
+data[minKey()] = {min:RISim.mineralsReport({...imported.profile, attacks:{...imported.profile.attacks, gold:130}, minerals:{...imported.profile.minerals, vpL:8, ppL:1}}, {len:3600})};
+renderMin();
+const minText = el('minOut').children.map(c=>c.textContent||'').join(' ');
+assert.match(minText,/Buy next: a Polish level of Sword for 1 PP/);
+assert.match(minText,/Polish needs a best mineral level of 30/);
+delete data[minKey()];
+imported = null;
 for (let t=0;t<500;t++) {
  const rp=(t*137)%1000;
  const ec=[1,2,4,5,8,10][t%6];
