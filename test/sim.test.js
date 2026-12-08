@@ -187,4 +187,19 @@ const tr = st => ({ ...base, unity: { trials: { Easy: [{}, {}, st] } } });
 const e0 = S.simulate({ ...base, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon;
 assert.ok(Math.abs(S.simulate({ ...tr({ locked: true }), ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon - e0 * .6) < 1e-9);
 assert.ok(Math.abs(S.simulate({ ...tr({ completed: true }), ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon - e0 * 1.05) < 1e-9);
+// Attacks: enemy HP and gold formulas, a Unity of attacks, purchase advice, relic costs
+assert.equal(S.attackHPL(0), 2); assert.equal(S.attackGoldL(2, 1), 0);
+assert.ok(S.attackHPL(1001) > S.attackHPL(1000) * 1.0005);
+assert.equal(S.relicCostL(0, 0), 1); assert.ok(Math.abs(S.relicCostL(0, 1) - (1 + Math.log10(1.2))) < 1e-12);
+const atk0 = { gold: -Infinity, goldOnUnity: -Infinity, level: 0, maxLevel: 0, prestigeL: 0, scoreL: 2e11,
+  circles: [0, 1, 2, 3, 4].map(() => ({ amount: 0, asc: 0, multL: 0, baseCostL: -Infinity })), relics: [] };
+const pa = { ...base, attacks: atk0 };
+assert.equal(S.planAttacks(pa, 600).best.kind, 'level');   // the free first level of circle 1
+const pa2 = { ...base, attacks: { ...atk0, circles: atk0.circles.map((c, i) => ({ ...c, amount: i < 2 ? 20 : 0 })) } };
+const sa = S.simulateAttacks(pa2, { marks: [600, 3600] }).marks;
+assert.ok(sa[1].dealtL > sa[0].dealtL && sa[1].level >= sa[0].level);
+// relic 6 (Rusty Silver Sword) squares into the common exponent
+const pr = { ...base, attacks: { ...atk0, relics: [0, 0, 0, 0, 0, { amount: 100 }].map(r => typeof r === 'object' ? r : { amount: 0 }) } };
+const eR = S.simulate({ ...pr, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon;
+assert.ok(Math.abs(eR - e0 * 1.5 ** 2) < 1e-9);
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');

@@ -101,6 +101,11 @@ check(/not reached Unity yet/.test(await text('#unityInfo')) && await page.locat
 await page.click('#planetPlan');
 await page.waitForFunction(() => /simulated runs/.test(document.getElementById('planetOut').textContent), null, { timeout: 120000 });
 check(/already the best/.test(await text('#planetOut')), 'placement plan without zodiacs');
+await page.click('#tab-atk');
+check(/unlock at 15 completed Unity trials/.test(await text('#atkInfo')) && await page.locator('#atkRelicsB tr').count() === 21, 'Attacks tab: lock status and relics');
+await page.click('#atkPlan');
+await page.waitForFunction(() => /Buy next|does not buy|None of the purchases/.test(document.getElementById('atkOut').textContent), null, { timeout: 120000 });
+check(/Buy next: a level of circle 1/.test(await text('#atkOut')), 'attack advice: the free first circle level');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));

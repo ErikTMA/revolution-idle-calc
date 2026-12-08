@@ -23,6 +23,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
 <button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
 <button type="button" role="tab" id="tab-unity" aria-controls="panel-unity">Unity</button>
+<button type="button" role="tab" id="tab-atk" aria-controls="panel-atk">Attacks</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -181,6 +182,22 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p>Lock a trial, then reset your Unity, to run it. Easy trials finish with an Infinity before any Infinity or Eternity, Medium trials with an Eternity before any Eternity, Hard and Insane trials at Unite unless a goal is listed. Each completed trial also saves 2 Eternity Challenge completions through a Unity (50 at most).</p>
 <div class="scroll"><table id="unityTrials"><thead><tr><th>Trial</th><th>Status</th><th>Restriction</th><th>Reward</th></tr></thead><tbody id="unityTrialsB"></tbody></table></div>
 <p><small>Unity formulas are taken from the game code. They are not checked against a save that has Unity yet, and the exp factors behind zodiac levels are not decoded, so zodiac levels and stat values are read from your save rather than predicted.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-atk" aria-labelledby="tab-atk" hidden>
+<section aria-labelledby="atkTitle">
+<div class="row spread"><h2 id="atkTitle">Attacks and relics</h2><span id="atkStatus" class="status"></span></div>
+<p id="atkInfo">Import your save on the Save tab first.</p>
+<div id="atkNow"></div>
+<div class="scroll"><table class="num"><thead><tr><th>Circle</th><th>Level</th><th>Ascensions</th><th>Mult</th><th>Laps per second</th></tr></thead><tbody id="atkCirclesB"></tbody></table></div>
+<h3>One Unity of attacks</h3>
+<p>Simulates the attack circles frame by frame from level 0 (a Unite resets the level; circle levels, ascensions, mults and relics stay). Damage scales with your Score as ((log10 Score) ÷ 5·10¹⁰)², so attacks only start to move with a Unity-era Score. Gold from kills is banked at the next Unite. The advisor tries every purchase your gold allows (a circle level, an ascension, the next level of each unlocked relic) over one Unity of the chosen length.</p>
+<div class="form"><label>Score during the Unity<input id="atkScore" placeholder="e5e10" autocomplete="off"></label><label>Unity length<select id="atkLen"><option value="300">5 minutes</option><option value="1800" selected>30 minutes</option><option value="3600">1 hour</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="atkPlan">Simulate attacks</button></div>
+<div id="atkOut" role="status"></div>
+<h3>Relics</h3>
+<div class="scroll"><table class="num"><thead><tr><th>Relic</th><th>Level</th><th>Effect</th><th>Needs attack level</th><th>Next level costs</th></tr></thead><tbody id="atkRelicsB"></tbody></table></div>
+<p><small>Attacks and relics follow the game code. Relic effects that come from later stages (Tarot, Elements, refine nodes) are not included yet, and nothing here is checked against a save with Attacks.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -427,6 +444,7 @@ function render() {
  if (typeof renderDil === 'function') renderDil();
  if (typeof renderMiles === 'function') renderMiles();
  if (typeof renderUnity === 'function') renderUnity();
+ if (typeof renderAtk === 'function') renderAtk();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1030,6 +1048,49 @@ el('planetPlan').onclick = () => withBusy(async () => {
  (data[key] ||= emptyCase()).planets = r;
  persist();
 });
+const ATK_NAMES = ['Electric Red', 'Firebrick Red', 'Burnt Umber', 'Van Dyke Brown', 'Dark Lava'];
+function renderAtk() {
+ const on = !!imported && !!imported.profile?.attacks;
+ el('atkPlan').disabled = !on || simBusy;
+ if (!on) { setText('atkInfo', imported ? 'This save was imported before Attacks support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('atkStatus', '');
+  for (const id of ['atkNow', 'atkCirclesB', 'atkRelicsB', 'atkOut']) el(id).replaceChildren(); return; }
+ const p = imported.profile, a = p.attacks, U = RISim.unityLayer(p);
+ const trials = Object.values(U.trials).flat().filter(t => t.completed).length;
+ setText('atkStatus', trials >= 15 ? 'Unlocked' : 'Locked');
+ setText('atkInfo', trials >= 15 ? 'Your attack circles and relics from the save.' : 'Attacks unlock at 15 completed Unity trials; you have ' + trials + '. You can still preview them.');
+ if (!el('atkScore').value) el('atkScore').value = scoreFmt(Math.floor(a.scoreL * 100) / 100);
+ const lines = ['Gold: ' + numText(a.gold) + ' · banked at the next Unite: ' + numText(a.goldOnUnity) + ' · attack level ' + format(a.level) + ' (best ' + format(a.maxLevel) + ').'];
+ el('atkNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ const { R } = RISim.relicEffects(a, n => (p.achList || []).includes(n));
+ const sp = [5e-4, 2.5e-4, 1.25e-4, 3.125e-5, 1.25e-5];
+ el('atkCirclesB').replaceChildren(...a.circles.map((c, i) => { const tr = document.createElement('tr');
+  for (const v of [(i + 1) + ' · ' + ATK_NAMES[i], format(c.amount), format(c.asc), numText(c.multL), c.amount ? format(Math.round((c.amount + 20) * sp[i] * (R[6] || 1) * 1e5) / 1e5) : '0']) tr.insertCell().textContent = v; return tr; }));
+ el('atkRelicsB').replaceChildren(...RISim.RELIC_NAMES.map((n, k) => { const r = a.relics[k] || { amount: 0 }, tr = document.createElement('tr');
+  if (a.maxLevel < RISim.RELIC_DATA[k][2]) tr.className = '';
+  for (const v of [(k + 1) + ' · ' + n + ' (' + RISim.RELIC_USE[k] + ')', format(r.amount), '×' + format(Math.round((R[k] || 1) * 1e4) / 1e4), format(RISim.RELIC_DATA[k][2]), numText(RISim.relicCostL(k, r.amount))]) tr.insertCell().textContent = v; return tr; }));
+ if (simBusy) return;
+ const r = data['atk/' + imported.at + '/' + el('atkScore').value + '/' + el('atkLen').value]?.atk;
+ if (!r) { el('atkOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ const tbl = document.createElement('table'); tbl.className = 'num';
+ const hd = tbl.createTHead().insertRow(); for (const h of ['Unity length', 'Attack level reached', 'Gold banked', 'Gold per hour']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+ const tb = tbl.createTBody();
+ for (const m of r.sim.marks) { const tr = tb.insertRow(); for (const v of [timeText(m.time), format(m.level), m.goldL > -Infinity ? numText(m.goldL) : '0', m.goldL > -Infinity ? numText(m.goldL + Math.log10(3600 / m.time)) : '0']) tr.insertCell().textContent = v; }
+ const wrap = document.createElement('div'); wrap.className = 'scroll'; wrap.append(tbl); nodes.push(wrap);
+ const b = r.plan.best, what = o => o.kind === 'relic' ? 'relic ' + (o.k + 1) + ' (' + RISim.RELIC_NAMES[o.k] + ')' : o.kind === 'ascend' ? 'ascend circle ' + (o.i + 1) : 'a level of circle ' + (o.i + 1);
+ line(b ? 'Buy next: ' + what(b) + (b.costL > -Infinity ? ' for ' + numText(b.costL) + ' gold' : '') + ' (best gold per hour over a ' + timeText(r.plan.len) + ' Unity among ' + r.plan.options.length + ' options).' :
+  r.plan.options.length ? 'None of the purchases your gold allows improves a ' + timeText(r.plan.len) + ' Unity.' : 'Your gold does not buy anything yet.', 'best');
+ el('atkOut').replaceChildren(...nodes);
+}
+el('atkPlan').onclick = () => withBusy(async () => {
+ const key = 'atk/' + imported.at + '/' + el('atkScore').value + '/' + el('atkLen').value;
+ const sL = parseScore(el('atkScore').value);
+ const prof = { ...imported.profile, attacks: { ...imported.profile.attacks, scoreL: sL ?? imported.profile.attacks.scoreL } };
+ const r = await runJob({ kind: 'attacks', profile: prof, settings: imported.settings, len: Number(el('atkLen').value) }, q => setText('atkOut', 'Simulating purchases · ' + q.done + ' of ' + q.total));
+ (data[key] ||= emptyCase()).atk = r;
+ persist();
+});
+for (const id of ['atkScore', 'atkLen']) el(id).addEventListener('input', () => render());
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -1170,7 +1231,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1191,7 +1252,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

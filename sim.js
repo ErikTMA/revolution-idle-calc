@@ -219,6 +219,7 @@ function derive(p) {
     spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
     sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1],
     // Unity: slowdown power (1 + zodiac + sacrifice), generator multiplier base 2·Z9·max(1,S9)
+    relic5: p.attacks ? relicEffects(p.attacks, ach).R[5] : 1,
     slowdownPower: 1 + U.add(5), genBaseL: L(2) + U.ZL[9] + Math.max(0, U.SL[9])
   };
 }
@@ -372,7 +373,7 @@ function exponent(r, c) {
   e *= c.dil.du4;
   // Unity: zodiac/sacrifice Common Exponent, Easy Trial 3 (×0.6 while running, ×1.05 once done), Easy Trial 5 cap, Insane Trial 2
   const T = c.U.trials;
-  e *= c.U.zs(2);
+  e *= c.U.zs(2) * c.relic5 ** 2;
   if (T.ET[2].locked) e *= .6;
   if (T.ET[2].completed) e *= 1.05;
   if (T.ET[4].locked) e = Math.min(e, .7);
@@ -869,7 +870,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1315,6 +1316,7 @@ function dilationState(p) {
   const tr = d.tree || { c: 0, t: [0, 0, 0, 0], m: [0, 0, 0, 0], b: [0, 0, 0, 0] };
   const achHas = n => p.achList ? p.achList.includes(n) : p.achievements >= n;
   const U = unityLayer(p);
+  const RL = p.attacks ? relicEffects(p.attacks, achHas).R : [];
   // unspent AP, softcapped, drives Center and Bottom-2
   let ap = p.apFrom && typeof apStatus === 'function' ? Math.max(0, apStatus(p).free) : 0;
   if (ap > 5e5) ap = (ap / 5e5) ** .45 * 5e5;
@@ -1344,7 +1346,7 @@ function dilationState(p) {
   const q = eff.du1;
   const pen = { power: 24 / q + 1, genExp: 999 / q + 1, starExp: 99 / q + 1, asc: 1 - .9 ** q, lap1: 1 - .9 ** q, lap2: 9 / q + 1, ip: 1 - .99 ** q };
   const ec10 = EC_REWARD[9][Math.min((p.ecDone || [])[9] || 0, 5)];
-  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3 * U.zs(15), etersPerSec: tree.mid2 * 10 ** U.UB.eter * U.zs(12) * U.P[4], labPow: U.zs(14), dtpExp: U.zs(18), dpExp: U.zs(16), freeRP: Math.floor(eff.du3 + tree.bot2),
+  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3 * (RL[10] || 1), snReqExp: tree.top3 * U.zs(15), etersPerSec: tree.mid2 * 10 ** U.UB.eter * U.zs(12) * U.P[4], labPow: U.zs(14), dtpExp: U.zs(18), dpExp: U.zs(16) * (RL[9] || 1), freeRP: Math.floor(eff.du3 + tree.bot2),
     dpMultL: eff.du2L + L(ec10) + L(tree.center) + tree.top2L + tree.bot3L + U.UB.DP + L(U.P[6]), unlocked: (p.maxAnimals || (p.animals || []).length) >= 81,
     treeUnlocked: (p.ecDone || []).reduce((x, y) => x + y, 0) >= 50, maxScoreL: d.maxScoreL ?? NEG, dpL: d.dpL ?? NEG, dtpBought: d.dtpBought || 0, dtpSpent: d.dtpSpent || 0 };
 }
@@ -1547,11 +1549,147 @@ function planPlanets(profile, settings = {}, onProgress, budget = 400) {
     changed: best !== start };
 }
 
+// ---------------------------------------------------------------- Attacks and relics (Unity layer)
+const ATK_SPEED = [5e-4, 2.5e-4, 1.25e-4, 3.125e-5, 1.25e-5], ATK_DMG = [1, 3, 10, 150, 5000], ATK_COST = [10, 100, 1000, 1e6, 1e12];
+// relic cost data (log10 base, log10 increment) and attack level needed, relics 0..74
+const RELIC_DATA = [[1, L(1.2), 0], [L(25), L(1.3), 10], [L(50), L(1.5), 20], [L(70), L(2), 30], [2, L(1.4), 40], [L(180), L(1.5), 50], [L(200), L(1.55), 60],
+  [L(500), L(2), 80], [L(2000), L(1.25), 100], [6, L(1.15), 150], [9, L(1.2), 200], [12, L(1.1), 250], [L(3.1e13), L(1.15), 300], [18, L(4000), 360],
+  [24, L(1.6), 400], [25, L(1.05), 420], [29, L(1.333), 480], [50, L(1.75), 640], [52, L(1.2), 700], [95, L(5), 1000], [145, L(8), 1365], [150, 1, 1400],
+  [166, L(6), 1500], [420, 2, 2200], [460, 4, 2300], [1160, 6, 3000], [1420, 8, 3030], [1680, 100, 3060], [2100, 20, 3150], [2480, 15, 3200], [2548, 32, 3250],
+  [2710, 50, 3300], [2820, 33, 3333], [2910, 50, 3350], [3030, 16, 3400], [4660, 8, 3700], [5610, 25, 3800], [6200, 125, 3900], [19500, 1250, 5000],
+  [80000, 4000, 5200], [116000, 6000, 5500], [165000, 7500, 6000], [266666, 6666, 6666], [675000, 25000, 7100], [2.5e6, 1e5, 7500], [2e7, 1e6, 10000],
+  [5e8, 2e7, 12000], [7.5e8, 3e7, 14000], [1.2e9, 1e7, 15000], [1.5e9, 5e8, 16000], [4e9, 5e7, 20000], [1.2e10, 1e8, 20200], [1.5e10, 2e8, 20600],
+  [5.32e10, 4e8, 23500], [1e11, 5e8, 27000], [1.6e11, 2.5e9, 30000], [2e11, 1e9, 30003], [2.5e12, 5e10, 30300], [8.4e12, 1e11, 31000], [1.8e13, 4e11, 32500],
+  [4e13, 5e11, 34500], [4.8e13, 1e12, 35000], [6e13, 2e12, 36000], [8e13, 2.5e12, 37500], [1e14, 1.5e12, 38000], [1.25e14, 5e12, 39000], [2e14, 5e12, 40067],
+  [3.5e14, 5e12, 40400], [1.4e15, 1e13, 42000], [1e16, 1e14, 45600], [1.3e16, 1.5e14, 46300], [1.5e16, 2e14, 47500], [3.4e16, 3e14, 50000],
+  [9e18, 9e16, 60000], [1.5e21, 2e19, 90000]];
+const RELIC_NAMES = ['Silver Coin', 'Pinewood Bracelet', 'Copper Bunny Statuette', 'Four Leaf Clover', 'Wolf Skull', 'Rusty Silver Sword', 'Snail Statue',
+  'Golden Tooth', 'Midas Hand', 'Rusty Car Engine', 'Bottle of Divine Water', 'Sandstone Chest', 'Strategic Board Game', 'Palate Expander',
+  'Comfortable Telescope', 'Cool Glasses', 'Magical Magnet', 'Mythical Rune', 'Ancient Extractor', 'Majestic Halberd', 'Queen of Spades'];
+const RELIC_USE = ['Attack damage', 'Zodiac quality', 'Attack damage per zodiac level', 'Zodiac luck', 'Zodiac sell price', 'Common exponent (squared)',
+  'Attack lap speed', 'Zodiac exp', 'Gold per kill', 'DP gain (power)', 'Supernova power', 'Attack damage per unlocked relic', 'Score → damage power',
+  'Cheaper relics', 'Relics 2 and 4', 'Attack mult gain', 'Relic 9 power', 'Attack ascension power', 'Score → damage divider', 'Relics 16 and 18 power',
+  'Relic 17 power'];
+// log10 price of level n+1 of relic k (n = levels owned), before achievement/relic-13 discounts
+function relicCostL(k, n, disc = 0) {
+  const [b, inc] = RELIC_DATA[k];
+  let c = b + inc * n;
+  for (const [T, f] of [[100, x => 1 + (x - 100) / 100], [250, x => 1 + (x - 250) / 25], [400, x => 1 + (x - 400) / 8], [500, x => 1 + (x - 500) / 100],
+    [1000, x => (1 + (x - 1000) / 100) ** 2], [4000, x => (1 + (x - 4000) / 50) ** 3], [10000, x => (1 + (x - 10000) / 10) ** 4]]) if (n > T) c *= f(n);
+  return c - disc;
+}
+// relic effects that this calculator uses (attacks and core); later-stage modifiers (tarot, elements, refine) are left neutral
+function relicEffects(at, ach) {
+  const lv = k => { const r = (at.relics || [])[k] || {}; return Math.max(0, (r.amount || 0) - (r.regained || 0)); };
+  const M = k => { const r = (at.relics || [])[k] || {}; let m = (ach(226) ? 1.05 : 1) * (ach(237) ? 1.01 : 1) * (ach(270) ? 1.01 : 1);
+    if (ach(239)) { let l = 1 + 1e-5 * (ach(581) ? at.maxLevel : at.level); if (l > 1.1) l = 1.1 * (l / 1.1) ** .1; m *= l; }
+    return m * Math.max(1, 1 + ((r.sacriLevel || 0) - 250) / 500); };
+  const x = k => lv(k) * M(k), R = [];
+  const E = k => lv(k);
+  R[14] = 1 + .01 * x(14); R[19] = 1 + .1 * x(19);
+  let v20 = .01 * E(20); if (v20 > 1) v20 = v20 ** .2 * M(20); if (v20 > 1.4) v20 = 1.4 * (v20 / 1.4) ** .25; R[20] = 1 + v20;
+  let r16 = (1 + .02 * E(16) * M(16)) ** R[20]; if (r16 > 2e10) r16 = 2e10 * (r16 / 2e10) ** .1; R[16] = r16;
+  R[0] = 1 + .2 * x(0); R[1] = 1 + .1 * R[14] * x(1); R[2] = E(2) ? 1.001 + .0002 * M(2) * (E(2) - 1) : 1; R[3] = 1 + .03 * R[14] * x(3);
+  R[4] = 1 + .4 * x(4); R[5] = 1 + .005 * x(5); R[6] = 1 + .03 * x(6); R[7] = (2 * M(7)) ** E(7); R[8] = (1 + .05 * x(8)) ** R[16];
+  R[9] = 1 + .01 * x(9); let r10 = 1 + .002 * x(10); if (r10 >= 1.4) r10 = 1.4 * (r10 / 1.4) ** .1; R[10] = r10;
+  R[11] = E(11) ? 1.1 + .002 * M(11) * (E(11) - 1) : 1; R[12] = 2 + .05 * x(12); R[13] = (2 * M(13)) ** E(13);
+  R[15] = (1 + x(15)) ** R[19]; R[17] = 2 + .05 * x(17) * R[19] ** 2; R[18] = .999 ** x(18);
+  return { R, owned: k => ((at.relics || [])[k] || {}).amount > 0, lv };
+}
+function attacksFromSave(save) {
+  const a = save.attacks || {};
+  return {
+    gold: bigL(a.gold), goldOnUnity: bigL(a.goldOnUnity), level: bigN((a.level || {}).level), maxLevel: bigN(a.maxLevelReached),
+    circles: (a.revolutions || []).slice(0, 5).map(r => ({ amount: Number((r.thisBuyable || {}).amount) || 0, asc: Number(r.ascension) || 0, multL: bigL(r.mult), baseCostL: bigL((r.thisBuyable || {}).baseCost) })),
+    relics: (a.relics || []).slice(0, 75).map(r => ({ amount: bigN(r.amount), sacriLevel: bigN(r.sacriLevel), regained: bigN(r.regainedLevelsEst) })),
+    prestigeL: bigL(a.totalPrestigeMultCurrent), scoreL: bigL(save.score)
+  };
+}
+// enemy HP (log10) at attack level x
+function attackHPL(x) {
+  let h = 2 + (x + 1) / 2 * x * L(1.001) + x * L(1.01) + L(1 + .05 * x);
+  for (const [T, d] of [[1000, 1100], [2000, 256], [3000, 64], [5000, 32], [7000, 16], [10000, 10], [20000, 4], [30000, 2], [40000, 100], [50000, 1]]) if (x > T) h *= 1 + (x - T) / d;
+  for (const [T, d] of [[1e5, 1000], [2.5e5, 100], [5e5, 10], [1e6, 1]]) if (x > T) h *= 1 + (x - T) ** 2 / d;
+  return h;
+}
+// gold per kill (log10) from enemy HP (log10)
+function attackGoldL(hL, R8) {
+  let g = (hL - 2) * .75;
+  for (const [T, q] of [[9, .333], [70, .5], [100, .33], [200, .25], [300, .2], [400, .16], [42000, .01], [160000, .003], [300000, .001], [300000, .001]]) if (g > T) g = T + (g - T) * q;
+  if (g > 1e11) g = 1e11 + (g - 1e11) * (1e11 / g);
+  return g + L(R8);
+}
+// One Unity of attacks, frame by frame: level 0 start, circles keep their levels/ascensions/mults. Returns level and banked gold
+// (log10) at each mark (seconds). The core Score feeding damage is held at `scoreL` (the save's Score unless given).
+function simulateAttacks(profile, opts = {}) {
+  const at = opts.at || profile.attacks, U = unityLayer(profile);
+  const achSet = profile.achList ? new Set(profile.achList) : null, ach = n => achSet ? achSet.has(n) : false;
+  const { R, owned } = relicEffects(at, ach);
+  const fps = opts.fps || 60, dt = 1 / fps, gs = (profile.gameSpeed || 1) * U.zs(21) * U.P[8];
+  const marks = (opts.marks || [10, 30, 60, 120, 300, 600, 1800, 3600]).slice().sort((a, b) => a - b), end = marks[marks.length - 1];
+  const scoreL = opts.scoreL ?? at.scoreL;
+  const zls = (profile.unity && profile.unity.equipped || []).reduce((a, z) => a + (z.level || 0), 0);
+  let maxRelic = 0; while (maxRelic < 75 && at.maxLevel >= RELIC_DATA[maxRelic][2] && ((at.relics || [])[maxRelic] || {}).amount > 0) maxRelic++;
+  const ap = owned(17) ? R[17] : 2;
+  const pc = at.prestigeL || 0;
+  const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000, pExp = pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0;
+  const multGainMult = (owned(15) ? R[15] : 1) * pmg;
+  const sDiv = 10 ** (L(5e10) ** (owned(18) ? R[18] : 1)), sPow = owned(12) ? R[12] : 2, sTot = ach(192) ? 1 : 10;
+  const sBaseL = sPow * (L(Math.max(scoreL, 0)) - L(sDiv)) - L(sTot);   // log10 of ((log10 score)/divider)^power / total divider
+  const otherL = L(owned(0) ? R[0] : 1) + zls * L(owned(2) ? R[2] : 1) + maxRelic * L(owned(11) ? R[11] : 1);
+  const lapMult = owned(6) ? R[6] : 1, R8 = owned(8) ? R[8] : 1;
+  const cs = at.circles.map((c, i) => ({ ...c, prog: 0, dmgL: L(ATK_DMG[i]) + c.asc * L(ap), gainL: L(.001 * multGainMult) + c.asc * L(ap) }));
+  let level = 0, hpL = attackHPL(0), cur = 10 ** 0 * 100, goldL = NEG, t = 0, mi = 0;
+  const out = [];
+  let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
+  while (t < end - 1e-9) {
+    t += dt;
+    if (curL === NEG) { goldL = lAdd(goldL, attackGoldL(hpL, R8)); level++; hpL = attackHPL(level); curL = hpL; }
+    const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
+    let dmgL = NEG;
+    for (let i = 0; i < 5; i++) {
+      const c = cs[i];
+      if (!c.amount) continue;
+      c.prog += dt * (c.amount + 20) * ATK_SPEED[i] * lapMult * gs;
+      if (c.prog >= 1) { const laps = Math.floor(c.prog); c.prog -= laps; c.multL = lAdd(c.multL, c.gainL + L(laps)); dmgL = lAdd(dmgL, c.dmgL + totL + L(laps)); }
+    }
+    if (dmgL !== NEG) { dealtL = lAdd(dealtL, dmgL); curL = dmgL >= curL ? NEG : lSub(curL, dmgL); }
+    while (mi < marks.length && t >= marks[mi] - 1e-9) { out.push({ time: marks[mi], level, goldL, rateL: goldL === NEG ? NEG : goldL - L(marks[mi]), dealtL }); mi++; }
+  }
+  return { marks: out, circles: cs.map(c => ({ amount: c.amount, asc: c.asc, multL: c.multL })), relicEffects: R, maxRelic };
+}
+// Next purchase with the gold you have: each affordable option (a circle level, an ascension, the next level of each unlocked
+// relic) is simulated for one Unity of `len` seconds; the pick has the most gold per hour.
+function planAttacks(profile, len = 600, onProgress) {
+  const at = profile.attacks;
+  const base = simulateAttacks(profile, { marks: [len] }).marks[0];
+  const opts = [];
+  at.circles.forEach((c, i) => {
+    const inc = L(1.25 + .15 * c.asc);
+    // the first level of circle 1 is free
+    const costL = i === 0 && c.amount === 0 && c.asc <= 0 ? NEG : (c.baseCostL > NEG ? c.baseCostL : L(ATK_COST[i])) + c.amount * inc;
+    const unlocked = i === 0 || at.circles[i - 1].amount > 4;
+    if (unlocked && c.amount < 20 && costL <= at.gold) opts.push({ kind: 'level', i, costL, at: { ...at, circles: at.circles.map((q, j) => j === i ? { ...q, amount: q.amount + 1 } : q) } });
+    if (c.amount >= 20) opts.push({ kind: 'ascend', i, costL: NEG, at: { ...at, circles: at.circles.map((q, j) => j === i ? { ...q, amount: 1, asc: q.asc + 1, baseCostL: costL } : q) } });
+  });
+  for (let k = 0; k < 21; k++) {
+    if (at.maxLevel < RELIC_DATA[k][2]) continue;
+    const r = (at.relics || [])[k] || { amount: 0 }, costL = relicCostL(k, r.amount);
+    if (costL <= at.gold) opts.push({ kind: 'relic', k, costL, at: { ...at, relics: at.relics.map((q, j) => j === k ? { ...q, amount: q.amount + 1 } : q) } });
+  }
+  const res = opts.map((o, n) => { const m = simulateAttacks(profile, { at: o.at, marks: [len] }).marks[0]; if (onProgress) onProgress({ done: n + 1, total: opts.length });
+    // gold per hour decides; before the first kill, total damage dealt does
+    const gain = m.rateL === NEG && base.rateL === NEG ? 1e-6 * delta(m.dealtL, base.dealtL) : delta(m.rateL, base.rateL);
+    return { kind: o.kind, i: o.i, k: o.k, costL: o.costL, rateL: m.rateL, level: m.level, dealtL: m.dealtL, gain }; });
+  res.sort((a, b) => b.gain - a.gain);
+  return { len, base, options: res, best: res.find(o => o.gain > 1e-12) || null };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -1560,6 +1698,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'attacks') {
+      root.postMessage({ id, result: { sim: simulateAttacks(profile), plan: planAttacks(profile, e.data.len || 600, p => root.postMessage({ id, progress: p })) } });
     } else if (kind === 'planets') {
       root.postMessage({ id, result: planPlanets(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tree') {
