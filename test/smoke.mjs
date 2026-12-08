@@ -11,6 +11,8 @@ page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const response = await page.goto(url.replace(/#.*$/, '') + '#challenges');
 if (response && !response.ok()) throw new Error('HTTP ' + response.status());
+// sections sit under stage groups: pick the stage first, then the section if the stage has several
+const openTab = async id => { const g = await page.evaluate(t => groupOf(t), id); await page.click('#grp-' + g); if (await page.locator('#tab-' + id).isVisible()) await page.click('#tab-' + id); };
 const check = (ok, msg) => { if (!ok) throw new Error('Smoke check failed: ' + msg); console.log('ok -', msg); };
 const text = async sel => (await page.locator(sel).textContent()).trim();
 
@@ -26,7 +28,7 @@ await page.click('#scoreForm button.primary');
 check(/Measured/.test(await text('#status')), 'recorded score switches label to "Measured"');
 check(/Best tested/.test(await page.locator('#all tr.active td:nth-last-child(2)').textContent()), 'overview row shows "Best tested"');
 await page.reload();
-await page.click('#tab-challenges');
+await openTab('challenges');
 check(/Measured/.test(await text('#status')), 'trial persists across reload (localStorage)');
 await page.click('#history summary');
 await page.click('#undo');

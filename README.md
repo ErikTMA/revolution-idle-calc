@@ -6,7 +6,9 @@ run simulator that estimates how long a challenge takes with your real progressi
 
 Live: https://rev.home.etma.dk
 
-The page has ten tabs: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
+The page groups its sections by stage: **Next step**; **Infinity** (Automation); **Eternity** (Challenges, Supernova,
+EP farming, Animals, Laboratory, Dilation, Milestones); **Unity** (Unity, Attacks, Minerals, Elements, Tarot, Plague,
+Singularity, Particles); **Save**; **About**. The sections: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
 Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
 (Supernova plan), **EP farming** (RP build and Eternity length with the most EP per second in ordinary
 Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, how many AP the best Score and IP peaks of a run buy, and which
