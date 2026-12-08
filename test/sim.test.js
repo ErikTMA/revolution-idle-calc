@@ -245,4 +245,59 @@ assert.equal(S.planMinerals(pm, {}).best, null);
 // polish timing: a run already at level 45 with gold to spare is worth polishing at some point, and the PP match the formula
 const pp = S.prestigePlan({ ...pg, minerals: { ...pg.minerals, best: 45, grid: [45, 30] } }, { len: 3600 }, 'polish');
 assert.ok(pp.nowL === km.ppL(45) && pp.wait.ptsL >= pp.nowL);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks and Minerals checks.');
+// Elements: save parsing, factor and node formulas, generation, neutrality of the hooks, time to afford, advisor
+const E0 = S.elementsFromSave({});
+assert.deepEqual(E0.nodes.map(t => t.length), [11, 10, 12, 11]);
+assert.ok(E0.cur === -1 && E0.amountL.every(a => a === -Infinity) && E0.nodes.flat().every(b => !b));
+assert.equal(S.elementsFromSave({ elements: { curGeneratingElement: 'Wind', earth: { amount: '1e5' }, elemNodesWater: { 2: { bought: true } } } }).cur, 2);
+const Es = S.elementsFromSave({ elements: { earth: { amount: '1e5' }, elemNodesWater: { 2: { bought: true } } } });
+assert.ok(Es.amountL[1] === 5 && Es.nodes[3][2] && !Es.nodes[3][1]);
+const near = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
+const pe = { ...base, currency: [7, 7, 1e13], minerals: { ...M0, nodes: M0.nodes.map((v, i) => i === 54 ? 1 : v) }, elements: { ...E0, infsL: 1000 }, eternities: 99 };
+const se = S.elementState(pe);
+assert.ok(se.unlocked && se.globalL === -10 && se.lsL === 0);
+assert.ok(near(se.els[0].f1L, 2) && near(se.els[1].f1L, 3 * (3 - 2) + 7) && near(se.els[2].f1L, 5 * (Math.log10(2) - 2) + Math.log10(5e6)));   // (log score/1e12)^2, (log infs/100)^3·1e7, (log eters/100)^5·5e6
+assert.ok(near(se.els[1].genL, 0) && near(se.els[1].rateL, 0) && !se.els[1].f3On && !se.els[1].f2On);   // ×1e-10 global multiplier
+const withN = (E, list) => ({ ...E, nodes: E.nodes.map((tr, t) => tr.map((b, i) => b || list.some(([u, j]) => u === t && j === i))) });
+const rn = (p, ids) => ({ ...p, minerals: { ...p.minerals, nodes: p.minerals.nodes.map((v, i) => i in ids ? ids[i] : v) } });
+assert.ok(near(S.elementState(rn(pe, { 56: 1, 59: 10 })).globalL, -9 + 10 * Math.log10(2)));   // refine nodes 57 (×10) and 60 (×2 per level)
+const pX = { ...pe, elements: { ...pe.elements, amountL: [-Infinity, 50 + Math.log10(20), -Infinity, 40] } };
+const nX = S.elemNodes(pX);
+assert.ok(near(nX.eff[1][2], 1.5, 1e-6) && near(nX.eff[3][9], 11, 1e-6) && nX.eff[1][0] === 2 && nX.eff[0][0] === .25);
+assert.ok(near(S.elementState({ ...pX, elements: withN(pX.elements, [[3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [3, 9]]) }).globalL, -10 + Math.log10(11), 1e-6));
+// Earth factor 3 (last node): 1 + log2(log10 IP + 1)/1000 with IP e7, raises generation to that power
+const pF3 = { ...pe, elements: withN(pe.elements, Array.from({ length: 10 }, (_, i) => [1, i])) };
+const s3 = S.elementState(pF3);
+assert.ok(s3.els[1].f3On && near(s3.els[1].f3, 1.003) && near(s3.els[1].genL, (3 * 1 + 7 + 2) * 1.003 - 10));   // node 1 adds 2 to the power
+// neutrality: no Elements, or nothing bought, leaves Attacks and Minerals as they were
+const neutral = { goldPow: 1, ascR0: false, r30Pow: 1, r31: 1, r32Pow: 1 };
+assert.deepEqual(S.elemHooks(base), neutral); assert.deepEqual(S.elemHooks(pX), neutral);
+const pA = { ...pa2, attacks: { ...pa2.attacks, circles: pa2.attacks.circles.map(c => ({ ...c, multL: c.amount ? 20 : 0 })) }, minerals: M0 }, aBase = S.simulateAttacks(pA, { marks: [600] });
+assert.deepEqual(S.simulateAttacks({ ...pA, elements: pX.elements }, { marks: [600] }), aBase);
+// Earth node 3 raises gold per kill to a power, Wind node 6 multiplies ascension power by relic 1
+const pG = { ...pA, elements: withN(pX.elements, [[1, 0], [1, 2]]) };
+assert.ok(near(S.elemHooks(pG).goldPow, 1.5, 1e-6) && S.simulateAttacks(pG, { marks: [600] }).marks[0].goldL > aBase.marks[0].goldL);
+assert.ok(S.elemHooks({ ...pA, elements: withN(E0, [[2, 0], [2, 1], [2, 2], [2, 3], [2, 5]]) }).ascR0);
+// Earth node 4 multiplies relic 32 (Polish points ^)
+const pP = { ...pg, attacks: { ...pg.attacks, relics: Array.from({ length: 32 }, (_, k) => ({ amount: k === 31 ? 50 : 0 })) } };
+const pp0 = S.mineralState(pP).ppL(45), pp1 = S.mineralState({ ...pP, elements: withN({ ...E0, amountL: [-Infinity, 26, -Infinity, -Infinity] }, [[1, 0], [1, 3]]) }).ppL(45);
+assert.ok(pp1 > pp0 && pp0 > S.mineralState(pg).ppL(45) - 1e-9);
+// time to afford: constant generation → amount/rate seconds; growing generation (Earth node 6 powers relic 37, the global multiplier)
+// is faster than the starting rate says
+const tE = S.elemTimes(pe, pe.elements, 1, [-1, 2]);
+assert.ok(near(tE[0], .1, 1e-9) && near(tE[1], 100, 1e-6));
+const pW = { ...pe, attacks: { ...atk0, relics: Array.from({ length: 37 }, (_, k) => ({ amount: k === 36 ? 100 : 0 })) },
+  elements: { ...pe.elements, amountL: [-Infinity, 2, -Infinity, -Infinity], nodes: withN(E0, Array.from({ length: 6 }, (_, i) => [1, i])).nodes } };
+const rW = S.elementState(pW).els[1].rateL, tW = S.elemTimes(pW, pW.elements, 1, [8])[0];
+assert.ok(near(rW, 12 - 10 + Math.log10(11) * (1 + Math.log10(101) / 100), 1e-9) && tW < .95 * 10 ** (8 - rW) && tW > 10 ** (8 - rW - .2));
+const sW = S.simulateElements(pW, 1, [60, 3600]);
+assert.ok(sW[1].amountL > sW[0].amountL && sW[0].amountL > 2 && 10 ** sW[0].amountL > 100 + 60 * 10 ** rW && 10 ** sW[0].amountL < 1.2 * (100 + 60 * 10 ** rW));
+// advisor: Earth is the only element that grows, so generate Earth; its first node raises the power on log10(infs)/100 = 10 → buy it
+const ad0 = S.planElements(pe);
+assert.equal(ad0.generate, 1); assert.equal(ad0.buy, null); assert.ok(near(ad0.goal.time, .1, 1e-6) && ad0.goal.t === 1 && ad0.goal.i === 0);
+const ad1 = S.planElements({ ...pe, elements: { ...pe.elements, amountL: [-Infinity, 0, -Infinity, -Infinity] } });
+assert.ok(ad1.buy.t === 1 && ad1.buy.i === 0 && near(ad1.buy.parts.gen, 2 / 4));
+// with infs where log10/100 < 1 a higher power lowers generation: the node is still the only one to buy, and the loss shows
+const ad2 = S.planElements({ ...pe, elements: { ...pe.elements, infsL: 10, amountL: [-Infinity, 0, -Infinity, -Infinity] } });
+assert.ok(ad2.buy.i === 0 && ad2.buy.gain < 0);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals and Elements checks.');

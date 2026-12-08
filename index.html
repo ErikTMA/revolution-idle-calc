@@ -25,6 +25,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-unity" aria-controls="panel-unity">Unity</button>
 <button type="button" role="tab" id="tab-atk" aria-controls="panel-atk">Attacks</button>
 <button type="button" role="tab" id="tab-min" aria-controls="panel-min">Minerals</button>
+<button type="button" role="tab" id="tab-elem" aria-controls="panel-elem">Elements</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -216,6 +217,22 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="minPlan">Simulate minerals</button></div>
 <div id="minOut" role="status"></div>
 <p><small>Minerals follow the game code for spawning, spawn cost, VP income, merging, merge level, magnets, mineral and polish upgrades, Polish and Refine points. Refine-node effects come from the wiki (the game's refine node code is not read), and only these are used: nodes 1, 4, 5, 6, 9, 10, 12, 16, 18, 19, 20, 22, 23, 24, 25, 26, 27, 31, 34, 36, 37, 45, 50, 52, 69, 72, 73, 80, 95 and 98. Not modelled: runes, spawning and merging special minerals (their effects from the save are used), sacrifice dust, the other refine nodes, polish enhance costs, mineral deletion, Tarot, Elements and later stages. The common exponent (mineral upgrade 8) and white special minerals (game speed) are used in every simulation on the other tabs. Nothing here is checked against a save with Minerals yet.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-elem" aria-labelledby="tab-elem" hidden>
+<section aria-labelledby="elemTitle">
+<div class="row spread"><h2 id="elemTitle">Elements</h2><span id="elemStatus" class="status"></span></div>
+<p id="elemInfo">Import your save on the Save tab first.</p>
+<div id="elemNow"></div>
+<div class="scroll"><table class="num"><thead><tr><th>Element</th><th>Amount</th><th>Per second if generating</th><th>Factor 1</th><th>Factor 3</th><th>Factor 2</th><th>Generating</th></tr></thead><tbody id="elemB"></tbody></table></div>
+<h3>Element trees</h3>
+<p>Each node is paid with its own element and needs every node listed under "Needs". Effects grow with the element amount you hold, so spending lowers them again.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Node</th><th>Status</th><th>Cost</th><th>Effect now</th><th>Needs</th><th>Changes</th></tr></thead><tbody id="elemTreeB"></tbody></table></div>
+<h3>Advisor</h3>
+<p>Tries every node whose prerequisites you own. Each one is scored by what it changes in the calculator, with its cost paid: generation of the four elements (averaged), attack gold per hour over a 10 min Unity, VP per hour over 1 h, PP per Polish and refine points per Refine. Buy next: the affordable node with the biggest gain, otherwise the cheapest affordable one (it opens the next nodes). Generate now: the element whose next node gives the most gain per hour of generating it (nodes of that element you can already afford count as bought first).</p>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="elemPlan">Advise on elements</button></div>
+<div id="elemOut" role="status"></div>
+<p><small>Generation follows the game code: factor 1 from Score, Infinities, Eternities or zodiac luck, factor 3 from ascension power, IP, EP or the achievement 29 bonus once the last node is bought, the global multiplier (×1e-10, refine nodes 57 and 60, relic 37, Water node 10, blue sacrifice) and local speed (mineral local speed bonus ^0.05, orange sacrifice). Factor 2 needs the King card of each suit (Tarot) and stays off here. Zodiac luck and quality are not in the save; they are rebuilt from your zodiacs, planets, donuts, relics 2/4/25/26, minerals and achievements without Tarot and later terms. The common exponent, generator exponent and ascension power are estimated for an Infinity with every Infinity upgrade bought. Refine-node effects come from the wiki; refine node 75 (factor 2 base) is left out. Node effects used elsewhere: Earth 3 (attack gold), Wind 6 (attack ascension power), Fire 5, Earth 4, Wind 5 (relics 31, 32, 33 in Minerals). Not modelled: nodes that change refine nodes, special minerals, donut game speed, runes, Tarot cards and Singularity. Nothing here is checked against a save with Elements yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -464,6 +481,7 @@ function render() {
  if (typeof renderUnity === 'function') renderUnity();
  if (typeof renderAtk === 'function') renderAtk();
  if (typeof renderMin === 'function') renderMin();
+ if (typeof renderElem === 'function') renderElem();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -571,7 +589,11 @@ el('copy').onclick = async () => {
 // ---------------------------------------------------------------- save import and simulation
 const importKey = 'revolution-idle-imported-v1';
 let imported = null;
-try { imported = JSON.parse(localStorage.getItem(importKey)); } catch {}
+// JSON has no -Infinity (log10 of zero): store it as a marker and turn it back on load. Profiles stored before the marker
+// existed have null in those places, which only ever meant -Infinity there.
+const infOut = (k, v) => v === -Infinity ? '-inf' : v;
+const infIn = v => v === null || v === '-inf' ? -Infinity : Array.isArray(v) ? v.map(infIn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, infIn(x)])) : v;
+try { imported = JSON.parse(localStorage.getItem(importKey)); if (imported && imported.profile) imported.profile = infIn(imported.profile); } catch {}
 const timeText = sec => sec < 60 ? format(Math.round(sec * 100) / 100) + ' s' : sec < 3600 ? Math.floor(sec / 60) + ' min ' + Math.round(sec % 60) + ' s' :
  sec < 172800 ? format(Math.round(sec / 360) / 10) + ' h' : format(Math.round(sec / 8640) / 10) + ' days';
 function simText(r) { return r.reached ? 'clears in ' + timeText(r.time) + '.' : 'stalls at ' + scoreFmt(Math.floor(r.scoreL)) + '.'; }
@@ -657,7 +679,7 @@ async function importSave() {
   if (!res.ok || !body.save) throw new Error(body.error || 'The server could not read this save.');
   const profile = RISim.profileFromSave(body.save);
   imported = { profile, settings: RISim.settingsFromSave(body.save), at: Date.now() };
-  try { localStorage.setItem(importKey, JSON.stringify(imported)); } catch {}
+  try { localStorage.setItem(importKey, JSON.stringify(imported, infOut)); } catch {}
   el('saveText').value = '';
   el('rp').value = profile.maximumRP;
   el('difficulty').value = ecState(Number(el('ec').value)).next;
@@ -1179,6 +1201,70 @@ el('minPlan').onclick = () => withBusy(async () => {
  persist();
 });
 for (const id of ['minGold', 'minLevel', 'minMerge', 'minLen']) el(id).addEventListener('input', () => render());
+const ELEM_SUIT = ['Wands', 'Pentacles', 'Swords', 'Cups'];
+const elemKey = () => 'elem/' + imported.at;
+const elemNum = v => Number.isFinite(v) && Math.abs(v) < 1e6 ? format(Number(v.toPrecision(5))) : numText(Math.log10(v));
+function elemEffText(n, t, i) {
+ const [op] = RISim.ELEM_INFO[t][i];
+ if (i === RISim.ELEM_LAST[t]) return 'unlock';
+ if (t === 3 && i === 9) return '×' + numText(n.w9L);
+ return op + elemNum(n.eff[t][i]);
+}
+const ELEM_USE = { tarot: ' (needs Tarot, not in the calculator yet)', none: ' (not modelled)', est: ' (only feeds the zodiac quality estimate)' };
+function renderElem() {
+ const on = !!imported && !!imported.profile?.elements;
+ el('elemPlan').disabled = !on || simBusy;
+ if (!on) { setText('elemInfo', imported ? 'This save was imported before Elements support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('elemStatus', '');
+  for (const id of ['elemNow', 'elemB', 'elemTreeB', 'elemOut']) el(id).replaceChildren(); return; }
+ const p = imported.profile, E = p.elements, st = RISim.elementState(p), n = st.nodes, c = st.core, amt = E.amountL.map(nl);
+ setText('elemStatus', st.unlocked ? 'Unlocked' : 'Locked');
+ setText('elemInfo', st.unlocked ? 'Your elements from the save.' : 'Elements unlock with refine node 55. They are not unlocked in this save yet, so everything below starts from zero. You can still preview them.');
+ const lines = [
+  'Generating now: ' + (E.cur >= 0 ? RISim.ELEMENTS[E.cur] : 'nothing') + '. Only the element you choose grows. Global element multiplier ×' + numText(st.globalL) + ' · local speed ×' + numText(st.lsL) + '.',
+  'Factor inputs: Score ' + scoreFmt(Math.floor(nl(c.scoreL) * 100) / 100) + ', Infinities ' + numText(nl(c.infsL)) + ', Eternities ' + format(c.eters) + ', zodiac luck about ' + numText(st.luckL) + ' (' + st.waterZ +
+   ' Water zodiacs on planets), base zodiac quality about ' + numText(st.qualityL) + ', ascension power about ' + numText(c.ascL) + ', IP ' + numText(nl(c.IPL)) + ', EP ' + numText(nl(c.EPL)) + ', achievement 29 bonus ' + elemNum(c.ach29) + '.'
+ ];
+ el('elemNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ el('elemB').replaceChildren(...RISim.ELEMENTS.map((name, t) => { const x = st.els[t], tr = document.createElement('tr');
+  if (E.cur === t) tr.className = 'active';
+  for (const v of [name, numText(amt[t]), numText(x.rateL), '×' + numText(x.f1L), x.f3On ? '^' + elemNum(x.f3) : 'off (^' + elemNum(x.f3) + ' with ' + name + ' node ' + (RISim.ELEM_LAST[t] + 1) + ')',
+   'off: King of ' + ELEM_SUIT[t] + ' (Tarot)', E.cur === t ? 'yes' : '']) tr.insertCell().textContent = v; return tr; }));
+ const rows = [];
+ RISim.ELEMENTS.forEach((name, t) => RISim.ELEM_COSTL[t].forEach((cL, i) => {
+  const tr = document.createElement('tr'), bought = E.nodes[t][i], avail = RISim.elemAvail(E, t, i), [, what, use] = RISim.ELEM_INFO[t][i];
+  if (avail) tr.className = 'active';
+  for (const v of [name + ' ' + (i + 1), bought ? 'Bought' : avail ? (amt[t] >= cL ? 'Affordable' : 'Available') : 'Locked', numText(cL) + ' ' + name, elemEffText(n, t, i),
+   RISim.ELEM_PREV[t][i].map(j => name + ' ' + (j + 1)).join(', ') || '—', what + (ELEM_USE[use] || '')]) tr.insertCell().textContent = v;
+  rows.push(tr);
+ }));
+ el('elemTreeB').replaceChildren(...rows);
+ if (simBusy) return;
+ const r = data[elemKey()]?.elem;
+ if (!r) { el('elemOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ const nm = o => RISim.ELEMENTS[o.t] + ' node ' + (o.i + 1);
+ const PART = { gen: 'element generation', gold: 'attack gold per hour', vp: 'VP per hour', pp: 'PP per Polish', rfp: 'refine points per Refine' };
+ const gainText = o => Object.entries(o.parts).filter(([, v]) => Math.abs(v) > 1e-9).map(([k, v]) => PART[k] + ' ×' + numText(v)).join(', ') || 'no modelled effect';
+ const pl = r.plan, b = pl.buy;
+ line(b ? 'Buy next: ' + nm(b) + ' for ' + numText(b.costL) + ' ' + RISim.ELEMENTS[b.t] + ' (' + gainText(b) + (b.gain > 1e-9 ? '' : '; it opens the next nodes') + ').' :
+  'Nothing you can afford yet.', 'best');
+ if (pl.goal) line('Generate now: ' + RISim.ELEMENTS[pl.generate] + '. ' + (pl.goal.first.length ? 'After buying ' + pl.goal.first.map(i => RISim.ELEMENTS[pl.goal.t] + ' node ' + (i + 1)).join(', ') + ', its' : 'Its') +
+  ' next node, ' + nm(pl.goal) + ' (' + numText(pl.goal.costL) + '), takes about ' + timeText(pl.goal.time) + ' and gives ' + gainText(pl.goal) + '.', 'best');
+ else line(pl.options.length ? 'No element reaches its next node within 10 years at the current generation.' : 'Every node is bought.');
+ const tbl = document.createElement('table'); tbl.className = 'num';
+ const hd = tbl.createTHead().insertRow(); for (const h of ['Node', 'Cost', 'Time to afford', 'Gain (log₁₀)', 'What it changes']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+ const tb = tbl.createTBody();
+ for (const o of pl.options) { const tr = tb.insertRow(); for (const v of [nm(o), numText(o.costL), o.afford ? 'now' : o.time != null && o.time < Infinity ? timeText(o.time) : 'over 10 years', format(Math.round(o.gain * 1e4) / 1e4), gainText(o)]) tr.insertCell().textContent = v; }
+ const wrap = document.createElement('div'); wrap.className = 'scroll'; wrap.append(tbl); nodes.push(wrap);
+ line(RISim.ELEMENTS[r.sim.t] + ' while generating it: ' + r.sim.marks.map(m => timeText(m.time) + ' → ' + numText(nl(m.amountL))).join(' · ') + '.');
+ el('elemOut').replaceChildren(...nodes);
+}
+el('elemPlan').onclick = () => withBusy(async () => {
+ const key = elemKey();
+ const r = await runJob({ kind: 'elements', profile: imported.profile }, q => setText('elemOut', 'Simulating nodes · ' + q.done));
+ (data[key] ||= emptyCase()).elem = r;
+ persist();
+});
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -1319,7 +1405,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1333,14 +1419,14 @@ function renderSpeed() {
 el('gameSpeed').addEventListener('input', () => {
  if (!imported) return;
  imported.profile.gameSpeed = Number(el('gameSpeed').value);
- try { localStorage.setItem(importKey, JSON.stringify(imported)); } catch {}
+ try { localStorage.setItem(importKey, JSON.stringify(imported, infOut)); } catch {}
  for (const entry of Object.values(data)) for (const f of simCacheFields) delete entry[f];
  nextResult = null; try { localStorage.removeItem(nextKey); } catch {}
  persist(); render();
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

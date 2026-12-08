@@ -871,7 +871,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1631,7 +1631,8 @@ function simulateAttacks(profile, opts = {}) {
   const scoreL = opts.scoreL ?? at.scoreL;
   const zls = (profile.unity && profile.unity.equipped || []).reduce((a, z) => a + (z.level || 0), 0);
   let maxRelic = 0; while (maxRelic < 75 && at.maxLevel >= RELIC_DATA[maxRelic][2] && ((at.relics || [])[maxRelic] || {}).amount > 0) maxRelic++;
-  const ap = owned(17) ? R[17] : 2;
+  const eh = elemHooks(profile);   // Elements: Earth node 3 powers gold, Wind node 6 multiplies ascension power by relic 1
+  const ap = (owned(17) ? R[17] : 2) * (eh.ascR0 ? R[0] : 1);
   const pc = at.prestigeL || 0;
   const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000, pExp = pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0;
   const multGainMult = (owned(15) ? R[15] : 1) * pmg;
@@ -1645,7 +1646,7 @@ function simulateAttacks(profile, opts = {}) {
   let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
   while (t < end - 1e-9) {
     t += dt;
-    if (curL === NEG) { goldL = lAdd(goldL, attackGoldL(hpL, R8) + mc.goldL); level++; hpL = attackHPL(level); curL = hpL; }
+    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow); level++; hpL = attackHPL(level); curL = hpL; }
     const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
     let dmgL = NEG;
     for (let i = 0; i < 5; i++) {
@@ -1811,7 +1812,8 @@ function mineralState(p, m) {
   const LS = (p.gameSpeed || 1) * 10 ** lsbL;
   const r22 = 1 + .05 * rl.x(22) * (has(23) ? 1 + .1 * nv(23) : 1), r21L = r22 * L(1 + rl.x(21));
   const r27 = rl.lv(27) >= 1 ? 1.01 + .001 * rl.M(27) * (rl.lv(27) - 1) : 1;
-  let r30 = .99 ** rl.x(30); if (r30 < .125) r30 = .125 * (r30 / .125) ** .05;
+  const eh = elemHooks(p);   // Elements: Fire node 5 (relic 31 ^), Earth node 4 (relic 32 ×), Wind node 5 (relic 33 ^)
+  let r30 = (.99 ** rl.x(30)) ** eh.r30Pow; if (r30 < .125) r30 = .125 * (r30 / .125) ** .05;
   const r13L = rl.lv(13) * L(2 * rl.M(13));
   const baseL = L((3 + nv(0)) * (has(72) ? 10 : 1)), mergeRateL = L(2 * (1 + .5 * nv(15)));
   const vpConstL = L(.01) + r21L + pe[0] + (ms[1][2] ? L(5) : 0) + ue[10] + sme[0];
@@ -1850,7 +1852,7 @@ function mineralState(p, m) {
     q = lFloor(q + ppBL);
     if (ach(267)) q += LOG2;
     if (has(9)) q = lRound(q * (1 + .1 * nv(9)));
-    if (own(31)) q = lRound(q * (1 + .01 * rl.x(31)));
+    if (own(31)) q = lRound(q * (1 + .01 * rl.x(31)) * eh.r31);
     return q + ue[11] + sme[6];
   };
   const rfpL = best => {
@@ -1859,7 +1861,7 @@ function mineralState(p, m) {
     let q = lRound((1 + y / 30) * L(1 + y / 9) + Math.floor(y / 10) * LOG2);
     q = lFloor(q + L(1 + 4 * (y / 30) ** .5));
     if (best >= 100) { let x = best - 100; if (x > 10) x = 10 * (x / 10) ** .3; q = lFloor(q * (1 + x / 100)); }
-    if (own(32)) q += L(1 + .1 * rl.x(32));
+    if (own(32)) q += L(1 + .1 * rl.x(32)) * eh.r32Pow;
     q += L(sme[7]) + nv(49) * LOG2;
     if ((sac[7] || 0) >= 27) { let l2 = sac[7]; if (l2 > 45) l2 = (l2 / 45) ** .25 * 45; q *= 1 + .02 * (l2 - 26); }
     return q;
@@ -1890,7 +1892,7 @@ function simulateMinerals(profile, opts = {}) {
   const dt = Math.max(1, end / (opts.steps || 20000)), mode = opts.merge || 'manual';
   const upg = [...m0.upg], cnt = new Map();
   let n = 0, vpL = m0.vpL, gainedL = NEG, costL = m0.costL, goldL = opts.goldL ?? (profile.attacks ? profile.attacks.gold : NEG);
-  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL);
+  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL) * elemHooks(profile).goldPow;
   let magnets = m0.magnets, mLv = m0.mergeLevel, mExp = m0.mergeExp, best = m0.best, accP = 0, accM = 0, since = m0.mergeProgress || 0;
   let spawns = 0, merges = 0, incomeL = NEG, dirty = true, par = new Map();
   const auto = opts.autoSpawn ?? (K.autoSpawnOK && m0.autoSpawn), margin = auto && !K.freeSpawn ? 1 : 0;
@@ -2021,11 +2023,240 @@ function mineralsReport(profile, opts = {}, onProgress) {
     polish: prestigePlan(profile, { ...opts, len: Math.max(len, 6 * 3600) }, 'polish'), refine: prestigePlan(profile, { ...opts, len: Math.max(len, 24 * 3600) }, 'refine') };
 }
 
+// ---------------------------------------------------------------- Elements (Unity layer, unlocked by refine node 55)
+const ELEMENTS = ['Fire', 'Earth', 'Wind', 'Water'];   // the game's element order (generation, factors, save enum)
+const ELEM_SAVE = [['fire', 'elemNodesFire'], ['earth', 'elemNodesEarth'], ['wind', 'elemNodesWind'], ['water', 'elemNodesWater']];
+// prerequisites of each tree node (all must be bought) and log10 node costs; the last node of a tree unlocks factor 3
+const ELEM_PREV = [
+  [[], [0], [1], [1], [2, 3], [4], [4], [4], [5, 6], [6, 7], [8, 9]],
+  [[], [0], [0], [0], [1], [2, 3], [5], [6], [6], [7, 8]],
+  [[], [0], [1], [2], [2], [3], [2], [4], [5, 6], [7], [8], [9]],
+  [[], [0], [0], [1], [2], [3], [3, 4], [4], [5, 6], [6, 7], [8, 9]]];
+const ELEM_COSTL = [
+  [-1, 0, L(3), 1, 6, 25, 500, 600, 700, 850, 1300],
+  [-1, L(2), L(25), 6, 9, 30, 500, 600, 700, 1350],
+  [-1, 1, L(250), L(2000), 6, 40, 500, 600, 700, 800, 1024, 1400],
+  [-1, L(40), L(600), 6, 9, 70, 350, 500, 700, 900, 1080]];
+// [how the effect applies, what it changes, what the calculator does with it: gen (element generation), gold (attacks),
+//  vp / pp / rfp (minerals), est (only the luck/quality estimate), tarot (needs a later stage), none (consumer not modelled)]
+const ELEM_INFO = [
+  [['+', 'Fire factor 1 exponent', 'gen'], ['^', 'mineral VP reward for attack ascension power', 'none'], ['×', 'Fire generation (attack level above 3,600)', 'gen'],
+    ['×', 'relic 26 (quality donut)', 'est'], ['^', 'relic 31 (mineral spawn cost)', 'vp'], ['', 'a refine node effect', 'none'], ['×', 'Fire factor 2', 'tarot'],
+    ['×', 'Fire factor 1 (from Wand cards)', 'tarot'], ['×', 'first Wand card bonus', 'tarot'], ['×', 'relic 45 (special mineral exp)', 'none'], ['', 'unlocks Fire factor 3', 'gen']],
+  [['+', 'Earth factor 1 exponent', 'gen'], ['×', 'a refine node effect', 'none'], ['^', 'attack gold per kill', 'gold'], ['×', 'relic 32 (Polish points)', 'pp'],
+    ['', 'a refine node effect', 'none'], ['^', 'relic 37 (global element multiplier)', 'gen'], ['×', 'Earth factor 2', 'tarot'], ['×', 'Earth factor 1 (from Pentacle cards)', 'tarot'],
+    ['×', 'first Pentacle card bonus', 'tarot'], ['', 'unlocks Earth factor 3', 'gen']],
+  [['+', 'Wind factor 1 exponent', 'gen'], ['÷', 'special mineral cost', 'none'], ['×', 'relic 25 (luck donut)', 'gen'], ['×', 'Wind generation (Polish points above 1.08e308)', 'gen'],
+    ['^', 'relic 33 (refine points)', 'rfp'], ['', 'attack ascension power × relic 1', 'gold'], ['×', 'Wind factor 2', 'tarot'], ['×', 'Wind factor 1 (from Sword cards)', 'tarot'],
+    ['×', 'first Sword card bonus', 'tarot'], ['×', 'relic 41 (special mineral effects)', 'none'], ['×', 'a refine node effect', 'none'], ['', 'unlocks Wind factor 3', 'gen']],
+  [['×', 'zodiac luck, once per Water zodiac on a planet', 'gen'], ['×', 'a refine node effect', 'none'], ['×', 'relic 24 (game speed donut)', 'none'], ['×', 'relic 34 (rune speed)', 'none'],
+    ['+', 'first node of every element (Fire ×0.06, Earth ×0.5, Wind ×0.3, Water ×0.01 of this)', 'gen'], ['×', 'a refine node effect', 'none'], ['×', 'Water factor 2', 'tarot'], ['×', 'Water factor 1 (from Cup cards)', 'tarot'],
+    ['×', 'first Cup card bonus', 'tarot'], ['×', 'global element multiplier', 'gen'], ['', 'unlocks Water factor 3', 'gen']]];
+const ELEM_LAST = [10, 9, 11, 10];
+const ELEM_HOOKS = { gold: [[1, 2], [2, 5]], vp: [[0, 4]], pp: [[1, 3]], rfp: [[2, 4]] };
+function elementsFromSave(save) {
+  const e = save.elements || {}, inf = save.infinity || {};
+  return {
+    amountL: ELEM_SAVE.map(([k]) => bigL((e[k] || {}).amount)),
+    cur: enumIdx(e.curGeneratingElement, ELEMENTS),   // -1: none
+    nodes: ELEM_SAVE.map(([, k], t) => ELEM_COSTL[t].map((_, i) => !!(((e[k] || {})[i]) || {}).bought)),
+    infsL: bigL(inf.infs), prestigeExp: Number((save.prestigeExp || [])[0]) || 1
+  };
+}
+const elemAvail = (E, t, i) => !E.nodes[t][i] && ELEM_PREV[t][i].every(j => E.nodes[t][j]);
+const capv = (v, a, q) => v > a ? v * (v / a) ** q : v;
+// Node effects for the amounts in E (every node has an effect, bought or not; consumers check `bought`). w9L: Water node 10 (log10).
+const elemE = E => ({ ...E, amountL: E.amountL.map(v => v ?? NEG) });   // log10 amounts come back as null from localStorage
+function elemNodes(p, E) {
+  E = elemE(E || p.elements);
+  const RN = i => ((p.minerals || {}).nodes || [])[i] || 0;
+  const B = (t, i) => !!E.nodes[t][i];
+  const xL = E.amountL.map(a => a + (RN(90) ? 100 : 0));   // refine node 91: as if you had ×1e100
+  const lg = (t, d) => lAdd(xL[t] - L(d), 0), lg1 = t => lg(t, 1);
+  const ach = n => (p.achList || []).includes(n), rl = relicEffects(p.attacks || { relics: [] }, ach);
+  let w4 = lg(3, 1e6); if (w4 > 10) w4 *= (w4 / 10) ** .25;
+  const first = (b, r58, wt) => b + (RN(58) ? r58 : 0) + (B(3, 4) ? wt * w4 : 0);
+  const node6 = t => { let v = Math.max(400, xL[t]) / 400; for (const [a, q] of t === 0 ? [[2, .3], [3, .125], [5, .03]] : [[2, .32], [3, .16], [5, .025]]) v = capv(v, a, q); return v; };
+  const k93 = RN(93) ? .5 : 1;
+  const lvl = (p.attacks || {}).level || 0, ppL = (p.minerals || {}).ppL ?? NEG;
+  let r38 = 1 + .1 * rl.x(38); if (r38 >= 2.5) r38 = 2.5 * (r38 / 2.5) ** .05;
+  let w10 = lg1(2) / 50000 + 1; for (const [a, q] of [[1.1, .5], [1.25, .2], [1.5, .04], [2, .01]]) w10 = sc(w10, a, q);
+  let w9L = lAdd(0, .025 * xL[3]); if (w9L > 1e4) w9L = 1e4 + (w9L - 1e4) * .01;
+  let v6w = Math.max(300, lg1(3)) / 300; for (const [a, q] of [[2, .25], [3, .1], [5, .025]]) v6w = sc(v6w, a, q);
+  const e4 = t => { let l = lg(t, 1e6); if (l > 10) l *= (l / 10) ** .25; return l; };
+  const eff = [
+    [first(.25, .25, .06), sc(sc(sc(lg1(0) / 50 + 1, 10, .5 ** k93), 25, .25 ** k93), 100, .1 ** k93), lvl > 3600 ? 1 + (lvl - 3600) ** 2 / 100 : 1,
+      sc(sc(lg(0, 20) / 30 + 1, 3, .2), 4, .1), sc(lg(0, 1e6) / 100 + 1, 2, .16), lg1(0) / 100, node6(0), 1, lg1(0) / 1000 + 1, 1 + lg1(0) ** .1, 1],
+    [first(2, 1.5, .5), lg(1, 5) / 40 + 1, sc(lg(1, 20) / 100 + 1, 1.5, .1), sc(sc(lg(1, 1e6) / 100 + 1, 2, .16), 4, .1), e4(1) / 10,
+      sc(lg1(1) / 100 + 1, 500, .25), node6(1), 1, lg1(1) / 1000 + 1, 1],
+    [first(3, 1.2, .3) * (rl.owned(38) ? r38 : 1), lg(2, 10) / 10 + 1, sc(sc(lg(2, 100) * .125 + 1, 3, .2), 4, .1),
+      ppL > L(1.08) + 308 ? 1 + (lAdd(ppL, 0) - 308) ** 2 / 100 : 1, sc(lg(2, 1e6) / 100 + 1, 2, .16), 1, node6(2), 1, lg1(2) / 1000 + 1, 1 + lg1(2) ** .125, w10, 1],
+    [first(1.1, .01, .01), lg(3, 50) / 2.5 + 1, sc(sc(lg(3, 300) / 50 + 1, 3, .2), 4, .1), sc(sc(lg(3, 1e6) / 100 + 1, 2, .16), 4, .1), w4, 2, v6w, 1,
+      lg1(3) / 1000 + 1, w9L < 300 ? 10 ** w9L : Infinity, 1]];
+  return { B, eff, w9L, xL, RN, rl, ach, on: (t, i) => B(t, i) ? eff[t][i] : 1 };
+}
+// what earlier stages read from the element trees; all 1 without Elements
+function elemHooks(p) {
+  const E = p.elements;
+  if (!E || !E.nodes.some(tr => tr.some(Boolean))) return { goldPow: 1, ascR0: false, r30Pow: 1, r31: 1, r32Pow: 1 };
+  const n = elemNodes(p, E);
+  return { goldPow: n.on(1, 2), ascR0: n.B(2, 5), r30Pow: n.on(0, 4), r31: n.on(1, 3), r32Pow: n.on(2, 4) };
+}
+// Core values the factors read. Score, Infinities, Eternities, IP, EP and Supernova come from the save; the common exponent,
+// generator exponent and ascension power are run values, estimated for an Infinity with every Infinity upgrade bought.
+function elemCore(p) {
+  const E = p.elements || {}, c = derive(p), r = newRun(c, p);
+  for (let i = 1; i <= 45; i++) r.upg.add(i);
+  r.infsL = E.infsL ?? NEG; r.pe = [Math.max(1, E.prestigeExp || 1), Math.max(1, E.prestigeExp || 1)];
+  multipliers(r, c); exponent(r, c); genExponent(r, c);
+  const cur = (p.currency || []).map(v => v ?? NEG);
+  return { scoreL: cur[2] ?? NEG, infsL: E.infsL ?? NEG, eters: p.eternities || 0, IPL: cur[1] ?? NEG, EPL: cur[0] ?? NEG, sn: p.supernova || 0,
+    ascL: r.ascL, expon: r.expon, genExp: r.genExp, ach29: c.ach(29) && c.ach(140) ? 1 + .3 * c.U.zs(20) : 1 };
+}
+const ll = xL => xL === NEG ? NEG : L(lAdd(xL, 0));   // log10(log10(x + 1)) from log10 x
+// One frame of the element formulas: factors, global multiplier, local speed and generation per second (log10) of every element.
+function elementState(p, E, core) {
+  E = elemE(E || p.elements); core = core || elemCore(p);
+  const n = elemNodes(p, E), { B, eff, RN, rl, ach } = n, U = unityLayer(p), mm = p.minerals || null;
+  const k = mm ? mineralState(p, mm) : null, sac = (mm && mm.sacri) || [];
+  const sacE2 = (t, f) => { let l = sac[t] || 0; if (l < 27) return 1; if (l > 45) l = (l / 45) ** .25 * 45; return f(l); };
+  // zodiac luck and base quality as the Unity code builds them (log10); later-stage terms are left out
+  const donut = (i, b, r) => L(1 + (((p.unity || {}).donuts || [])[i] || 0) * b) * r;   // (1 + level·b)^(relic 24/25/26)
+  const r24 = rl.owned(24) ? (1 + .02 * rl.x(24)) * n.on(2, 2) : 1, r25 = rl.owned(25) ? (1 + .03 * rl.x(25)) * n.on(0, 3) : 1;
+  const waterZ = ((p.unity || {}).equipped || []).filter(z => z.sign >= 0 && z.sign % 4 === 3).length;
+  let luckL = L(1 + U.add(22)) + L(U.P[1]) + donut(1, .02, r24) + (rl.owned(3) ? L(rl.R[3]) : 0) + (U.trials.MT[0].completed ? L(1.337) : 0) + (ach(235) ? L(1.01) : 0) +
+    (k ? L(k.ue[4]) + (k.ms[1][1] ? LOG2 : 0) + L(k.sme[3]) : 0) + (B(3, 0) ? waterZ * L(eff[3][0]) : 0);
+  const pink = sacE2(3, l => 1 + .03 * (l - 26)); if (pink >= 1) luckL *= pink;
+  let qL = U.zsL(23) + L(U.P[0]) + donut(2, .03, r25) + (rl.owned(1) ? L(rl.R[1]) : 0) + (U.trials.ET[0].completed ? L(1.4) : 0) + (ach(172) ? L(1.1) : 0) +
+    (ach(202) ? L(1.6) : 0) + (ach(206) ? L(1.06969) : 0) + (k ? L(k.ue[5]) + L(k.sme[3]) : 0);
+  if (qL > 1000) qL = 999 + (qL - 999) * (1000 / qL) ** .75;
+  if (qL > 1e4) qL = 9999 + (qL - 9999) * (1e4 / qL) ** .85;
+  // factors (log10 for 1 and 2, plain for 3)
+  const r47 = rl.owned(47) ? 1 + rl.x(47) : 1;
+  let lu = luckL; if (lu > 20) lu = (lu - 20) * .3 + 20;
+  const pw = t => [2, 3, 5, 0][t] + (B(t, 0) ? eff[t][0] : 0);
+  const f1 = [pw(0) * (ll(core.scoreL) - 12), pw(1) * (ll(core.infsL) - 2) + 7, pw(2) * (ll(core.eters > 0 ? L(core.eters) : NEG) - 2) + L(5e6) + (RN(61) ? 1 : 0),
+    2 * r47 * (lAdd(lu, 0) - 15)];
+  const P = t => [10, 3, 10, 20][t] * n.on(t, 6);   // refine node 75 adds to the base: amount unknown, left out
+  const f2 = [lAdd(P(0) * (L(core.expon + 1) - 6), 0), lAdd(P(1) * (L(core.genExp + 1) - 10), 0), P(2) * L(Math.max(301, core.sn) - 300),
+    P(3) * L(Math.max(101, qL) - 100)];
+  const f3 = [1 + Math.max(0, core.ascL) / 1e4, 1 + Math.log2(lAdd(core.IPL, 0) + 1) / 1000, 1 + L(lAdd(core.EPL, 0) + 1) / 100, core.ach29 ** .3]
+    .map(v => { for (const [a, q] of [[1.1, .4], [1.25, .3], [1.5, .2], [2, .1]]) v = sc(v, a, q); return sc(v, 20, .01); });
+  const soft = x => { for (const [T, q] of [[L(1.8) + 308, .05], [2048, .025], [1e5, .005], [5e5, .0025]]) if (x >= T) x = T + (x - T) * q;
+    if (x >= 1e6) x = 1e6 * (x / 1e6) ** .4; if (x >= 1e7) x = 1e7 * (x / 1e7) ** .025; return x; };
+  // global multiplier
+  const r36 = rl.owned(36) ? L(1 + .1 * rl.x(36)) * n.on(1, 5) * (RN(75) ? 1.5 : 1) : 0;
+  let gL = -10 + (RN(56) ? 1 : 0) + r36 + (RN(59) ? Math.min(30, RN(59)) * LOG2 : 0) + (B(3, 9) ? n.w9L : 0);
+  const blue = sacE2(1, l => 1 + .05 * (l - 26) ** 1.2); if (blue >= 1 && gL >= 0) gL *= blue;
+  if (gL >= 1e6) gL = 1e6 * (gL / 1e6) ** .4;
+  // local speed: time-flux speed × mineral local speed bonus ^ 0.05 (× orange sacrifice)
+  const orange = sacE2(5, l => 1.1 + (l - 27) / 25), lsPow = .05 * (orange >= 1 ? orange : 1);
+  const lsL = L(p.gameSpeed || 1) + (k ? L(k.LS / (p.gameSpeed || 1)) * lsPow : 0);
+  const r35 = rl.owned(35) ? L(1 + .2 * rl.x(35)) * (RN(86) ? 3 : 1) : 0;
+  const els = ELEMENTS.map((_, t) => {
+    const a = soft(f1[t]) + (B(t, 7) ? L(eff[t][7]) : 0), b = soft(f2[t]), f3On = B(t, ELEM_LAST[t]);
+    let g = a;   // factor 2 needs the King card of the element's suit (Tarot), so it is off here
+    if (f3On) g *= f3[t];
+    g += gL;
+    if (t === 0 && B(0, 2)) g += L(eff[0][2]);
+    if (t === 2 && B(2, 3)) g += L(eff[2][3]);
+    if (RN(86) || t === 1) g += r35;
+    return { f1L: a, f2L: b, f2On: false, f3: f3[t], f3On, genL: g, rateL: g + lsL };
+  });
+  return { unlocked: RN(54) > 0, els, globalL: gL, lsL, luckL, qualityL: qL, nodes: n, core, waterZ };
+}
+const elemSpend = (E, t, i) => ({ ...E, amountL: E.amountL.map((a, j) => j === t ? lSub(a, ELEM_COSTL[t][i]) : a), nodes: E.nodes.map((tr, j) => j === t ? tr.map((b, q) => b || q === i) : tr) });
+// Seconds until element t (generated alone, from E's amounts) reaches each log10 target; growth effects of its own amount are followed
+// in steps of at most ×10. Infinity past `maxT`.
+function elemTimes(p, E, t, targets, core, maxT = 3.15e8) {
+  const out = targets.map(() => Infinity), order = targets.map((x, i) => i).sort((a, b) => targets[a] - targets[b]);
+  let a = E.amountL[t], time = 0, oi = 0;
+  for (let step = 0; step < 5000 && time <= maxT; step++) {
+    while (oi < order.length && targets[order[oi]] <= a) out[order[oi++]] = time;
+    if (oi >= order.length) break;
+    const r = elemRate(p, E, t, a, core);
+    if (!(r > -300)) break;
+    const need = lSub(targets[order[oi]], a) - r, lim = a === NEG ? 0 : a + 1 - r;   // log10 seconds: to the target / to grow ×11
+    const dt = 10 ** Math.min(need, lim);
+    time += dt; a = need <= lim ? targets[order[oi]] : lAdd(a, r + L(dt));
+  }
+  return out.map(x => x > maxT ? Infinity : x);
+}
+const elemRate = (p, E, t, a, core) => elementState(p, { ...E, amountL: E.amountL.map((v, j) => j === t ? a : v) }, core).els[t].rateL;
+// Advisor: every node you can buy next (prerequisites bought) is scored by its simulated benefit, as log10 of the factor it gives
+// (element generation averaged over the four elements, attack gold per hour, VP per hour, PP per Polish, refine points per Refine),
+// measured at your current amounts with its cost paid. Buy next: the affordable node with the largest benefit (else the cheapest
+// affordable one, which opens the next nodes). Generate now: the element whose next node gives the most benefit per hour of
+// generating; nodes of a tree you can already afford are bought first (cheapest first) before its next node is looked at.
+function planElements(profile, opts = {}, onProgress) {
+  const p = profile, E = elemE(p.elements), core = elemCore(p), len = opts.len || 600;
+  const ext = (q, kinds) => {
+    const o = {};
+    if (kinds.gold && p.attacks && (p.attacks.circles || []).length === 5) o.gold = simulateAttacks(q, { marks: [len] }).marks[0].rateL;
+    if (kinds.vp && p.minerals) o.vp = simulateMinerals(q, { marks: [3600], level: 'auto' }).marks[0].rateL;
+    if ((kinds.pp || kinds.rfp) && p.minerals) { const k = mineralState(q, q.minerals); o.pp = k.ppL(q.minerals.best); o.rfp = k.rfpL(q.minerals.best); }
+    return o;
+  };
+  // available nodes of E (tree `only`, or all trees) with time to afford and simulated benefit
+  let done = 0;
+  const score = (Eb, only) => {
+    const st = elementState(p, Eb, core), qb = { ...p, elements: Eb }, base = {}, out = [];
+    ELEMENTS.forEach((_, t) => { if (only === undefined || only === t) ELEM_COSTL[t].forEach((c, i) => { if (elemAvail(Eb, t, i)) out.push({ t, i, costL: c, afford: Eb.amountL[t] >= c }); }); });
+    ELEMENTS.forEach((_, t) => { const os = out.filter(o => o.t === t); if (os.length) elemTimes(p, Eb, t, os.map(o => o.costL), core).forEach((x, j) => { os[j].time = x; }); });
+    for (const o of out) {
+      const E2 = elemSpend(Eb, o.t, o.i), q = { ...p, elements: E2 }, s2 = elementState(q, E2, core), kinds = {};
+      for (const [kd, list] of Object.entries(ELEM_HOOKS)) if (list.some(([t, i]) => t === o.t && (i === o.i || Eb.nodes[t][i]))) kinds[kd] = true;
+      for (const kd of Object.keys(kinds)) if (!(kd in base)) Object.assign(base, ext(qb, { [kd]: true }));
+      const r = ext(q, kinds), parts = { gen: s2.els.reduce((a, x, t) => { const d = delta(x.genL, st.els[t].genL); return a + (Number.isFinite(d) ? d : 0); }, 0) / 4 };
+      for (const kd of ['gold', 'vp', 'pp', 'rfp']) if (kinds[kd] && kd in r) parts[kd] = delta(r[kd], base[kd]);
+      for (const kd of Object.keys(parts)) if (!Number.isFinite(parts[kd])) parts[kd] = 0;
+      o.parts = parts; o.gain = Object.values(parts).reduce((a, b) => a + b, 0);
+      if (onProgress) onProgress({ done: ++done });
+    }
+    return out;
+  };
+  const cand = score(E);
+  const aff = cand.filter(o => o.afford);
+  const buy = aff.filter(o => o.gain > 1e-9).sort((a, b) => b.gain - a.gain)[0] || aff.sort((a, b) => (a.costL - E.amountL[a.t]) - (b.costL - E.amountL[b.t]))[0] || null;
+  const rate = o => (Math.max(0, o.gain) + 1e-3) / (o.time / 3600 + 1 / 60);
+  const goals = ELEMENTS.map((_, t) => {
+    let Et = E, first = [], os = cand.filter(o => o.t === t);
+    for (let k = 0; k < 20 && os.some(o => o.afford); k++) {
+      const o = os.filter(x => x.afford).sort((a, b) => a.costL - b.costL)[0];
+      first.push(o.i); Et = elemSpend(Et, t, o.i); os = score(Et, t);
+    }
+    const g = os.filter(o => !o.afford && o.time < Infinity).sort((a, b) => rate(b) - rate(a))[0];
+    return g ? { ...g, first } : null;
+  });
+  const g = goals.filter(Boolean).sort((a, b) => rate(b) - rate(a))[0] || null;
+  return { options: cand, buy, generate: g ? g.t : -1, goal: g, goals, len };
+}
+// amounts (log10) of element t at each mark (seconds) while it is the one generating
+function simulateElements(profile, t, marks = [60, 600, 3600, 6 * 3600, 24 * 3600]) {
+  const E = elemE(profile.elements), core = elemCore(profile), out = [];
+  let a = E.amountL[t], time = 0;
+  for (const m of marks) {
+    for (let step = 0; step < 5000 && time < m - 1e-9; step++) {
+      const r = elemRate(profile, E, t, a, core);
+      if (!(r > -300)) break;
+      const dt = Math.min(m - time, a === NEG ? 1 : 10 ** (a + 1 - r));
+      a = lAdd(a, r + L(dt)); time += dt;
+    }
+    out.push({ time: m, amountL: a });
+  }
+  return out;
+}
+function elementsReport(profile, opts = {}, onProgress) {
+  const plan = planElements(profile, opts, onProgress);
+  const t = plan.generate >= 0 ? plan.generate : Math.max(0, profile.elements.cur);
+  return { plan, sim: { t, marks: simulateElements(profile, t) } };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -2034,6 +2265,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'elements') {
+      root.postMessage({ id, result: elementsReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'minerals') {
       root.postMessage({ id, result: mineralsReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'attacks') {

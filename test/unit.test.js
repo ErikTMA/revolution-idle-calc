@@ -71,6 +71,22 @@ const minText = el('minOut').children.map(c=>c.textContent||'').join(' ');
 assert.match(minText,/Buy next: a Polish level of Sword for 1 PP/);
 assert.match(minText,/Polish needs a best mineral level of 30/);
 delete data[minKey()];
+// Elements tab: locked preview for a save without Elements, the four trees listed, an advisor report renders
+renderElem();
+assert.equal(el('elemStatus').textContent,'Locked');
+assert.equal(el('elemB').children.length,4);
+assert.equal(el('elemTreeB').children.length,44);
+assert.match(el('elemNow').textContent||el('elemNow').children.map(c=>c.textContent).join(' '),/Generating now: nothing/);
+const ep = {...imported.profile, currency:[7,7,1e13], elements:{...imported.profile.elements, infsL:1000, amountL:[-Infinity,0,-Infinity,-Infinity]}, minerals:{...imported.profile.minerals, nodes:imported.profile.minerals.nodes.map((v,i)=>i===54?1:v)}};
+imported = {...imported, profile:ep};
+data[elemKey()] = {elem:JSON.parse(JSON.stringify(RISim.elementsReport(ep)))};
+renderElem();
+assert.equal(el('elemStatus').textContent,'Unlocked');
+const elemText = el('elemOut').children.map(c=>c.textContent||'').join(' ');
+assert.match(elemText,/Generate now: Earth. After buying Earth node 1, its next node, Earth node 2/);
+assert.match(elemText,/Buy next: Earth node 1 for 0.1 Earth \\(element generation ×3.162\\)/);
+assert.match(el('elemTreeB').children[11].children[1].textContent,/Affordable/);
+delete data[elemKey()];
 imported = null;
 for (let t=0;t<500;t++) {
  const rp=(t*137)%1000;

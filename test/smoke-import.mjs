@@ -113,6 +113,13 @@ check(/0 of 9 grid slots/.test(await text('#minNow')) && /costs e108 gold/.test(
 await page.click('#minPlan');
 await page.waitForFunction(() => /Buy next|do not buy|None of the/.test(document.getElementById('minOut').textContent), null, { timeout: 120000 });
 check(/do not buy anything yet/.test(await text('#minOut')) && /Polish needs a best mineral level of 30/.test(await text('#minOut')), 'mineral advice without VP or PP');
+await page.click('#tab-elem');
+check(/Locked/.test(await text('#elemStatus')) && /not unlocked in this save/.test(await text('#elemInfo')), 'Elements tab: locked for this save');
+check(await page.locator('#elemB tr').count() === 4 && await page.locator('#elemTreeB tr').count() === 44, 'element table and the four trees listed');
+check(/Generating now: nothing/.test(await text('#elemNow')) && /Fire 1\s*Available/.test(await text('#elemTreeB')), 'nothing generating, first nodes available');
+await page.click('#elemPlan');
+await page.waitForFunction(() => /Buy next|Nothing you can afford/.test(document.getElementById('elemOut').textContent), null, { timeout: 120000 });
+check(/Nothing you can afford yet/.test(await text('#elemOut')) && /Generate now: (Fire|Earth|Wind|Water)|No element reaches/.test(await text('#elemOut')), 'element advice without element amounts');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));
