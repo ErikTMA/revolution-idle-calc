@@ -28,6 +28,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-elem" aria-controls="panel-elem">Elements</button>
 <button type="button" role="tab" id="tab-tarot" aria-controls="panel-tarot">Tarot</button>
 <button type="button" role="tab" id="tab-plague" aria-controls="panel-plague">Plague</button>
+<button type="button" role="tab" id="tab-sing" aria-controls="panel-sing">Singularity</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -270,7 +271,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <h3>Challenges</h3>
 <p id="tarotChalInfo"></p>
 <div class="scroll"><table class="num"><thead><tr><th>Challenge</th><th>Goal</th><th>Best</th><th>Reward</th><th>Game speed bonus while in it</th><th>Status</th></tr></thead><tbody id="tarotChalB"></tbody></table></div>
-<p><small>Tarot follows the game code for card effects (all 78, with their softcaps, the suit chain and the Page multipliers), arcana values and cooldowns, resources per second, Tarot and artifact local speed, upgrade costs and effects, draws, artifact parts, the Flush penalty and golden gain, and challenge goals and rewards. The calculator treats every challenge as not running: their penalties are not modelled, only the game speed bonus a challenge would leave you is shown. Used on the other tabs: the Knight of Swords (common exponent), Nine of Cups (Infinity upgrade 2;1 bonus, mineral cost), Nine of Swords (Dilation Tree Middle-2), the cards that change relics 3, 13, 14, 17, 20, 28, 31, 33, 36, 37, attack gold, the attack exponent, polish effects and costs, mineral cost scaling and special mineral strength, the Wand cards and Kings on element factors 1 and 2 (factor 2 opens with the King of its suit), tarot resources in element node 8, upgrades 2 and 3 on factor 2, the passive Magician, Emperor, Hierophant, Lovers, Hanged Man, Strength (with refine node 92) and Temperance, and the artifact parts that change those relics, polish, special minerals and element factors. Not modelled: draws from Black gems, active arcana in simulations, the Devil's debuffs (the ShadowSelf game speed penalty is only shown), cards whose effect has no known reader (Seven of Swords, Nine of Wands, Five, Seven and Eight of Cups, the Queens) and effects on systems the calculator does not have yet (VP rewards, zodiac selling and sacrifice, special mineral spawning, sacrifice dust, runes, Singularity, Particles; Plague: see its tab). Shop boosts count as 1. Upgrades 2 and 3 are read as boosting the element of their own suit (Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water). Nothing here is checked against a save with Tarot yet.</small></p>
+<p><small>Tarot follows the game code for card effects (all 78, with their softcaps, the suit chain and the Page multipliers), arcana values and cooldowns, resources per second, Tarot and artifact local speed, upgrade costs and effects, draws, artifact parts, the Flush penalty and golden gain, and challenge goals and rewards. The calculator treats every challenge as not running: their penalties are not modelled, only the game speed bonus a challenge would leave you is shown. Used on the other tabs: the Knight of Swords (common exponent), Nine of Cups (Infinity upgrade 2;1 bonus, mineral cost), Nine of Swords (Dilation Tree Middle-2), the cards that change relics 3, 13, 14, 17, 20, 28, 31, 33, 36, 37, attack gold, the attack exponent, polish effects and costs, mineral cost scaling and special mineral strength, the Wand cards and Kings on element factors 1 and 2 (factor 2 opens with the King of its suit), tarot resources in element node 8, upgrades 2 and 3 on factor 2, the passive Magician, Emperor, Hierophant, Lovers, Hanged Man, Strength (with refine node 92) and Temperance, and the artifact parts that change those relics, polish, special minerals and element factors. Not modelled: draws from Black gems, active arcana in simulations, the Devil's debuffs (the ShadowSelf game speed penalty is only shown), cards whose effect has no known reader (Seven of Swords, Nine of Wands, Five, Seven and Eight of Cups, the Queens) and effects on systems the calculator does not have yet (VP rewards, zodiac selling and sacrifice, special mineral spawning, sacrifice dust, runes, Particles (Singularity: see its tab); Plague: see its tab). Shop boosts count as 1. Upgrades 2 and 3 are read as boosting the element of their own suit (Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water). Nothing here is checked against a save with Tarot yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-plague" aria-labelledby="tab-plague" hidden>
@@ -293,7 +294,34 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p>Rarity chances of a crafted reticulum by crafting luck (your luck is the first row; its type is one of the five with 20 % each).</p>
 <div class="scroll"><table class="num"><thead><tr><th>Luck</th><th>F</th><th>D</th><th>C</th><th>B</th><th>A</th><th>S</th></tr></thead><tbody id="plChanceB"></tbody></table></div>
 <div class="scroll"><table class="num"><thead><tr><th>Upgrade</th><th>Level</th><th>Max</th><th>Effect (wiki)</th></tr></thead><tbody id="plUpgB"></tbody></table></div>
-<p><small>Plague follows the game code for stage populations, immunity and rewards, the spread formula, whole-person infection, the sub-step time stepping per frame (60 fps), the cure (growth, decay, requirement with refine node 115 and relic 68, and the slowdown it causes), winning and losing, the reward divisor, PlP per PlG (Wand artifact part 11, relic 61, refine nodes 109 and 154, the Max Universe infected stat), Plague local speed (Tarot local speed bonus ^0.05 × game speed), the six Plague stats and their effects, crafting ERP needs and rarity chances. Very long runs switch from frame-by-frame to a continuous estimate (marked "about"). The Universe stage uses the game's adaptive integrator; it cannot be cleared, only its peak counts. Used on the other tabs: Max stage (attack gold ^), Max infected (every Tarot Ace ^), Max PlP (golden resources ×) and the virus stealth in the Pentacle 12 challenge game speed. Not modelled: how a reticulum's stats follow from its level, type and rarity (the calculator reads them from your save), the ER upgrade costs and effects (wiki values, base 1 assumed: used for ViP per second, crafting luck and the stat preview), ERP per second while crafting, refine nodes 105, 106, 110, 111, 116 and 117 (their values are not known), the Black gem boost from Total infected (no Black gem model), Max PlG (no known reader), Singularity and Particles effects, inventory slots and shop boosts (×1). Nothing here is checked against a save with Plague yet.</small></p>
+<p><small>Plague follows the game code for stage populations, immunity and rewards, the spread formula, whole-person infection, the sub-step time stepping per frame (60 fps), the cure (growth, decay, requirement with refine node 115 and relic 68, and the slowdown it causes), winning and losing, the reward divisor, PlP per PlG (Wand artifact part 11, relic 61, refine nodes 109 and 154, the Max Universe infected stat), Plague local speed (Tarot local speed bonus ^0.05 × game speed), the six Plague stats and their effects, crafting ERP needs and rarity chances. Very long runs switch from frame-by-frame to a continuous estimate (marked "about"). The Universe stage uses the game's adaptive integrator; it cannot be cleared, only its peak counts. Used on the other tabs: Max stage (attack gold ^), Max infected (every Tarot Ace ^), Max PlP (golden resources ×) and the virus stealth in the Pentacle 12 challenge game speed. Not modelled: how a reticulum's stats follow from its level, type and rarity (the calculator reads them from your save), the ER upgrade costs and effects (wiki values, base 1 assumed: used for ViP per second, crafting luck and the stat preview), ERP per second while crafting, refine nodes 105, 106, 110, 111, 116 and 117 (their values are not known), the Black gem boost from Total infected (no Black gem model), Max PlG (no known reader), Particles effects (Singularity: see its tab), inventory slots and shop boosts (×1). Nothing here is checked against a save with Plague yet.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-sing" aria-labelledby="tab-sing" hidden>
+<section aria-labelledby="sgTitle">
+<div class="row spread"><h2 id="sgTitle">Singularity</h2><span id="sgStatus" class="status"></span></div>
+<p id="sgInfo">Import your save on the Save tab first.</p>
+<div id="sgNow"></div>
+<h3>When to Singularize</h3>
+<p>Atoms grow as atoms × gain^t, with gain = Singularity mult^0.02 per second of Singularity time. Past each threshold a penalty takes a root of the gain, so log₁₀(atoms) grows in straight pieces that get flatter. A Singularity is possible from 1.8e308 atoms, but the count only goes up when atoms reach the requirement for the next one; it always adds the gain to the multiplier and resets atoms to 1. The gain depends on factors the calculator cannot compute yet, so enter the gain the game shows on the Singularize button to compare quick Singularities (multiplier only) with growing to the requirement.</p>
+<div class="form"><label>Singularity mult gain shown in the game (optional)<input id="sgGain" type="text" inputmode="decimal" autocomplete="off" placeholder="for example 2.5e12"></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="sgRun">Plan my Singularities</button></div>
+<div id="sgOut" role="status"></div>
+<div class="scroll"><table class="num"><thead><tr><th>Atoms</th><th>What happens</th><th>Reached in</th><th>Atom gain after it (per Singularity second)</th></tr></thead><tbody id="sgEventB"></tbody></table></div>
+<h3>Singularity tree</h3>
+<p id="sgTreeInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Node</th><th>Does</th><th>Level</th><th>Ascension</th><th>Effect</th><th>Next buy</th><th>Cost (atoms ÷)</th><th>Needs</th><th>Status</th></tr></thead><tbody id="sgTreeB"></tbody></table></div>
+<h3>Milestones</h3>
+<p>Reached milestones come from your save. Requirements are the wiki's: the game's milestone code is not decompiled. Atom milestones are checked when you Singularize.</p>
+<div class="scroll"><table><thead><tr><th>Milestone</th><th>Requirement (wiki)</th><th>Reward</th><th>Status</th></tr></thead><tbody id="sgMileB"></tbody></table></div>
+<h3>Effects</h3>
+<p>The game does not store effect values in the save and their code is not decompiled, so values and unlocks here are the wiki's (unverified).</p>
+<div class="scroll"><table><thead><tr><th>Effect</th><th>Value (wiki)</th><th>Unlock</th><th>Used on other tabs</th></tr></thead><tbody id="sgEffB"></tbody></table></div>
+<h3>Singular zodiacs</h3>
+<p id="sgZodInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Zodiac in a house</th><th>Rarity</th><th>Level</th><th>Score</th><th>Stats</th></tr></thead><tbody id="sgZodB"></tbody></table></div>
+<div class="scroll"><table class="num"><thead><tr><th>Stat</th><th>Total from houses</th><th>Used on other tabs</th></tr></thead><tbody id="sgZStatB"></tbody></table></div>
+<p><small>Singularity follows the game code for the unlock (refine node 121), atom growth (mult ^0.02 or ^1.02, the atom gain effect, relic 69, all 22 penalties with refine nodes 126, 127, 128, 156, 157, Rank 30 and tree nodes 3.1, 3.2 and 6.2, and the King and Moon challenge penalties while those run), its exact piecewise integration, local speed (Tarot local speed bonus ^0.06, refine node 136 and the Rank bonus, × game speed), the count requirement, the gain formula around the factor product (mult nerf 0.5, tree node 6.1), passive gain with refine node 151, what a Singularity resets, the tree (costs with refine node 169 and relic 71, level steps with refine nodes 163, 167 and 172, effects with Rank, Tetr and Pent), Singular zodiac scores, stats and level, and the buffs. Used on the other tabs once you have Singularized: attack gold ^ and the attack exponent, refine points ^ (tree node 4.1, max atoms), golden resources (effects, tree node 4.2, zodiacs, and the ^0.25 ÷100 penalty until progression milestone 5), element factors (^0.001 until progression milestone 2, factor 1 exponent ×3, factor 3 zodiacs, the last node ÷1e300), PlP per PlG, Plague stat effects and rewards, the crafted reticulum spread power, and zodiac luck. Not modelled: the Singularity mult factors and the effect and milestone formulas (not decompiled: the gain comes from your input; effect values, unlocks and milestone requirements are wiki values), Singular zodiac rarity chances, the effects on sacrifice dust, Black gems, VE and Particles, the epsilon tree and spark effects on penalties, Tarot challenge records, and shop boosts (×1). Nothing here is checked against a save with Singularity yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -545,6 +573,7 @@ function render() {
  if (typeof renderElem === 'function') renderElem();
  if (typeof renderTarot === 'function') renderTarot();
  if (typeof renderPlague === 'function') renderPlague();
+ if (typeof renderSing === 'function') renderSing();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1293,7 +1322,8 @@ function renderElem() {
   for (const v of [name, numText(amt[t]), numText(x.rateL), '×' + numText(x.f1L), x.f3On ? '^' + elemNum(x.f3) : 'off (^' + elemNum(x.f3) + ' with ' + name + ' node ' + (RISim.ELEM_LAST[t] + 1) + ')',
    x.f2On ? '×' + numText(x.f2L) : 'off (needs the King of ' + ELEM_SUIT[t] + ')', E.cur === t ? 'yes' : '']) tr.insertCell().textContent = v; return tr; }));
  const rows = [];
- RISim.ELEMENTS.forEach((name, t) => RISim.ELEM_COSTL[t].forEach((cL, i) => {
+ RISim.ELEMENTS.forEach((name, t) => RISim.ELEM_COSTL[t].forEach((_, i) => {
+  const cL = RISim.elemCostL(E, t, i);
   const tr = document.createElement('tr'), bought = E.nodes[t][i], avail = RISim.elemAvail(E, t, i), [, what, use] = RISim.ELEM_INFO[t][i];
   if (avail) tr.className = 'active';
   for (const v of [name + ' ' + (i + 1), bought ? 'Bought' : avail ? (amt[t] >= cL ? 'Affordable' : 'Available') : 'Locked', numText(cL) + ' ' + name, elemEffText(n, t, i),
@@ -1542,6 +1572,101 @@ el('plRun').onclick = () => withBusy(async () => {
  (data[key] ||= emptyCase()).plague = r;
  persist();
 });
+const sgKey = () => 'sing/' + imported.at + '/' + el('sgGain').value.trim();
+const sgNum = v => format(Number(v.toPrecision(5)));
+function renderSing() {
+ const on = !!imported && !!imported.profile?.singularity;
+ el('sgRun').disabled = !on || simBusy;
+ const ids = ['sgNow', 'sgOut', 'sgEventB', 'sgTreeB', 'sgMileB', 'sgEffB', 'sgZodB', 'sgZStatB'];
+ if (!on) { setText('sgInfo', imported ? 'This save was imported before Singularity support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('sgStatus', '');
+  setText('sgTreeInfo', ''); setText('sgZodInfo', ''); for (const id of ids) el(id).replaceChildren(); return; }
+ const p = imported.profile, c = RISim.singCore(p), S = c.S, ls = RISim.singLocal(p, c), n = S.count, aL = S.atomsL, mL = S.multL, READY = RISim.SG_READY, reqL = RISim.singReqL(n);
+ const gainIn = el('sgGain').value.trim() === '' ? null : parseScore(el('sgGain').value);
+ setText('sgStatus', c.unlocked ? (n >= 1 ? 'Unlocked' : 'Unlocked · not started') : 'Locked');
+ setText('sgInfo', c.unlocked ? 'Your Singularity from the save.' : 'Singularity unlocks with refine node 121. It is not unlocked in this save yet, so everything below starts from zero. You can still preview it.');
+ const G = c.growthL(mL, aL), rs = 10 ** ls.lsL, next = c.breaks.find(b => b > aL), tNext = n >= 1 && next !== undefined ? RISim.singGrow(c, mL, aL, next).t / rs : null;
+ const act = c.pens.filter(q => q.on && aL >= q.th);
+ const rs0 = [['Plague', 2], ['Tarot artifacts and golden resources', 4], ['Tarot cards, draws and resources', 6], ['Elements', 6], ['Minerals (a Refine) and special minerals', 6]];
+ const lost = rs0.filter(([, i]) => !S.ms[i]).map(([w]) => w), kept = rs0.filter(([, i]) => S.ms[i]).map(([w]) => w);
+ const lines = [
+  'Singularities ' + format(n) + ' · Singularity mult ×' + numText(mL) + ' · atoms ' + numText(aL) + (S.maxAtomsL > aL ? ' (best ever ' + numText(S.maxAtomsL) + ')' : '') + '.',
+  n < 1 ? 'Atoms do not grow before your first Singularity, and the first one needs no atoms: Singularize as soon as you can.' :
+   'Atom gain: ×' + numText(G) + ' per Singularity second (mult ^' + c.e0 + (c.agp > 1 ? ', atom gain effect ^' + sgNum(c.agp) : '') + (c.r68 > 1 && (c.ach680 || aL >= 6) ? ', relic 69 ^' + sgNum(c.r68) : '') +
+   (act.length ? ', penalties ^1/' + act.map(q => sgNum(q.v)).join(' ^1/') : '') + (c.chal.length ? ', ' + c.chal.map(([nm, v]) => nm + ' challenge ^1/' + sgNum(v)).join(', ') : '') + '), so ×' + numText(G * rs) + ' per real second.' +
+   (tNext !== null ? ' Next threshold: ' + numText(next) + ' atoms in ' + timeText(tNext) + '.' : ''),
+  'Singularity local speed ×' + numText(ls.lsL) + ' (Tarot local speed bonus ×' + numText(ls.tarotL) + ' ^' + sgNum(ls.pow) + ', × game speed).',
+  n < 1 ? '' : 'Singularize: ' + (aL >= READY ? 'possible now' : 'possible from 1.8e308 atoms') + '. Singularity ' + format(n + 1) + ' needs ' + numText(reqL) + ' atoms' +
+   (aL >= reqL ? ' (you have them)' : reqL > READY ? '; Singularizing below that only adds to the multiplier' : '') + '.',
+  n < 1 ? '' : 'Gain on Singularize: (product of the Singularity mult factors − 1) ÷ mult^' + sgNum(c.nerf) + (c.tu && c.NE[8] > 1 ? ' (tree node 6.1)' : '') + '. ' +
+   (c.factorPL !== null ? 'Factor product from your save: ×' + numText(c.factorPL) + '.' : 'The factors are not decompiled: enter the gain the game shows to plan.') +
+   (c.passive ? ' Refine node 151: you also gain it every Singularity second while atoms are at least 1.8e308.' : ''),
+  n < 1 ? '' : 'A Singularity resets atoms to 1' + (lost.length ? ', ' + lost.join(', ') : '') + (kept.length ? '; kept by milestones: ' + kept.join(', ') : '') +
+   '. Kept always: the count, the multiplier, the tree, Singular zodiacs, milestones, Particles, Attacks and Unity.'
+ ].filter(Boolean);
+ el('sgNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ // plan (worker result)
+ const r = data[sgKey()]?.sing, nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ if (gainIn === null && el('sgGain').value.trim() !== '') line('Enter the gain as a number such as 2500, 2.5e12 or e1500.');
+ if (simBusy) {} else if (!r) line('Press "Plan my Singularities" for the timeline and the Singularize timing.');
+ else if (r.n < 1) line('Singularize now: the first Singularity needs no atoms.', 'best');
+ else {
+  const pl = r.plan, b = pl.best, k0 = pl.runs[0];
+  if (r.gainL === null) line('Without the gain the calculator only times your growth: ' + (r.atomsL >= r.reqL ? 'you already have the atoms for Singularity ' + format(r.n + 1) + '.' : 'Singularity ' + format(r.n + 1) + ' (' + numText(r.reqL) + ' atoms) in ' + timeText(k0.time) + '.') +
+   ' If no factor grows with atoms, Singularize at 1.8e308 for the multiplier and at the requirement for the count.', 'best');
+  else {
+   line((pl.now ? 'Singularize now. ' : '') + (b.k === 0 ? (r.atomsL >= r.reqL ? 'You have the atoms for Singularity ' + format(r.n + 1) + '.' : 'Fastest way to Singularity ' + format(r.n + 1) + ': keep growing to ' + numText(r.reqL) + ' atoms and Singularize then, in ' + timeText(b.time) + '.') :
+    'Fastest way to Singularity ' + format(r.n + 1) + ': Singularize ' + b.k + ' time' + (b.k > 1 ? 's' : '') + ' as soon as atoms reach 1.8e308 (multiplier only), then grow to ' + numText(r.reqL) + ' atoms: ' + timeText(b.time) +
+    ' in total, against ' + timeText(k0.time) + ' if you keep growing now.') + ' The multiplier is then ×' + numText(b.multL) + '.', 'best');
+   line('Gain now: +' + numText(r.gainL) + ' (' + (r.gainFrom === 'input' ? 'your input' : 'from the save') + '), the next multiplier ×' + numText(lAddUI(r.multL, r.gainL)) + '. Later gains assume the same factor product, divided by mult^' + sgNum(r.nerf) +
+    '. The Atoms factor (from 1e308 atoms) and the Tarot challenge records grow with atoms, which favours waiting longer; they are not modelled.');
+   if (pl.cycles.length) line('After that, each Singularity at its requirement: ' + pl.cycles.map(q => '#' + format(q.n) + ' in ' + timeText(q.time)).join(', ') + '.');
+  }
+  const a = r.advice, o = a ? r.tree[a.node] : null;
+  if (o) line('Tree: ' + (a.why === 'speed' ? 'buy node ' + o.id + ' next (' + o.what + '): your next run to ' + numText(r.tgtL) + ' atoms gets ' + timeText(o.saved) + ' faster' :
+   a.why === 'free' ? 'buy node ' + o.id + ' (' + o.what + ')' : 'the cheapest buy is node ' + o.id + ' (' + o.what + '); it does not speed up atoms') +
+   (o.free ? ', and it costs nothing if you Singularize right after (you stay above what that Singularity needs).' : ', and the atoms it costs regrow in ' + timeText(o.regrow) + '.'));
+  else line('Tree: nothing affordable right now' + (S.ms[3] ? '.' : ' (the tree opens with 5 Singularities).'));
+ }
+ el('sgOut').replaceChildren(...nodes);
+ tRows('sgEventB', r && r.n >= 1 ? r.events.map(e => ({ cls: e.kind === 'count' || e.kind === 'ready' ? 'active' : '', v: [numText(e.L), e.what, timeText(e.time), '×' + numText(e.GL)] })) : []);
+ // tree
+ setText('sgTreeInfo', (S.ms[3] ? 'The tree is open.' : 'The tree opens with 5 Singularities (milestone 4).') + ' Buying divides your atoms by the cost; one cost pays for the whole level jump' +
+  (c.step > 1 ? ' (levels go up by ' + c.step + ')' : '') + '. At level 10 a node can ascend (level back to 0, costs ×growth^level per ascension). Atoms reset at a Singularity, so the cheapest time to buy is right before one.' +
+  (r && r.advice ? '' : ' Plan your Singularities for advice on the next node.'));
+ const rt = r && r.tree ? r.tree : null;
+ tRows('sgTreeB', RISim.SG_TREE.map((T, i) => { const t = S.tree[i], open = c.nodeOpen(i), maxed = t.level >= 10, nl = c.nextLv(t.level), cost = maxed ? null : c.nodeCostL(i, t.level, t.asc), m = rt && rt[i];
+  const st = !S.ms[3] ? 'Locked (tree)' : !open ? 'Needs ' + T[2].map(j => RISim.SG_TREE[j][0]).join(', ') : maxed ? (t.asc < 1000 ? 'Ascend' : 'Max') : aL >= cost ? 'Affordable' + (m && m.saved > 0 ? ' · run ' + timeText(m.saved) + ' faster' : '') : 'Available';
+  return { cls: rt && r.advice && r.advice.node === i ? 'active' : '', v: [T[0], T[1], format(t.level), format(t.asc), sgNum(c.NE[i]), maxed ? '—' : 'level ' + nl + ': ' + sgNum(c.nodeEff(i, nl, t.asc)), maxed ? '—' : numText(cost),
+   T[2].map(j => RISim.SG_TREE[j][0]).join(', ') || '—', st] }; }));
+ // milestones
+ const mrow = [], firstOpen = a => a.findIndex(x => !x);
+ const fMS = firstOpen(S.ms), fMA = firstOpen(S.ma);
+ RISim.SG_MS.forEach((q, i) => mrow.push({ cls: i === fMS ? 'active' : '', v: ['Singularities ' + (i + 1), format(q) + (q === 1 ? ' Singularity' : ' Singularities'), RISim.SG_MS_INFO[i], S.ms[i] ? 'Reached' : n >= q ? 'at your next Singularity' : format(q - n) + ' to go'] }));
+ RISim.SG_MA.forEach((q, i) => mrow.push({ cls: i === fMA ? 'active' : '', v: ['Atoms ' + (i + 1), numText(q) + ' atoms', RISim.SG_MA_INFO[i], S.ma[i] ? 'Reached' : aL >= q ? 'at your next Singularity' : 'not yet'] }));
+ RISim.SG_MP_INFO.forEach((w, i) => mrow.push({ v: ['Progression ' + (i + 1), 'not known (wiki progression list)', w, S.mp[i] ? 'Reached' : 'Not reached'] }));
+ tRows('sgMileB', mrow);
+ // effects
+ const dn = { sing: 'Singularities', atoms: 'Atoms', mult: 'Mult' };
+ tRows('sgEffB', c.eff.map(e => ({ cls: e.on ? 'active' : '', v: [dn[e.d] + ' · ' + e.what, e.valueL === null ? 'not known' : (e.what.includes('^') ? '^' : '×') + numText(e.valueL) + (e.fromSave ? ' (save)' : ''),
+  (e.on ? 'active' : 'inactive') + ' · ' + (e.saveUnlock ? 'from the save' : S.ms[1] ? e.unlock : 'needs the Effects tab (2 Singularities), then ' + e.unlock), e.used ? 'yes' : 'no'] })));
+ // zodiacs
+ const pityLeft = RISim.SIGNS.filter((_, i) => !S.pity[i]);
+ setText('sgZodInfo', (S.ms[8] ? 'Houses and Singular zodiacs are open.' : 'Houses and Singular zodiacs open with 32 Singularities (milestone 9).') + ' A Singularity with at least 1e1000 atoms adds one to your inventory (' + S.inv.length +
+  ' now). Its level is ' + sgNum(c.zodiacLevel) + ' on average (mult part ' + sgNum(c.lvMult) + ' × count part ' + sgNum(c.lvSing) + ', the fraction is the chance of one level more). Its sign is random' +
+  (pityLeft.length && pityLeft.length < 12 ? ' among the signs you have not had yet (' + pityLeft.join(', ') + ')' : pityLeft.length === 12 ? '; the first 12 cover every sign' : '') +
+  '. Only zodiacs in houses give stats: score = (1 + 0.03 × level) × 1.04^rarity. Rarity chances are not modelled (that code is only partly decompiled).');
+ tRows('sgZodB', S.houses.map(z => ({ v: [RISim.SIGNS[z.sign], RISim.RARITIES[z.rarity] || String(z.rarity), format(z.level), sgNum(RISim.singZodiacScore(z)), RISim.singZodiacStats(z).map(k => RISim.SG_ZSTAT[k] + sgNum(RISim.singZodiacStat(k, RISim.singZodiacScore(z)))).join(', ')] })));
+ const used = [true, false, true, true, true, true, true, false, false, true, true, false];
+ tRows('sgZStatB', RISim.SG_ZSTAT.map((nm, k) => ({ v: [nm, sgNum(c.Z[k]), used[k] ? 'yes' : 'no'] })));
+}
+const lAddUI = (a, b) => a > b ? a + Math.log10(1 + 10 ** (b - a)) : b + Math.log10(1 + 10 ** (a - b));
+el('sgGain').addEventListener('input', () => render());
+el('sgRun').onclick = () => withBusy(async () => {
+ const key = sgKey(), g = el('sgGain').value.trim() === '' ? null : parseScore(el('sgGain').value);
+ const r = await runJob({ kind: 'singularity', profile: imported.profile, opts: { gainL: g } });
+ (data[key] ||= emptyCase()).sing = r;
+ persist();
+});
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -1682,7 +1807,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1703,7 +1828,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

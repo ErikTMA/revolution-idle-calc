@@ -11,7 +11,7 @@ const MAX_BODY = 16 * 1024 * 1024;
 const KEY = Buffer.from(process.env.SAVE_KEY || '', 'utf8');
 
 // Only these parts of the save leave the server. Everything else (player id, profile, account, analytics,
-// leaderboard, macros, purchase data) is dropped.
+// leaderboard ranks, macros, purchase data) is dropped.
 const PICK = {
   version: true, score: true, expon: true, pMult: true, fastestInf: true, fastestEter: true, unlockedAch: true,
   slowdownPower: true, buyAmmoBuyable: true, gameSpeedBonus: true, infBroken: true, eterBroken: true,
@@ -21,6 +21,7 @@ const PICK = {
   unityBroken: true, fastestUnity: true, scoreUnity: true, scoreEquality: true, timeUnity: true, timeEquality: true, timeInf: true, timeEtr: true,
   checkpoints: true,
   unity: true, attacks: true, minerals: true, elements: true, tarot: true, plague: true, singularity: true, particles: true,
+  leaderboard: { maxAtoms: true },   // the best atoms ever reached (Singularity: max-atoms effects); no ranks or sync dates
   automation: {
     autoAll: true, autoPrestige: true, autoInfinity: true, autoInfinityIP: true, autoEternity: true, autoInfTree: true, autoSlowdown: true,
     autoPromote: true, buyables: true, ascends: true, promotions: true, generators: true, stars: true, prestigeMinExpGain: true,

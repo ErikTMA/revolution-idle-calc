@@ -135,6 +135,34 @@ assert.match(el('plOut').children[0].textContent,/Best stage to farm: Houses 1, 
 assert.match(el('plStageB').children[0].children[6].textContent,/2 min 49 s/);
 assert.match(el('plStageB').children[59].children[6].textContent,/cannot win/);
 delete data[plKey()];
+// Singularity tab: locked preview with every table listed; a planned save at 12 Singularities with an entered gain
+imported = {at:6, profile:RISim.profileFromSave({}), settings:{}};
+renderSing();
+assert.equal(el('sgStatus').textContent,'Locked');
+assert.match(el('sgInfo').textContent,/not unlocked in this save/);
+assert.equal(el('sgMileB').children.length,32);
+assert.equal(el('sgEffB').children.length,18);
+assert.equal(el('sgTreeB').children.length,13);
+assert.equal(el('sgZStatB').children.length,12);
+assert.match(el('sgNow').children[1].textContent,/first one needs no atoms/);
+assert.match(el('sgOut').children[0].textContent,/Plan my Singularities/);
+const sgMs = n => [1,2,3,5,8,10,16,20,32,64,100,128,160].map(q => ({reached: q <= n}));
+const sgp = RISim.profileFromSave({minerals:{refineNodes:{120:{level:1}}}, singularity:{singularity:'12', singMult:'1e30', atoms:'e200', singMilestonesSingularity:sgMs(12), treeNodes:{0:{level:3}}}});
+imported = {at:7, profile:sgp, settings:{}};
+el('sgGain').value = '1e25';
+renderSing();
+assert.equal(el('sgStatus').textContent,'Unlocked');
+assert.match(el('sgNow').children[1].textContent,/Atom gain: ×1\\.629 per Singularity second .*penalties \\^1\\/2 \\^1\\/1\\.2 \\^1\\/1\\.18/);
+assert.match(el('sgNow').children[3].textContent,/Singularity 13 needs e360 atoms; Singularizing below that only adds to the multiplier/);
+assert.match(el('sgTreeB').children[0].children[8].textContent,/Available/);
+data[sgKey()] = {sing:JSON.parse(JSON.stringify(RISim.singularityReport(sgp, {gainL:25})))};
+renderSing();
+const sgText = el('sgOut').children.map(c=>c.textContent||'').join(' ');
+assert.match(sgText,/Fastest way to Singularity 13: keep growing to e360 atoms and Singularize then, in /);
+assert.match(sgText,/Gain now: \\+e25 \\(your input\\)/);
+assert.match(el('sgEventB').children[0].children[1].textContent,/atoms milestone 6/);
+assert.ok(el('sgEventB').children.some(r => /requirement for Singularity 13/.test(r.children[1].textContent)));
+delete data[sgKey()]; el('sgGain').value = '';
 imported = null;
 for (let t=0;t<500;t++) {
  const rp=(t*137)%1000;

@@ -442,4 +442,61 @@ assert.ok(near(S.goldMult(pqTP, S.tarotState(pqTP).T), 10 ** S.plagueStatEffL(3,
 assert.ok(Number.isNaN(S.tarotGsbL(10, 2, 11, [0, 0, 0, 0], false)) && near(S.tarotGsbL(10, 2, 11, [0, 0, 0, 0], false, .1), S.logPowL(10, .1)));
 const plRep = S.plagueReport(pq0, { maxTime: 86400 });
 assert.ok(plRep.stages.length === 60 && plRep.best && plRep.best.g === 0 && plRep.stages.filter(s => s.open).length === 1 && plRep.universe.lost);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot and Plague checks.');
+// Singularity: requirement table, exact atom growth across the penalty thresholds, hooks neutral before the first Singularity, advisor
+const sgMs = n => Array.from({ length: 13 }, (_, i) => ({ reached: S.SG_MS[i] <= n }));
+const sgP = (sg, nodes = {}, extra = {}) => S.profileFromSave({ minerals: { refineNodes: { 120: { level: 1 }, ...nodes } }, singularity: { singMilestonesSingularity: sgMs(Number(sg.singularity || 0)), ...sg }, ...extra });
+const sgR = S.SG_READY, L = Math.log10;
+assert.ok([0, 5, 9].every(n => S.singReqL(n) === sgR));
+assert.deepEqual([10, 19, 20, 24, 25, 49, 50, 69, 70, 99, 100].map(S.singReqL), [320, 500, 520, 584, 600, 984, 1000, 1190, 1200, 4071, 4200]);
+assert.ok(near(S.singReqL(101), 4620) && near(S.singReqL(110), 4200 * 1.1 ** 10));
+const sp0 = S.profileFromSave({});
+assert.ok(sp0.singularity.count === 0 && sp0.singularity.multL === 0 && sp0.singularity.atomsL === 0 && S.singMods(sp0) === S.SG0);
+// singMult 1e30: gain 30·0.02 = 0.6 dex per second; ÷2 from 1e10, ÷1.2 from 1e50, ÷1.18 from 1.4e154: 1e60 after 10/0.6 + 40/0.3 + 10/0.25 = 190 s
+const sc12 = S.singCore(sgP({ singularity: '12', singMult: '1e30', atoms: '1' }));
+assert.ok(near(sc12.growthL(30, 0), .6) && near(sc12.growthL(30, 10), .3) && near(sc12.growthL(30, 100), .25) && near(sc12.growthL(30, 200), .25 / 1.18));
+assert.ok(near(S.singGrow(sc12, 30, 0, 60).t, 10 / .6 + 40 / .3 + 10 / .25, 1e-9));
+assert.ok(near(S.singGrow(sc12, 30, 0, Infinity, 100).aL, 10 + .3 * (100 - 10 / .6), 1e-9));
+// up to 1e360 (the requirement at 12): + 1.6e256 (÷1.4) and 1.8e308 (÷8) on the way
+const sgH = [[0, 10, 1], [10, 50, 2], [50, L(1.4) + 154, 2.4], [L(1.4) + 154, L(1.6) + 256, 2.4 * 1.18], [L(1.6) + 256, sgR, 2.4 * 1.18 * 1.4], [sgR, 360, 2.4 * 1.18 * 1.4 * 8]];
+assert.ok(near(S.singGrow(sc12, 30, 0, 360).t, sgH.reduce((a, [x, y, d]) => a + (y - x) / (.6 / d), 0), 1e-9));
+// refine nodes 126/127 remove two penalties, Rank 30 a third; tree node 3.1 (level 1: 1 + 0.01·(1 + 0.1·Rank) = 1.04 at Rank 30) weakens the 1.8e308 one to 1 + 7/1.04
+const scN = S.singCore(sgP({ singularity: '12', singMult: '1e30', treeNodes: { 0: { level: 1 }, 1: { level: 1 }, 2: { level: 1 } } }, { 125: { level: 1 }, 126: { level: 1 } }, { particles: { rank: '30' } }));
+assert.ok(near(scN.NE[2], 1.04) && near(scN.growthL(30, 300), .3) && near(scN.growthL(30, 309), .3 / (1 + 7 / 1.04)));
+// game speed: real times halve; the first Singularity needs nothing and atoms do not grow before it
+const rG = S.singularityReport({ ...sgP({ singularity: '12', singMult: '1e30' }), gameSpeed: 2 }), r1 = S.singularityReport(sgP({ singularity: '12', singMult: '1e30' }));
+assert.ok(near(rG.plan.runs[0].time * 2, r1.plan.runs[0].time) && near(r1.plan.runs[0].time, S.singGrow(sc12, 30, 0, 360).t));
+assert.ok(S.singularityReport(sgP({})).ready && S.singularityReport(sgP({})).plan === null);
+// advisor: a small gain keeps growing to the requirement; a gain that doubles log10(mult) makes quick Singularities at 1.8e308 worth it
+const rS = S.singularityReport(sgP({ singularity: '12', singMult: '1e30' }), { gainL: 25 }), rB = S.singularityReport(sgP({ singularity: '12', singMult: '1e30' }), { gainL: 60 });
+assert.ok(rS.plan.best.k === 0 && rB.plan.best.k >= 1 && rB.plan.best.time < rB.plan.runs[0].time && near(rS.gainL, 25));
+// back-solved factor product: the next gain is (P − 1) / M^0.5 with the new mult
+assert.ok(near(rB.plan.runs[1].multL, Math.log10(10 ** 60 + 10 ** (60 + 15 - 30))));
+// below 10 Singularities every Singularize at 1.8e308 counts; tree advice: node 3.1 speeds up nothing below the requirement, so the cheapest node is named
+const r5 = S.singularityReport(sgP({ singularity: '5', singMult: '1e30', atoms: 'e425', treeNodes: { 0: { level: 1 }, 1: { level: 1 } } }), { gainL: 25 });
+assert.ok(r5.plan.now && r5.plan.best.k === 0 && r5.plan.cycles.length === 5 && r5.advice.why === 'cheapest' && r5.tree[2].canBuy && near(r5.tree[2].costL, 420));
+// above the requirement at 12 Singularities node 3.1 shortens the next run, and buying it right before Singularizing is free
+const r12 = S.singularityReport(sgP({ singularity: '12', singMult: '1e30', atoms: 'e1000', treeNodes: { 0: { level: 1 }, 1: { level: 1 } } }), { gainL: 25 });
+assert.ok(r12.tree[2].saved > 0 && r12.tree[2].free && ['speed', 'free'].includes(r12.advice.why));
+// tree costs: base × growth^(level·(ascension + 1)), refine node 169 caps the level at 5, relic 71 roots the cost; level steps 2/4/5
+const scT = S.singCore(sgP({ singularity: '5' }, { 168: { level: 1 }, 171: { level: 1 } }));
+assert.ok(near(scT.nodeCostL(12, 8, 1), 1000 + 10 * 5 * 2) && near(S.singCore(sgP({ singularity: '5' })).nodeCostL(12, 8, 1), 1160) && scT.nextLv(3) === 5 && scT.nextLv(7) === 10);
+assert.ok(near(S.singCore(sgP({ singularity: '5' })).nodeCostL(0, 2, 150), (300 + 5 * 2 * 151) * 1.5 ** 2));
+// Singular zodiacs: Leo (Fire) Divine level 20 has two stats, its own (sacrifice points ^) and the next Fire one (attack exponent ×)
+const lz = { sign: 4, rarity: 8, level: 20 }, lsc = 1.6 * 1.04 ** 8;
+assert.ok(near(S.singZodiacScore(lz), lsc) && S.singZodiacStats(lz).join() === '1,2' && S.singZodiacStats({ sign: 11, rarity: 13 }).join() === '11,9,10');
+const pz = sgP({ singularity: '40', singMult: '1e30', housesInventory: [{ sign: 'Leo', rarity: 'Divine', level: '20' }] });
+assert.ok(near(S.singCore(pz).Z[2], S.singZodiacStat(2, lsc)) && near(S.singZodiacStat(2, lsc), 1.02 + .04 * lsc) && S.singCore(pz).Z[0] === 1 && near(S.singMods(pz).atkExp, S.singZodiacStat(2, lsc)));
+// hooks: count 0 leaves the attack simulation unchanged; after 2 Singularities: gold ^1.04 (wiki effect), element factors ^0.001, golden resources penalty
+assert.deepEqual(S.simulateAttacks({ ...pAt, singularity: S.profileFromSave({ singularity: { singularity: '0', atoms: 'e100' } }).singularity }, { marks: [600] }).marks[0], ga);
+const pA2 = { ...pAt, singularity: sgP({ singularity: '2' }).singularity };
+assert.ok(near(S.singMods(pA2).goldPow, 1.04) && S.singMods(pA2).f12Pow === .001 && S.singMods(pA2).goldenPost === 2);
+const gA2 = S.simulateAttacks(pA2, { marks: [600] }).marks[0];
+assert.ok(ga.goldL > 0 && gA2.goldL > ga.goldL && gA2.level === ga.level);
+// golden resources after the first Singularity: ^0.25 ÷ 100 above 1, ^1.02 with progression milestone 5
+assert.ok(near(S.goldGain(3, 1, 0), S.goldGain(3, 1)) && near(S.goldGain(1100, 1, 2), S.goldGain(1100, 1) ** .25 / 100) && near(S.goldGain(1100, 1, 1), S.goldGain(1100, 1) ** 1.02));
+// elements: atoms milestone 4 takes 300 off the log10 cost of each tree's last node
+const pE = S.profileFromSave({ singularity: { singularity: '1', singMilestonesAtoms: [{}, {}, {}, { reached: true }] } });
+assert.ok(S.elemCostL(pE.elements, 0, 10) === S.ELEM_COSTL[0][10] - 300 && S.elemCostL(S.profileFromSave({}).elements, 0, 10) === S.ELEM_COSTL[0][10]);
+// max atoms refine point power: 1 up to 1e10000, then 1 + (log10 − 1e4)/1e5 with softcaps
+assert.ok(S.rfpMaxAtomsPow(5000) === 1 && near(S.rfpMaxAtomsPow(1e5), 1.9) && near(S.rfpMaxAtomsPow(2e5), 2 * (2.9 / 2) ** .25));
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague and Singularity checks.');

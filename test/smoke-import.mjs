@@ -136,6 +136,13 @@ check(/Strain D level 0/.test(await text('#plNow')) && /next unbeaten stage: Hou
 await page.click('#plRun');
 await page.waitForFunction(() => /Best stage to farm|No stage you can select/.test(document.getElementById('plOut').textContent), null, { timeout: 120000 });
 check(/Best stage to farm: Houses 1/.test(await text('#plOut')) && /Universe: the cure ends the run/.test(await text('#plOut')), 'plague stage simulation with the starter reticulum');
+await page.click('#tab-sing');
+check(/Locked/.test(await text('#sgStatus')) && /not unlocked in this save/.test(await text('#sgInfo')), 'Singularity tab: locked for this save');
+check(await page.locator('#sgMileB tr').count() === 32 && await page.locator('#sgTreeB tr').count() === 13 && await page.locator('#sgEffB tr').count() === 18 && await page.locator('#sgZStatB tr').count() === 12, 'singularity milestones, tree, effects and zodiac stats listed');
+check(/Singularities 0/.test(await text('#sgNow')) && /first one needs no atoms/.test(await text('#sgNow')), 'no Singularity yet, first one needs no atoms');
+await page.click('#sgRun');
+await page.waitForFunction(() => /Singularize now|Fastest way|Without the gain/.test(document.getElementById('sgOut').textContent), null, { timeout: 120000 });
+check(/Singularize now: the first Singularity needs no atoms/.test(await text('#sgOut')), 'singularity plan before the first Singularity');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));
