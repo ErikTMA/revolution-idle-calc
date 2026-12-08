@@ -1019,8 +1019,56 @@ function nextSteps(profile, settings = {}, onProgress) {
     if (onProgress) onProgress({ done: i + 1, total: cands.length, results: out });
   });
   out.sort((a, b) => (b.reached - a.reached) || (a.reached ? a.time - b.time : (b.progress || 0) - (a.progress || 0)));
-  const plan = decideNext(profile, settings, out, q => onProgress && onProgress({ done: cands.length, total: cands.length, ...q, runs: 0 }));
-  return { results: out, best: out.find(r => r.reached) || null, ...plan };
+  // Unspent DP: Dilation Upgrades are kept forever and several speed up ordinary runs (exponent, generator exponent, free Lab
+  // levels, Supernova power), so spend the DP first and re-time every candidate with them.
+  const dp = spendDPFor(profile, settings, out[0], q => onProgress && onProgress({ done: cands.length, total: cands.length, current: { kind: 'dp' }, runs: q.runs }));
+  let final = out, prof = profile;
+  if (dp) {
+    prof = dp.profile;
+    final = cands.map((c, i) => {
+      const p = c.kind === 'ec' ? { ...prof, ec: c.ec, difficulty: c.difficulty } : { ...prof, ec: 0, target: 'supernova' };
+      const o = optimizeRP(p, settings, 250, q => onProgress && onProgress({ done: i, total: cands.length, current: c, runs: q.runs }));
+      const before = out.find(r => r.kind === c.kind && r.ec === c.ec && r.difficulty === c.difficulty && r.level === c.level);
+      const goalL = before.goalL;
+      return { ...c, rp: o.rp, reached: o.reached, time: o.time, scoreL: o.scoreL, goalL, progress: Math.min(1, o.scoreL / goalL), runs: o.runs,
+        without: { reached: before.reached, time: before.time, rp: before.rp, progress: before.progress } };
+    });
+    final.sort((a, b) => (b.reached - a.reached) || (a.reached ? a.time - b.time : (b.progress || 0) - (a.progress || 0)));
+  }
+  const plan = decideNext(prof, settings, final, q => onProgress && onProgress({ done: cands.length, total: cands.length, ...q, runs: 0 }));
+  return { results: final, best: final.find(r => r.reached) || null, dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null, ...plan };
+}
+
+// Greedy DP spend for one challenge or Supernova: buy one Dilation Upgrade level at a time, the one that cuts the simulated
+// time (or raises the score when it does not clear) most per DP, until the DP runs out or nothing helps. Returns the profile
+// with the levels bought, or null when no level is affordable or none helps.
+function spendDPFor(profile, settings, target, onProgress) {
+  const dil = dilationState(profile);
+  if (!dil.unlocked || !target || !(dil.dpL > NEG)) return null;
+  if (![0, 1, 2, 3, 4, 5, 6, 7, 8].some(i => duCostL(i, dil.du[i] + 1) <= dil.dpL)) return null;
+  const gp = target.kind === 'ec' ? { ...profile, ec: target.ec, difficulty: target.difficulty } : { ...profile, ec: 0, target: 'supernova' };
+  let runs = 0;
+  const value = du => {
+    const r = simulate({ ...gp, dil: { ...gp.dil, du }, rp: target.rp }, settings);
+    if (onProgress && ++runs % 10 === 0) onProgress({ runs });
+    return r.reached ? -r.time : r.scoreL - 1e12;   // any clear beats any non-clear; faster is better
+  };
+  let du = [...dil.du], dpL = dil.dpL, cur = value(du), spent = NEG;
+  const bought = Array(9).fill(0);
+  for (let step = 0; step < 400; step++) {
+    let best = null;
+    for (let i = 0; i < 9; i++) {
+      const c = duCostL(i, du[i] + 1);
+      if (c > dpL) continue;
+      const d = [...du]; d[i]++;
+      const v = value(d), score = (v - cur) / 10 ** (c - dil.dpL);
+      if (v > cur + 1e-9 && (!best || score > best.score)) best = { i, c, v, score };
+    }
+    if (!best) break;
+    du[best.i]++; bought[best.i]++; dpL = lSub(dpL, best.c); spent = lAdd(spent, best.c); cur = best.v;
+  }
+  if (!bought.some(Boolean)) return null;
+  return { profile: { ...profile, dil: { ...profile.dil, du, dpL } }, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
 }
 
 // EP farming: the RP build and Eternity length with the most EP per second in ordinary Eternities, compared with the
@@ -3683,7 +3731,7 @@ function particlesReport(profile, opts = {}, onProgress) {
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, IU_INFO, particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
+const api = { spendDPFor, planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, IU_INFO, particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
   spawnedSC, etpPrice, sumETP, sparkCost, PT_NAMES, PT_UPG, PT_GRADES, PT_MS, PT_MS_INFO, PT_PREQ, PT0, SPARK_TYPES, SPARK_RAR, SPARK_USE, ET_NAME, ET_INFO, ET_COST, singularityFromSave, singCore, singMods, singLocal, singGrow, singReqL, singularityReport, singZodiacStat, singZodiacScore, singZodiacStats, rfpMaxAtomsPow, elemCostL,
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,

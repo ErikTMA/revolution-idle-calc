@@ -577,4 +577,8 @@ assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain
   const fresh = S.simulate(base, { maxTime: 300 }), seeded = S.simulate({ ...base, inf: p.inf }, { maxTime: 300 });
   assert.equal(fresh.scoreL, seeded.scoreL, 'Infinity state in the profile is ignored unless the planner seeds it');
 }
+{ // DP spend before a goal: nothing to buy without Dilation or DP
+  const b0 = S.profileFromSave({ infinity: {}, eternity: {} });
+  assert.equal(S.spendDPFor(b0, {}, { kind: 'supernova', rp: [0, 0, 0, 0, 0, 0] }), null);
+}
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles and IP planner checks.');

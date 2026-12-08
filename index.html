@@ -2076,14 +2076,23 @@ function candText(c) {
  const verb = c.kind === 'supernova' ? 'reached in ' : 'clears in ';
  const build = c.kind === 'ec' && c.ec === 7 ? 'Lab RP has no effect in EC7' : 'build ' + buildText(c.rp);
  return candName(c) + ': ' + (c.reached ? verb + timeText(c.time) : 'not yet, best ' + scoreFmt(Math.floor(c.scoreL)) + ' of ' + scoreFmt(c.goalL) +
-  ' (' + Math.round(c.progress * 100) + '% of the goal in log terms)') + ' · ' + build;
+  ' (' + Math.round(c.progress * 100) + '% of the goal in log terms)') + ' · ' + build +
+  (c.without ? ' · without the DP purchases: ' + (c.without.reached ? timeText(c.without.time) : 'does not clear') : '');
 }
 function openCandidate(c) {
  if (c.kind === 'supernova') { showTab('supernova'); return; }
  el('ec').value = c.ec; el('difficulty').value = c.difficulty;
  showTab('challenges'); render();
 }
+function dpBuyText(b) {
+ return b.buys.map(x => 'DU' + x.du + ' ' + x.from + ' → ' + (x.from + x.n) + ' (' + RISim.DU_INFO[x.du - 1] + ')').join(', ') + ', ' + dpText(b.costL) + ' DP in total';
+}
 function nextActionText(n) {
+ const first = n.dpBuy ? 'First spend your Dilation Points: ' + dpBuyText(n.dpBuy) + '. ' : '';
+ const p = n.action.pick, w = p?.without;
+ return first + nextActionCore(n) + (first && w ? ' Without these upgrades: ' + (w.reached ? 'about ' + timeText(w.time) : 'it does not clear') + '.' : '');
+}
+function nextActionCore(n) {
  const a = n.action;
  if (a.kind === 'dilation') return 'Do next: a Dilated run with ' + buildText(a.dilation.rp) + (a.dilation.exit ? ', leaving after about ' + timeText(a.dilation.exit.time) : '') +
   '. Enter when you would Eternity anyway. DP income goes from ' + dpText(a.dilation.dpNowL) + ' to ' + dpText(a.dilation.exit ? a.dilation.exit.dpL : a.dilation.dpAfterL) + ' per second.';
@@ -2118,7 +2127,7 @@ function renderNext() {
  el('findNext').disabled = !on || simBusy;
  if (!on) { setText('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }
  setText('nextInfo', 'Checks every Eternity Challenge you have unlocked at its next difficulty, your next Supernova, a Dilated run (once Dilation is unlocked) and EP farming with your own setup. Each challenge gets its fastest RP build (at ' +
-  format(settings().rp) + ' RP) from simulated runs. The order: a clear within 10 minutes; otherwise a Dilated run if it at least doubles your Dilation Points per second; otherwise any clear; otherwise farm EP. Import a fresh save after each step.');
+  format(settings().rp) + ' RP) from simulated runs. Unspent Dilation Points go first into the Dilation Upgrades that speed up the best of these most, and every candidate is timed with them. The order: a clear within 10 minutes; otherwise a Dilated run if it at least doubles your Dilation Points per second; otherwise any clear; otherwise farm EP. Import a fresh save after each step.');
  if (simBusy) return;
  const valid = nextResult && nextResult.importedAt === imported.at && nextResult.rp === settings().rp && nextResult.action;
  setText('nextStatus', valid ? 'Simulated' : '');
@@ -2142,9 +2151,9 @@ function renderNext() {
 el('findNext').onclick = () => withBusy(async () => {
  const rp = settings().rp;
  const r = await runJob({ kind: 'next', profile: { ...imported.profile, maximumRP: rp }, settings: imported.settings },
-  p => setText('nextOut', !p.current ? '' : p.current.kind === 'dilation' || p.current.kind === 'dp' ? 'Simulating ' + candName(p.current) + '…' :
+  p => setText('nextOut', !p.current ? '' : p.current.kind === 'dilation' || p.current.kind === 'dp' ? 'Simulating ' + candName(p.current) + (p.runs ? ' (' + p.runs + ' runs)' : '') + '…' :
    'Simulating ' + candName(p.current) + ' (' + (p.done + 1) + ' of ' + p.total + ', ' + p.runs + ' runs)…'));
- for (const c of r.results) if (c.kind === 'ec' && !c.unsupported) {
+ for (const c of r.results) if (c.kind === 'ec' && !c.unsupported && !r.dpBuy) {
   const entry = data[caseKey(rp, c.ec, c.difficulty)] ||= emptyCase();
   entry.sim = { rp: c.rp, reached: c.reached, time: c.time, scoreL: c.scoreL, runs: c.runs, at: Date.now() };
  }
