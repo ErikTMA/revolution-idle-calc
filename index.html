@@ -26,6 +26,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-atk" aria-controls="panel-atk">Attacks</button>
 <button type="button" role="tab" id="tab-min" aria-controls="panel-min">Minerals</button>
 <button type="button" role="tab" id="tab-elem" aria-controls="panel-elem">Elements</button>
+<button type="button" role="tab" id="tab-tarot" aria-controls="panel-tarot">Tarot</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -199,7 +200,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div id="atkOut" role="status"></div>
 <h3>Relics</h3>
 <div class="scroll"><table class="num"><thead><tr><th>Relic</th><th>Level</th><th>Effect</th><th>Needs attack level</th><th>Next level costs</th></tr></thead><tbody id="atkRelicsB"></tbody></table></div>
-<p><small>Attacks and relics follow the game code. Relic effects that come from later stages (Tarot, Elements, refine nodes) are not included yet, and nothing here is checked against a save with Attacks.</small></p>
+<p><small>Attacks and relics follow the game code. Relic effects from Tarot cards and artifacts and from Elements are included where they change these relics; refine-node relic effects are not, and nothing here is checked against a save with Attacks.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-min" aria-labelledby="tab-min" hidden>
@@ -216,7 +217,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form"><label>Gold per hour from Attacks<input id="minGold" placeholder="e150" autocomplete="off"></label><label>Spawn level<select id="minLevel"><option value="auto" selected>Highest your gold allows (game's auto level)</option><option value="save">Spawn level from the save</option></select></label><label>Merging<select id="minMerge"><option value="manual" selected>Merge pairs at once</option><option value="auto">Auto-merge only (every 600 local s)</option></select></label><label>Time<select id="minLen"><option value="3600" selected>1 hour</option><option value="21600">6 hours</option><option value="86400">24 hours</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="minPlan">Simulate minerals</button></div>
 <div id="minOut" role="status"></div>
-<p><small>Minerals follow the game code for spawning, spawn cost, VP income, merging, merge level, magnets, mineral and polish upgrades, Polish and Refine points. Refine-node effects come from the wiki (the game's refine node code is not read), and only these are used: nodes 1, 4, 5, 6, 9, 10, 12, 16, 18, 19, 20, 22, 23, 24, 25, 26, 27, 31, 34, 36, 37, 45, 50, 52, 69, 72, 73, 80, 95 and 98. Not modelled: runes, spawning and merging special minerals (their effects from the save are used), sacrifice dust, the other refine nodes, polish enhance costs, mineral deletion, Tarot, Elements and later stages. The common exponent (mineral upgrade 8) and white special minerals (game speed) are used in every simulation on the other tabs. Nothing here is checked against a save with Minerals yet.</small></p>
+<p><small>Minerals follow the game code for spawning, spawn cost, VP income, merging, merge level, magnets, mineral and polish upgrades, Polish and Refine points. Refine-node effects come from the wiki (the game's refine node code is not read), and only these are used: nodes 1, 4, 5, 6, 9, 10, 12, 16, 18, 19, 20, 22, 23, 24, 25, 26, 27, 31, 34, 36, 37, 45, 50, 52, 69, 72, 73, 80, 95 and 98. Not modelled: runes, spawning and merging special minerals (their effects from the save are used), sacrifice dust, the other refine nodes, polish enhance costs, mineral deletion and later stages. Tarot cards, passive arcana and artifact parts that change minerals are included (see the Tarot tab). The common exponent (mineral upgrade 8) and white special minerals (game speed) are used in every simulation on the other tabs. Nothing here is checked against a save with Minerals yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-elem" aria-labelledby="tab-elem" hidden>
@@ -232,7 +233,43 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p>Tries every node whose prerequisites you own. Each one is scored by what it changes in the calculator, with its cost paid: generation of the four elements (averaged), attack gold per hour over a 10 min Unity, VP per hour over 1 h, PP per Polish and refine points per Refine. Buy next: the affordable node with the biggest gain, otherwise the cheapest affordable one (it opens the next nodes). Generate now: the element whose next node gives the most gain per hour of generating it (nodes of that element you can already afford count as bought first).</p>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="elemPlan">Advise on elements</button></div>
 <div id="elemOut" role="status"></div>
-<p><small>Generation follows the game code: factor 1 from Score, Infinities, Eternities or zodiac luck, factor 3 from ascension power, IP, EP or the achievement 29 bonus once the last node is bought, the global multiplier (×1e-10, refine nodes 57 and 60, relic 37, Water node 10, blue sacrifice) and local speed (mineral local speed bonus ^0.05, orange sacrifice). Factor 2 needs the King card of each suit (Tarot) and stays off here. Zodiac luck and quality are not in the save; they are rebuilt from your zodiacs, planets, donuts, relics 2/4/25/26, minerals and achievements without Tarot and later terms. The common exponent, generator exponent and ascension power are estimated for an Infinity with every Infinity upgrade bought. Refine-node effects come from the wiki; refine node 75 (factor 2 base) is left out. Node effects used elsewhere: Earth 3 (attack gold), Wind 6 (attack ascension power), Fire 5, Earth 4, Wind 5 (relics 31, 32, 33 in Minerals). Not modelled: nodes that change refine nodes, special minerals, donut game speed, runes, Tarot cards and Singularity. Nothing here is checked against a save with Elements yet.</small></p>
+<p><small>Generation follows the game code: factor 1 from Score, Infinities, Eternities or zodiac luck, factor 3 from ascension power, IP, EP or the achievement 29 bonus once the last node is bought, the global multiplier (×1e-10, refine nodes 57 and 60, relic 37, Water node 10, blue sacrifice) and local speed (mineral local speed bonus ^0.05, orange sacrifice). Factor 2 opens with the King card of the element's suit (Tarot: Wands for Fire, Pentacles for Earth, Swords for Wind, Cups for Water); Tarot cards, upgrades and passive arcana that change the factors are included (see the Tarot tab). Zodiac luck and quality are not in the save; they are rebuilt from your zodiacs, planets, donuts, relics 2/4/25/26, minerals and achievements without Tarot and later terms. The common exponent, generator exponent and ascension power are estimated for an Infinity with every Infinity upgrade bought. Refine-node effects come from the wiki; refine node 75 (factor 2 base) is left out. Node effects used elsewhere: Earth 3 (attack gold), Wind 6 (attack ascension power), Fire 5, Earth 4, Wind 5 (relics 31, 32, 33 in Minerals). Not modelled: nodes that change refine nodes, special minerals, donut game speed, runes and Singularity. Nothing here is checked against a save with Elements yet.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-tarot" aria-labelledby="tab-tarot" hidden>
+<section aria-labelledby="tarotTitle">
+<div class="row spread"><h2 id="tarotTitle">Tarot</h2><span id="tarotStatus" class="status"></span></div>
+<p id="tarotInfo">Import your save on the Save tab first.</p>
+<div id="tarotNow"></div>
+<h3>Resources</h3>
+<p>Each Ace makes its suit's resource every second: its first effect × Tarot local speed. Every other card multiplies the first effect of the card below it, so the whole suit feeds the Ace.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Suit</th><th>Amount</th><th>Per second</th><th>Cards owned</th><th>Suit multiplier</th><th>Challenge suit reward</th><th>Golden</th></tr></thead><tbody id="tarotResB"></tbody></table></div>
+<h3>Cards</h3>
+<p>Copies are the card's level. The effective level is 1 + log₁₀(copies), softcapped above 6, 9, 10 and 12, then multiplied by challenge and artifact rewards. Effect 1 is the multiplier passed down the suit (the Ace's is resources per second); effect 2 is the card's own bonus, applied as shown.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Card</th><th>Copies</th><th>Level</th><th>Effect 1</th><th>Effect 2</th><th>Copies after draws</th><th>Effect 2 changes</th></tr></thead><tbody id="tarotCardsB"></tbody></table></div>
+<h3>Arcana</h3>
+<p>Arcana are used by hand: each gives its effect for its duration (or at once) and then cools down. Once its Tarot challenge is completed an arcana works all the time instead (passive). Only passive arcana are used in the simulations on the other tabs.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Card</th><th>Copies</th><th>Level</th><th>Effect</th><th>Duration</th><th>Cooldown</th><th>Now</th><th>Passive value</th><th>What it does</th></tr></thead><tbody id="tarotArcB"></tbody></table></div>
+<h3>Draw calculator</h3>
+<p>Expected result of drawing, from the game's draw rules. Up to 100 draws at once: each draw picks a suit (Sword, Wand, Pentacle, Cup and, from 20 cards on, Arcana with 20 % each), then within a common suit either a copy of a card you own or the next card in order (the chance of a copy grows from 10 % with 1 card to 100 % with 14); arcana are uniform over all 22. Within one draw every pick sees the same state, so a suit gains at most one new card. More than 100 at once are split evenly over all 78 cards instead. Relic 43 can double a draw and refine node 79 doubles every draw.</p>
+<div class="form"><label>Draws<input id="tarotDraws" type="number" min="0" step="1" autocomplete="off"></label><label>How you draw<select id="tarotBatch"><option value="0" selected>All at once (one draw)</option><option value="100">100 at a time</option><option value="10">10 at a time</option><option value="1">One at a time</option></select></label></div>
+<div id="tarotDrawOut"></div>
+<h3>Upgrades</h3>
+<p>Each suit's upgrades cost that suit's resource. An upgrade opens once the one before it reaches the level shown.</p>
+<div class="scroll"><table class="num"><thead><tr><th>Upgrade</th><th>Level</th><th>Effect</th><th>Next level</th><th>Cost</th><th>Status</th><th>Changes</th></tr></thead><tbody id="tarotUpgB"></tbody></table></div>
+<p>Tries every upgrade you can buy next and scores it by what it changes in the calculator, with its cost paid: tarot resources per second (averaged over the four suits), element generation (averaged, once a King opens factor 2) and golden resources per hour at the best Flush interval (averaged over the artifacts). Buy next: the affordable upgrade with the biggest gain, otherwise the cheapest affordable one (it opens more levels or the next upgrade). Save for: the upgrade with the most gain per hour of saving.</p>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="tarotPlan">Advise on upgrades</button></div>
+<div id="tarotOut" role="status"></div>
+<h3>Artifacts</h3>
+<p id="tarotArtInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Artifact</th><th>Golden</th><th>Parts</th><th>Total part level</th><th>Next part at</th><th>Suit boost</th><th>Flush penalty now</th><th>Golden per Flush now</th><th>Best Flush every</th><th>Golden per hour</th></tr></thead><tbody id="tarotArtB"></tbody></table></div>
+<details><summary>Artifact parts</summary>
+<div class="scroll"><table class="num"><thead><tr><th>Part</th><th>Level</th><th>Golden allows level</th><th>Effect</th><th>Unlocks at</th><th>Changes</th></tr></thead><tbody id="tarotPartsB"></tbody></table></div>
+</details>
+<h3>Challenges</h3>
+<p id="tarotChalInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Challenge</th><th>Goal</th><th>Best</th><th>Reward</th><th>Game speed bonus while in it</th><th>Status</th></tr></thead><tbody id="tarotChalB"></tbody></table></div>
+<p><small>Tarot follows the game code for card effects (all 78, with their softcaps, the suit chain and the Page multipliers), arcana values and cooldowns, resources per second, Tarot and artifact local speed, upgrade costs and effects, draws, artifact parts, the Flush penalty and golden gain, and challenge goals and rewards. The calculator treats every challenge as not running: their penalties are not modelled, only the game speed bonus a challenge would leave you is shown. Used on the other tabs: the Knight of Swords (common exponent), Nine of Cups (Infinity upgrade 2;1 bonus, mineral cost), Nine of Swords (Dilation Tree Middle-2), the cards that change relics 3, 13, 14, 17, 20, 28, 31, 33, 36, 37, attack gold, the attack exponent, polish effects and costs, mineral cost scaling and special mineral strength, the Wand cards and Kings on element factors 1 and 2 (factor 2 opens with the King of its suit), tarot resources in element node 8, upgrades 2 and 3 on factor 2, the passive Magician, Emperor, Hierophant, Lovers, Hanged Man, Strength (with refine node 92) and Temperance, and the artifact parts that change those relics, polish, special minerals and element factors. Not modelled: draws from Black gems, active arcana in simulations, the Devil's debuffs (the ShadowSelf game speed penalty is only shown), cards whose effect has no known reader (Seven of Swords, Nine of Wands, Five, Seven and Eight of Cups, the Queens) and effects on systems the calculator does not have yet (VP rewards, zodiac selling and sacrifice, special mineral spawning, sacrifice dust, runes, Plague, Singularity, Particles). Shop boosts count as 1. Upgrades 2 and 3 are read as boosting the element of their own suit (Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water). Nothing here is checked against a save with Tarot yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -482,6 +519,7 @@ function render() {
  if (typeof renderAtk === 'function') renderAtk();
  if (typeof renderMin === 'function') renderMin();
  if (typeof renderElem === 'function') renderElem();
+ if (typeof renderTarot === 'function') renderTarot();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1102,7 +1140,7 @@ function renderAtk() {
  if (!el('atkScore').value) el('atkScore').value = scoreFmt(Math.floor(a.scoreL * 100) / 100);
  const lines = ['Gold: ' + numText(a.gold) + ' · banked at the next Unite: ' + numText(a.goldOnUnity) + ' · attack level ' + format(a.level) + ' (best ' + format(a.maxLevel) + ').'];
  el('atkNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
- const { R } = RISim.relicEffects(a, n => (p.achList || []).includes(n));
+ const { R } = RISim.relicEffects(a, n => (p.achList || []).includes(n), RISim.tarotMods(p));
  const sp = [5e-4, 2.5e-4, 1.25e-4, 3.125e-5, 1.25e-5];
  el('atkCirclesB').replaceChildren(...a.circles.map((c, i) => { const tr = document.createElement('tr');
   for (const v of [(i + 1) + ' · ' + ATK_NAMES[i], format(c.amount), format(c.asc), numText(c.multL), c.amount ? format(Math.round((c.amount + 20) * sp[i] * (R[6] || 1) * 1e5) / 1e5) : '0']) tr.insertCell().textContent = v; return tr; }));
@@ -1167,7 +1205,7 @@ function renderMin() {
   for (const v of [(t + 1) + ' · ' + n, format(lv), minUpgText(t, k.ue[t]), maxed ? 'maxed' : numText(RISim.minUpgCostL(t, lv, k.ms[3][0])) + (t < 10 ? ' VP' : ' magnets'), RISim.MIN_UPG_INFO[t] + (open ? '' : ' (locked: refine node 18)')]) tr.insertCell().textContent = v; return tr; }));
  el('minPolB').replaceChildren(...RISim.POLISH.map((n, t) => { const tr = document.createElement('tr'), lv = m.pol[t], e = k.pe[t];
   const eff = t === 1 || t === 4 ? '^' + format(Math.round(e * 1e4) / 1e4) : '×' + numText(e), reached = [10, 25, 50, 100].filter((_, j) => k.ms[t][j]);
-  for (const v of [n + ' (' + RISim.POLISH_INFO[t] + ')', format(lv), eff, numText(RISim.polCostL(t, lv)) + ' PP', reached.length ? 'level ' + reached.join(', ') : 'none']) tr.insertCell().textContent = v; return tr; }));
+  for (const v of [n + ' (' + RISim.POLISH_INFO[t] + ')', format(lv), eff, numText(RISim.polCostL(t, lv, k.tm.polCost)) + ' PP', reached.length ? 'level ' + reached.join(', ') : 'none']) tr.insertCell().textContent = v; return tr; }));
  if (simBusy) return;
  const r = data[minKey()]?.min;
  if (!r) { el('minOut').replaceChildren(); return; }
@@ -1210,7 +1248,7 @@ function elemEffText(n, t, i) {
  if (t === 3 && i === 9) return '×' + numText(n.w9L);
  return op + elemNum(n.eff[t][i]);
 }
-const ELEM_USE = { tarot: ' (needs Tarot, not in the calculator yet)', none: ' (not modelled)', est: ' (only feeds the zodiac quality estimate)' };
+const ELEM_USE = { card: ' (Tarot card effects, see the Tarot tab)', none: ' (not modelled)', est: ' (only feeds the zodiac quality estimate)' };
 function renderElem() {
  const on = !!imported && !!imported.profile?.elements;
  el('elemPlan').disabled = !on || simBusy;
@@ -1228,7 +1266,7 @@ function renderElem() {
  el('elemB').replaceChildren(...RISim.ELEMENTS.map((name, t) => { const x = st.els[t], tr = document.createElement('tr');
   if (E.cur === t) tr.className = 'active';
   for (const v of [name, numText(amt[t]), numText(x.rateL), '×' + numText(x.f1L), x.f3On ? '^' + elemNum(x.f3) : 'off (^' + elemNum(x.f3) + ' with ' + name + ' node ' + (RISim.ELEM_LAST[t] + 1) + ')',
-   'off: King of ' + ELEM_SUIT[t] + ' (Tarot)', E.cur === t ? 'yes' : '']) tr.insertCell().textContent = v; return tr; }));
+   x.f2On ? '×' + numText(x.f2L) : 'off (needs the King of ' + ELEM_SUIT[t] + ')', E.cur === t ? 'yes' : '']) tr.insertCell().textContent = v; return tr; }));
  const rows = [];
  RISim.ELEMENTS.forEach((name, t) => RISim.ELEM_COSTL[t].forEach((cL, i) => {
   const tr = document.createElement('tr'), bought = E.nodes[t][i], avail = RISim.elemAvail(E, t, i), [, what, use] = RISim.ELEM_INFO[t][i];
@@ -1263,6 +1301,144 @@ el('elemPlan').onclick = () => withBusy(async () => {
  const key = elemKey();
  const r = await runJob({ kind: 'elements', profile: imported.profile }, q => setText('elemOut', 'Simulating nodes · ' + q.done));
  (data[key] ||= emptyCase()).elem = r;
+ persist();
+});
+const tarotKey = () => 'tarot/' + imported.at;
+const tNum = v => !Number.isFinite(v) ? (v > 0 ? 'huge' : '—') : Math.abs(v) < 1e6 ? format(Number(v.toPrecision(4))) : numText(Math.log10(v));
+const T_SUIT_PL = ['Swords', 'Wands', 'Pentacles', 'Cups', 'Arcana'];
+const T_USE = { none: ' (not modelled)', est: ' (only the zodiac luck/quality estimate on Elements)', card: '' };
+const T_UPG_USE = [['res', 'elem', 'elem', 'max', 'none', 'res', 'res', 'gold', 'max'], ['res', 'elem', 'elem', 'max', 'none', 'none', 'res', 'gold', 'max'],
+ ['res', 'elem', 'elem', 'max', 'est', 'none', 'res', 'gold', 'max', 'gold', 'gold'], ['res', 'elem', 'elem', 'max', 'none', 'none', 'res', 'gold', 'max']];
+const tarotCardName = (s, id) => s === 4 ? RISim.ARCANA[id] : RISim.CARD_NAMES[id] + ' of ' + T_SUIT_PL[s];
+const tarotUpgName = (s, i) => RISim.SUITS[s] + ' upgrade ' + (i + 1);
+const tarotUpgEff = (s, i, v) => i === 0 || i === 7 ? '+' + format(Number(v.toPrecision(4))) : i === 2 ? '+' + tNum(v) : i === 3 || i === 8 ? '+' + format(v) : i === 10 ? '×' + tNum(v) + ' of the Flush gain' : '×' + tNum(v);
+const tRows = (id, rows) => el(id).replaceChildren(...rows.map(r => { const tr = document.createElement('tr'); if (r.cls) tr.className = r.cls; for (const v of r.v) tr.insertCell().textContent = v; return tr; }));
+function renderTarot() {
+ const on = !!imported && !!imported.profile?.tarot;
+ el('tarotPlan').disabled = !on || simBusy;
+ const ids = ['tarotNow', 'tarotResB', 'tarotCardsB', 'tarotArcB', 'tarotDrawOut', 'tarotUpgB', 'tarotOut', 'tarotArtB', 'tarotPartsB', 'tarotChalB'];
+ if (!on) { setText('tarotInfo', imported ? 'This save was imported before Tarot support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('tarotStatus', '');
+  setText('tarotArtInfo', ''); setText('tarotChalInfo', ''); for (const id of ids) el(id).replaceChildren(); return; }
+ const p = imported.profile, st = RISim.tarotState(p), T = st.T;
+ setText('tarotStatus', st.unlocked ? 'Unlocked' : 'Locked');
+ setText('tarotInfo', st.unlocked ? 'Your Tarot from the save.' : 'Tarot unlocks with refine node 70. It is not unlocked in this save yet, so everything below starts from zero. You can still preview it.');
+ const lines = [
+  'Draws: ' + format(T.draws) + ' · cards drawn: ' + format(T.totalCards) + ' · Tarot local speed ×' + numText(st.lsL) + ' (mineral local speed bonus ×' + numText(st.mlsbL) + ' ^' + format(Number(st.lsPow.toPrecision(4))) +
+   ', softcapped above ×1e6) · artifact local speed ×' + numText(st.lsArtL) + '.',
+  'Devil power ×' + tNum(T.devil) + ' (multiplies effect 1 of every common card)' + (T.debuff ? ' · Devil debuff now: ' + RISim.DEVIL_DEBUFFS[T.debuff] + ' for ' + timeText(T.debuffCd) +
+   (st.debuffGsbL !== null ? ' (game speed bonus ×' + numText(st.gsbL) + ' → ×' + numText(st.debuffGsbL) + ' while it lasts; not applied to simulations)' : '') : '') + '.',
+  'Upgrades ' + (st.upgOpen ? 'unlocked' : 'locked (achievement 390: 1e6 of every resource)') + ' · challenges ' + (st.chalOpen ? 'unlocked, ' + st.totalDone + ' completed (sacrifice dust ×' + tNum(st.dustBonus) + ')' :
+   'locked (refine node 89 with every special mineral sacrificed, or a Singularity)') + ' · artifacts ' + (st.artOpen ? 'unlocked' : 'locked (refine node 99)') + '.'
+ ];
+ el('tarotNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ tRows('tarotResB', [0, 1, 2, 3].map(s => ({ v: [T_SUIT_PL[s], numText(nl(T.resL[s])), st.rateL[s] === -Infinity ? '0 (no Ace)' : numText(st.rateL[s]), T.lv[s].filter(v => v > 0).length + ' of 14',
+  '×' + tNum(st.mSuit[s]), '×' + tNum(st.suitEff[s]), st.artOpen ? numText(nl(T.goldL[s])) : '—'] })));
+ // draw calculator (synchronous: exact expected values)
+ if (el('tarotDraws').value === '' && T.draws > 0) el('tarotDraws').value = String(Math.floor(T.draws));
+ const nDraw = Math.max(0, Math.floor(Number(el('tarotDraws').value) || 0)), batch = Number(el('tarotBatch').value) || 0;
+ const dr = nDraw > 0 ? RISim.tarotDrawEV(p, T, nDraw, batch) : null;
+ const cardRows = [];
+ for (let s = 0; s < 4; s++) for (let id = 0; id < 14; id++) {
+  const lv = T.lv[s][id], [op, what, use] = RISim.CARD_USE[s][id], e2 = st.e2[s][id];
+  cardRows.push({ v: [tarotCardName(s, id), lv > 0 ? tNum(lv) : 'not owned', format(Number(st.x[s][id].toPrecision(4))),
+   lv > 0 || id > 0 ? '×' + numText(st.e1L[s][id]) + (id === 0 ? ' per second' : '') : '—', lv > 0 ? (op === '' ? '' : op) + (id === 13 ? numText(3 * st.x[s][id]) : tNum((op === '^' || op === '×' || op === '÷') && !(s === 3 && id === 2) ? 1 + e2 : e2)) : '—',
+   dr ? tNum(dr.after[s][id]) : '', what + (T_USE[use] || '')] });
+ }
+ tRows('tarotCardsB', cardRows);
+ tRows('tarotArcB', st.arc.map((a, id) => {
+  const [act, pas, use] = RISim.ARC_USE[id], lv = T.lv[4][id];
+  const eff = id === 1 || id === 18 || id === 3 ? numText(a.e1L) : tNum(a.e1);
+  const now = !a.unl ? '' : a.passive ? 'passive' : a.active ? 'active, ' + timeText(a.at) + ' left' : a.cdNow > 0 ? 'cooling down, ' + timeText(a.cdNow) : 'ready';
+  const pv = !a.unl ? '' : a.pas === null ? (id === 4 ? tNum(a.e1) + ', ×' + tNum(a.e2) : '—') : a.pasL !== null ? numText(a.pasL) : tNum(a.pas);
+  return { cls: a.active ? 'active' : '', v: [RISim.ARCANA[id], lv > 0 ? tNum(lv) : 'not owned', format(Number(a.x.toPrecision(4))), a.unl ? eff : '—', a.unl && a.dur ? timeText(a.dur) : '—', a.unl ? timeText(a.cd) : '—', now,
+   pv, act + '; passive: ' + pas + (use === 'none' ? ' (not modelled)' : use === 'est' ? ' (luck/quality estimate only)' : '')] };
+ }));
+ const dnodes = [];
+ if (!dr) { const q = document.createElement('p'); q.textContent = 'Enter a number of draws.'; dnodes.push(q); }
+ else {
+  const q = document.createElement('p');
+  q.textContent = (dr.mode === 'split' ? format(nDraw) + ' draws at once are split evenly over all 78 cards' : format(nDraw) + ' draws ' + (dr.mode === 'once' ? 'in one draw' : 'in draws of ' + dr.batch)) +
+   ' · ' + format(Number(dr.perDraw.toPrecision(4))) + ' copies per draw' + (dr.truncated ? ' · stopped after 2 million draws' : '') + '. Expected:';
+  dnodes.push(q);
+  const tbl = document.createElement('table'); tbl.className = 'num';
+  const hd = tbl.createTHead().insertRow(); for (const h of ['Suit', 'Cards owned now', 'Expected after', 'New cards', 'Copies', 'Chance the next card unlocks']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+  const tb = tbl.createTBody();
+  dr.suits.forEach((x, s) => { const tr = tb.insertRow(); for (const v of [T_SUIT_PL[s], format(x.now), format(Number(x.exp.toFixed(3))), format(Number(x.newExp.toFixed(3))), tNum(x.copies),
+   x.pNext === null ? '—' : x.now >= 14 ? 'all owned' : format(Math.round(x.pNext * 1e4) / 100) + ' %']) tr.insertCell().textContent = v; });
+  const wrap = document.createElement('div'); wrap.className = 'scroll'; wrap.append(tbl); dnodes.push(wrap);
+  const st2 = RISim.tarotState(p, { ...T, lv: dr.after, totalCards: T.totalCards + dr.suits.reduce((a, x) => a + x.copies, 0) });
+  const q2 = document.createElement('p');
+  q2.textContent = 'Resources per second with the expected copies: ' + [0, 1, 2, 3].map(s => T_SUIT_PL[s] + ' ' + (st2.rateL[s] === -Infinity ? '0' : numText(st2.rateL[s])) +
+   (st.rateL[s] > -Infinity && st2.rateL[s] > -Infinity ? ' (×' + numText(st2.rateL[s] - st.rateL[s]) + ')' : '')).join(' · ') + '. Effects are computed at the expected copies.';
+  dnodes.push(q2);
+ }
+ el('tarotDrawOut').replaceChildren(...dnodes);
+ // upgrades
+ const urows = [];
+ st.upgs.forEach((us, s) => us.forEach((u, i) => {
+  const info = Array.isArray(RISim.UPG_INFO[i]) ? RISim.UPG_INFO[i][s] : RISim.UPG_INFO[i], use = T_UPG_USE[s][i];
+  const status = u.maxed ? 'Maxed' : !u.open ? 'Needs ' + tarotUpgName(s, i - 1) + ' at level ' + u.req : T.resL[s] >= u.costL ? 'Affordable' :
+   st.rateL[s] > -Infinity ? timeText(10 ** (RISim.lSub(u.costL, nl(T.resL[s])) - st.rateL[s])) + ' of income' : 'Available';
+  urows.push({ cls: u.open && !u.maxed && T.resL[s] >= u.costL ? 'active' : '', v: [tarotUpgName(s, i), format(u.lv) + ' / ' + format(u.max), u.lv > 0 ? tarotUpgEff(s, i, u.eff) : '—',
+   u.maxed ? '—' : tarotUpgEff(s, i, u.effNext), u.maxed ? '—' : numText(u.costL) + ' ' + RISim.SUIT_RES[s], status, info + (use === 'none' ? ' (not modelled)' : use === 'est' ? ' (luck estimate only)' : '')] });
+ }));
+ tRows('tarotUpgB', urows);
+ // artifacts
+ setText('tarotArtInfo', st.artOpen ? 'Flush turns a suit\'s resource into golden resources and resets the resource. Afterwards the Ace makes Ace^(penalty) per second, the penalty recovering from 0 to 1 over the artifact timer (' +
+  'it runs on artifact local speed); Flush needs at least 10 % of the timer gone. Golden resources unlock parts and raise part levels without being spent. Best Flush every: the interval that gives the most golden resources per hour when you Flush that often.' :
+  'Artifacts unlock with refine node 99. They are locked in this save, so these are previews.');
+ tRows('tarotArtB', st.A.arts.map((a, s) => {
+  const f = st.flush[s], th = RISim.ART_TH[s][a.level];
+  return { v: [RISim.SUITS[s] + ' artifact', numText(nl(T.goldL[s])), a.level + ' of ' + RISim.ART_MAX[s], format(a.tot), th === undefined ? 'all unlocked' : tNum(th) + ' golden',
+   'effect 1 ^' + tNum(a.E1) + ', level ×' + tNum(a.E2), a.nerf < 1 ? 'Ace ^' + format(Number(a.nerf.toFixed(3))) + ', ' + timeText(a.cd / 10 ** st.lsArtL) + ' left' : 'none',
+   tNum(st.goldNow[s]), f ? timeText(f.time) + ' (' + numText(f.RL) + ' ' + RISim.SUIT_RES[s] + ')' : st.artOpen ? 'no Ace' : '—',
+   f ? tNum(f.perHour) + (st.passiveGold[s] ? ' + ' + tNum(st.passiveGold[s]) + ' passive' : '') : '—'] };
+ }));
+ const prow = [];
+ st.A.arts.forEach((a, s) => a.parts.forEach((lv, i) => {
+  let can = lv; const gL = nl(T.goldL[s]); while (can < lv + 1e4 && RISim.artPartCostL(s, i, can) <= gL) can++;
+  const eff = i === 0 ? '×' + numText(4 * lv) : i === 6 ? 'LOGPOW ' + format(Number(RISim.artPartEff(s, i, lv).toPrecision(4))) : (s === 1 && i === 2 ? '^' : '×') + tNum(RISim.artPartEff(s, i, lv));
+  prow.push({ cls: a.unl[i] && can > lv ? 'active' : '', v: [RISim.SUITS[s] + ' ' + (i + 1) + ': ' + RISim.ART_NAMES[s][i], a.unl[i] ? format(lv) : 'locked', a.unl[i] ? (can > lv ? format(can) : 'no higher') : '—', eff,
+   tNum(RISim.ART_TH[s][i]) + ' golden', RISim.ART_USE[s][i]] });
+ }));
+ tRows('tarotPartsB', prow);
+ // challenges
+ setText('tarotChalInfo', (st.chalOpen ? 'Challenges unlocked.' : 'Tarot challenges unlock with refine node 89 once every special mineral is sacrificed (or after a Singularity); listed here as a preview.') +
+  ' Completing one multiplies that card\'s level (and its first effect) by the reward and raises the suit reward on the first effect of every card of the suit (' + [0, 1, 2, 3, 4].map(s => T_SUIT_PL[s] + ' ' + st.nDone[s] + ' done, ×' + tNum(st.suitEff[s])).join(' · ') +
+  '). A completed arcana challenge makes that arcana passive. Only one challenge runs at a time, and each must be done in order within its suit. Game speed bonus now ×' + numText(st.gsbL) + '.');
+ const crow = [];
+ st.chal.forEach((cs, s) => cs.forEach((c, id) => {
+  const rar = s === 3 && RISim.CHAL_RARITY[id], goal = c.goalL === null ? '—' : rar ? RISim.RARITIES[Math.round(10 ** c.goalL)] || format(10 ** c.goalL) : numText(c.goalL);
+  const best = c.bestL === -Infinity || c.bestL === null ? '—' : rar ? RISim.RARITIES[Math.round(10 ** c.bestL)] || format(10 ** c.bestL) : numText(c.bestL);
+  const status = c.soon ? 'Not in the game yet' : c.done ? 'Done' + (c.in ? ', running' : '') : c.in ? 'Running (its penalties are not modelled)' : c.locked ? (s === 4 && id === 19 && id <= st.nDone[4] ? 'Needs refine node 195' : 'Locked (complete the one before)') : 'Open';
+  crow.push({ cls: c.in ? 'active' : '', v: [tarotCardName(s, id), c.goalL === null ? '—' : goal + ' (' + RISim.CHAL_METRIC[s](id) + ')', best, '×' + format(c.reward) + (s === 4 ? ', passive' : ''),
+   c.gsbL === null ? 'unchanged' : Number.isNaN(c.gsbL) ? 'depends on Plague' : '×' + numText(c.gsbL), status] });
+ }));
+ tRows('tarotChalB', crow);
+ if (simBusy) return;
+ const r = data[tarotKey()]?.tarot;
+ if (!r) { el('tarotOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ const PART = { res: 'tarot resources per second', gen: 'element generation', gold: 'golden resources per hour' };
+ const gainText = o => Object.entries(o.parts).filter(([, v]) => Math.abs(v) > 1e-9).map(([k, v]) => PART[k] + ' ×' + numText(v)).join(', ') || 'no modelled effect';
+ const pl = r.plan, b = pl.buy;
+ line(b ? 'Buy next: ' + tarotUpgName(b.s, b.i) + ' (level ' + (b.lv + 1) + ') for ' + numText(b.costL) + ' ' + RISim.SUIT_RES[b.s] + ' (' + gainText(b) + (b.gain > 1e-9 ? '' : b.opens ? '; it opens more levels or the next upgrade' : '') + ').' :
+  'Nothing you can afford yet.', 'best');
+ if (pl.goal) line('Save for: ' + tarotUpgName(pl.goal.s, pl.goal.i) + ' (' + numText(pl.goal.costL) + ' ' + RISim.SUIT_RES[pl.goal.s] + '), about ' + timeText(pl.goal.time) + ' of income, gives ' + gainText(pl.goal) + '.', 'best');
+ else if (!pl.options.length) line(st.upgOpen ? 'Every open upgrade is maxed.' : 'Upgrades are locked: they open with achievement 390 (1e6 of every resource).');
+ const tbl = document.createElement('table'); tbl.className = 'num';
+ const hd = tbl.createTHead().insertRow(); for (const h of ['Upgrade', 'Cost', 'Time to afford', 'Gain (log₁₀)', 'What it changes']) { const th = document.createElement('th'); th.textContent = h; hd.append(th); }
+ const tb = tbl.createTBody();
+ for (const o of pl.options) { const tr = tb.insertRow(); for (const v of [tarotUpgName(o.s, o.i) + ' → ' + (o.lv + 1), numText(o.costL) + ' ' + RISim.SUIT_RES[o.s], o.afford ? 'now' : o.time != null && o.time < 3.15e8 ? timeText(o.time) : 'over 10 years',
+  format(Math.round(o.gain * 1e4) / 1e4), gainText(o)]) tr.insertCell().textContent = v; }
+ const wrap = document.createElement('div'); wrap.className = 'scroll'; wrap.append(tbl); nodes.push(wrap);
+ el('tarotOut').replaceChildren(...nodes);
+}
+for (const id of ['tarotDraws', 'tarotBatch']) el(id).addEventListener('input', () => render());
+el('tarotPlan').onclick = () => withBusy(async () => {
+ const key = tarotKey();
+ const r = await runJob({ kind: 'tarot', profile: imported.profile }, q => setText('tarotOut', 'Simulating upgrades · ' + q.done));
+ (data[key] ||= emptyCase()).tarot = r;
  persist();
 });
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
@@ -1405,7 +1581,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1426,7 +1602,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

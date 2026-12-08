@@ -300,4 +300,90 @@ assert.ok(ad1.buy.t === 1 && ad1.buy.i === 0 && near(ad1.buy.parts.gen, 2 / 4));
 // with infs where log10/100 < 1 a higher power lowers generation: the node is still the only one to buy, and the loss shows
 const ad2 = S.planElements({ ...pe, elements: { ...pe.elements, infsL: 10, amountL: [-Infinity, 0, -Infinity, -Infinity] } });
 assert.ok(ad2.buy.i === 0 && ad2.buy.gain < 0);
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals and Elements checks.');
+// Tarot: save parsing, effective level, card effects and the suit chain, arcana base values, upgrades, artifacts, draws, hooks, neutrality, advisor
+const T0 = S.tarotFromSave({});
+assert.deepEqual(T0.lv.map(a => a.length), [14, 14, 14, 14, 22]); assert.deepEqual(T0.upg.map(a => a.length), [9, 9, 11, 9]); assert.deepEqual(T0.art.map(a => a.parts.length), [8, 11, 9, 10]);
+assert.ok(T0.lv.flat().every(v => v === 0) && T0.art.every(a => a.parts.every(v => v === 1)) && T0.devil === 1 && T0.debuff === 0 && T0.draws === 0);
+const Ts = S.tarotFromSave({ tarot: { draws: '-3', swords: 'e50', devilDebuff: 'ShadowSelf', cards: { suitCup: { cards: [{ level: '7' }] } }, challenges: { suitArcan: { challenges: [{ complete: true, maxScore: '25' }] } },
+  artifacts: { Wand: { level: 2, cooldown: '100', parts: [{ level: '4' }] } } } });
+assert.ok(Ts.draws === -3 && Ts.resL[0] === 50 && Ts.debuff === 1 && Ts.lv[3][0] === 7 && Ts.chal[4][0].done && Ts.chal[4][0].bestL === Math.log10(25) && Ts.art[1].level === 2 && Ts.art[1].parts[0] === 4);
+assert.ok(S.tarotMods({ ...base, tarot: T0 }) === S.TM0 && S.tarotMods(base) === S.TM0);
+// effective level: 1 + log10(copies), softcap above 6
+assert.ok(S.xLevel(0) === 0 && S.xLevel(1) === 1 && near(S.xLevel(1e5), 6) && near(S.xLevel(1e6), 6 * (7 / 6) ** .1));
+const withT = (pp, f) => { const T = JSON.parse(JSON.stringify(T0)); f(T); return { ...pp, tarot: T }; };
+const pT = withT(pm, T => { T.lv[0][0] = 100; T.lv[0][1] = 100; T.lv[2][1] = 10; T.lv[2][0] = 1; T.lv[0][13] = 1; T.lv[1][13] = 1; });
+const cT = S.tarotCalc(pT, pT.tarot);
+assert.ok(near(cT.e2[0][0], 1000 * 3) && near(cT.e2[2][1], 100) && near(cT.e2[0][13], 1000) && near(cT.e2[1][12], 0));   // Ace of Swords 1000·x, Two of Pentacles 10^x, King 1000^x
+assert.ok(near(cT.e1L[0][1], Math.log10(2)) && near(cT.e1L[0][0], Math.log10(4)) && cT.e1L[1][0] === -Infinity);   // Two (1 + 0.01·100) passes down to the Ace; a locked Ace makes nothing
+const pDev = withT(pT, T => { Object.assign(T, JSON.parse(JSON.stringify(pT.tarot))); T.devil = 2; T.lv[0][10] = 1; });
+const cD = S.tarotCalc(pDev, pDev.tarot);
+// Devil power and the Page (1 + 0.1·x) multiply every card below; the Page's own effect 1 (1.01) feeds the King-less chain only through Nine to Ace when owned
+assert.ok(near(cD.e1L[0][1], Math.log10(2 * 2 * 1.1)) && near(cD.e1L[0][0], Math.log10(2 * 2 * 1.1) * 1 + Math.log10(2 * 2 * 1.1)) && near(cD.e2[0][0], 3000 * 1.1));
+const pP2 = withT(pT, T => { Object.assign(T, JSON.parse(JSON.stringify(pT.tarot))); T.lv[2][10] = 1; });
+assert.ok(near(S.tarotCalc(pP2, pP2.tarot).e2[2][1], 100 ** 1.1));   // the Page raises the Two of Pentacles to a power instead
+// arcana at level 1 (x = 1) match the game's base values and base cooldowns
+const pA1 = withT(pm, T => { T.lv[4] = T.lv[4].map(() => 1); });
+const arc = S.tarotCalc(pA1, pA1.tarot).arc;
+const base1 = [2, 3600, 2, 10, .2, 1, .1, 1000, 4, 1.05, 10, .1, 40, 10, 3, .00666, 1.8, .4, 1000, 1, .8, 4000];
+const cd1 = [10800, 14400, 7200, 14400, 14400, 25200, 10800, 43200, 12600, 32400, 1800, 18000, 19800, 10800, 7200, 666.66666, 28800, 9000, 14400, 36000, 36000, 86400];
+arc.forEach((a, i) => assert.ok(near(a.e1, base1[i], 1e-6) && near(a.cd, cd1[i], 1e-6), 'arcana ' + i));
+assert.ok(near(arc[2].dur, 30) && near(arc[9].dur, 180) && near(arc[8].dur, 4));
+// upgrades: costs at level 2 match the wiki (Sword upgrade 5: 1.51e368, upgrade 7: 9.04e1165, upgrade 9: 1e18000), max levels follow upgrades 4 and 9
+const uT = withT(pm, T => { T.upg[0] = [0, 0, 0, 0, 2, 0, 2, 0, 2]; });
+assert.ok(near(10 ** (S.tarotUpg(uT.tarot, 0, 4, uT).costL - 368), 1.51, .01) && near(10 ** (S.tarotUpg(uT.tarot, 0, 6, uT).costL - 1165), 9.04, .01) && near(S.tarotUpg(uT.tarot, 0, 8, uT).costL, 18000));
+assert.ok(S.tarotUpg(uT.tarot, 0, 4, uT).max === 7 && S.tarotUpg(uT.tarot, 0, 0, uT).max === 1 && !S.tarotUpg(uT.tarot, 0, 3, uT).open && S.tarotUpg(uT.tarot, 0, 5, uT).open);
+assert.ok(near(S.tarotUpg(uT.tarot, 0, 0, uT).effAt(16), .02) && near(S.tarotUpg(uT.tarot, 0, 7, uT).effAt(4), .01 * 2 ** .4));
+// artifacts: neutral boosts with no parts, part costs start at the base and are not spent, softcapped suit boosts
+const ar0 = S.artState(T0, pm);
+assert.ok(!ar0.on && ar0.arts.every(a => a.E1 === 1 && a.E2 === 1 && a.nerf === 1 && a.mc === 36000));
+assert.ok(near(S.artPartCostL(0, 0, 1), Math.log10(5)) && near(S.artPartCostL(1, 10, 1), Math.log10(8e6)) && S.artPartCostL(0, 0, 5) > S.artPartCostL(0, 0, 4));
+const pArt = withT({ ...pm, minerals: { ...M0, nodes: M0.nodes.map((v, i) => i === 98 ? 1 : v) } }, T => { T.art[0] = { level: 8, cd: 18000, parts: [1, 1, 1, 1, 1, 1, 1, 1] }; });
+const aA = S.artState(pArt.tarot, pArt).arts[0];
+assert.ok(aA.tot === 8 && near(aA.E1, 1.05 * (1.08 / 1.05) ** .6) && near(aA.nerf, .5) && near(aA.lp, .09 + .9 / 90));
+// golden gain: R^0.001 · log10(R)/1500 (6.67 at 1e1000), softcapped above 10; the best Flush interval is at least 10% of the timer
+assert.ok(near(S.goldGain(1000, 1), 10 * 1000 / 1500) && near(S.goldGain(2000, 3), 3 * 10 * Math.sqrt(100 * 2000 / 1500 / 10)) && S.goldGain(-Infinity, 1) === 0);
+const fp = S.flushPlan(5, 36000, 0, 0, 1);
+assert.ok(fp.time >= 3600 - 1e-6 && fp.perHour > 0 && near(fp.mcReal, 36000));
+// draws: one draw is a probability distribution over the cards (sums to 1), with the game's chances
+const pD = withT(pm, T => { T.lv[0] = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; T.lv[1][0] = 1; T.lv[2][0] = 1; T.lv[3][0] = 1; T.lv[4][7] = 1; T.totalCards = 25; });
+const d1 = S.tarotDrawEV(pD, pD.tarot, 1, 1);
+assert.ok(near(d1.add.flat().reduce((a, b) => a + b, 0), 1) && near(d1.add[0][3], .2 * .7) && near(d1.add[0][0], .2 * .3 / 3) && near(d1.add[4][5], .2 / 22));
+assert.ok(near(d1.suits[0].exp, 3 + .14) && near(d1.suits[4].exp, 1 + 21 * .2 / 22));
+const d100 = S.tarotDrawEV(pD, pD.tarot, 100);
+assert.ok(near(d100.add.flat().reduce((a, b) => a + b, 0), 100) && d100.suits.every((x, s) => s === 4 || x.exp <= x.now + 1 + 1e-12));   // at most one new card per suit in one draw
+const dSp = S.tarotDrawEV(pD, pD.tarot, 780);
+assert.ok(dSp.mode === 'split' && dSp.add.flat().every(v => v === 10));   // more than 100 at once: an exact even split over all 78 cards
+const dB = S.tarotDrawEV(pD, pD.tarot, 50000, 10);
+assert.ok(near(dB.add.flat().reduce((a, b) => a + b, 0), 50000, 1e-6) && dB.suits.every(x => x.exp > x.now) && dB.suits[0].exp > 13.99);
+const d0 = S.tarotDrawEV(withT(pm, () => {}), T0, 10);
+assert.ok(d0.add[0][0] === 10 && d0.suits[0].exp === 1);   // the first draw is always the Ace of Swords
+// hooks: Knight of Swords (common exponent), Eight of Swords (Polish Sword), Ace of Pentacles (attack gold), King of Wands (Fire factor 2), neutral otherwise
+const sim0 = S.simulate(base, { maxTime: 20 });
+assert.deepEqual(S.simulate({ ...base, tarot: T0 }, { maxTime: 20 }), sim0);
+const pK = withT(base, T => { T.lv[0][11] = 10; });
+assert.ok(near(S.derive(pK).tm.expMult, 1.2) && S.simulate(pK, { maxTime: 20 }).scoreL > sim0.scoreL);
+const pmP = { ...pm, minerals: { ...M0, pol: [10, 0, 0, 0, 0] } }, kmP = S.mineralState(pmP), kmT = S.mineralState(withT(pmP, T => { T.lv[0][7] = 1; }));
+assert.ok(kmP.pe[0] > 0 && near(kmT.pe[0], kmP.pe[0] * 3));   // Eight of Swords: Polish Sword ^(1 + 2·x)
+const pAt = { ...pa2, attacks: { ...pa2.attacks, circles: pa2.attacks.circles.map(c => ({ ...c, multL: c.amount ? 20 : 0 })) }, minerals: M0 };
+const ga = S.simulateAttacks(pAt, { marks: [600] }).marks[0];
+assert.deepEqual(S.simulateAttacks({ ...pAt, tarot: T0 }, { marks: [600] }).marks[0], ga);
+const gT = S.simulateAttacks(withT(pAt, T => { T.lv[2][0] = 1e3; }), { marks: [600] }).marks[0];
+assert.ok(ga.goldL > 0 && gT.goldL > ga.goldL && near(S.tarotMods({ ...pAt, tarot: withT(pAt, T => { T.lv[2][0] = 1e3; }).tarot }).goldPow, 1.1));
+const pe0 = { ...pe }, s0 = S.elementState(pe0), sT = S.elementState({ ...pe0, tarot: T0 });
+assert.equal(JSON.stringify(sT), JSON.stringify(s0));
+const sK = S.elementState(withT(pe0, T => { T.lv[1][13] = 1; T.lv[1][0] = 1; }));
+assert.ok(sK.els[0].f2On && !sK.els[1].f2On && near(sK.els[1].f1L, s0.els[1].f1L + 3) && near(sK.els[0].genL, (s0.els[0].f1L * 1.05 + 3) + sK.els[0].f2L - 10));
+assert.ok(near(S.dilationState({ ...pt, fastestEter: 2, dil: { ...pt.dil, tree: { ...tz, c: 1, m: [1, 1, 0, 0] } }, tarot: withT(base, T => { T.lv[0][8] = 1; }).tarot }).etersPerSec, 5 * 11));
+// game speed while in a challenge: Sword 3 log10(gsb+1)^0.05/10; LOGPOW 0 (no artifact part 7) leaves the 0.01 floor
+assert.ok(near(S.tarotGsbL(10, 0, 2, [0, 0, 0, 0], false), .05 * Math.log10(Math.log10(1e10 + 1)) - 1) && S.tarotGsbL(10, 1, 9, [0, 0, 0, 0], false) === -2 && S.tarotGsbL(10, 3, 0, [0, 0, 0, 0], false) === null);
+assert.ok(near(S.tarotGsbL(10, -1, -1, [0, 0, 0, 0], true), 6.6666));
+// state and advisor: with a mineral local speed bonus, upgrade 1 (Tarot local speed power) raises every suit's resources
+const pmL = { ...pm, achList: [390], minerals: { ...M0, gsb: 1e10, nodes: M0.nodes.map((v, i) => i === 69 ? 1 : v) } };
+const pU = withT(pmL, T => { for (let s = 0; s < 4; s++) T.lv[s][0] = 100; T.resL = [7, 7, 7, 5]; });
+const stU = S.tarotState(pU);
+assert.ok(stU.unlocked && stU.upgOpen && near(stU.mlsbL, 1) && near(stU.lsbL, .06) && near(stU.rateL[0], Math.log10(2) + .06));
+const plU = S.planTarot(pU);
+assert.ok(plU.buy && plU.buy.i === 0 && plU.buy.s < 3 && near(plU.buy.parts.res, .01));
+assert.ok(plU.goal && plU.goal.s === 3 && plU.goal.i === 0 && near(plU.goal.time, (1e6 - 1e5) / 10 ** stU.rateL[3], 1e-3));
+assert.ok(plU.options.every(o => o.i === 0) && plU.options.length === 4);
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements and Tarot checks.');

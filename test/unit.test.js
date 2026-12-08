@@ -87,6 +87,33 @@ assert.match(elemText,/Generate now: Earth. After buying Earth node 1, its next 
 assert.match(elemText,/Buy next: Earth node 1 for 0.1 Earth \\(element generation ×3.162\\)/);
 assert.match(el('elemTreeB').children[11].children[1].textContent,/Affordable/);
 delete data[elemKey()];
+// Tarot tab: locked preview for a save without Tarot, every table listed, the draw calculator and an advisor report render
+imported = {at:2, profile:RISim.profileFromSave({}), settings:{}};
+renderTarot();
+assert.equal(el('tarotStatus').textContent,'Locked');
+assert.equal(el('tarotResB').children.length,4);
+assert.equal(el('tarotCardsB').children.length,56);
+assert.equal(el('tarotArcB').children.length,22);
+assert.equal(el('tarotUpgB').children.length,38);
+assert.equal(el('tarotArtB').children.length,4);
+assert.equal(el('tarotPartsB').children.length,38);
+assert.equal(el('tarotChalB').children.length,78);
+assert.match(el('tarotDrawOut').children[0].textContent,/Enter a number of draws/);
+el('tarotDraws').value='10'; el('tarotBatch').value='0';
+renderTarot();
+assert.match(el('tarotDrawOut').children[0].textContent,/10 draws in one draw/);
+assert.equal(el('tarotCardsB').children[0].children[5].textContent,'10');
+const tp = RISim.profileFromSave({tarot:{swords:'1e7', wands:'1e7', pentacles:'1e7', cups:'1e5', cards:{suitSword:{cards:[{level:'100'}]}, suitWand:{cards:[{level:'100'}]}, suitPentacle:{cards:[{level:'100'}]}, suitCup:{cards:[{level:'100'}]}}},
+ minerals:{refineNodes:{69:{level:1}}}, unlockedAch:[389], gameSpeedBonus:'1e10'});
+imported = {at:3, profile:tp, settings:{}};
+data[tarotKey()] = {tarot:JSON.parse(JSON.stringify(RISim.tarotReport(tp)))};
+renderTarot();
+assert.equal(el('tarotStatus').textContent,'Unlocked');
+const tarotText = el('tarotOut').children.map(c=>c.textContent||'').join(' ');
+assert.match(tarotText,/Buy next: Sword upgrade 1 \\(level 1\\) for e6 swords \\(tarot resources per second ×1\\.023\\)/);
+assert.match(tarotText,/Save for: Cup upgrade 1/);
+assert.match(el('tarotUpgB').children[0].children[5].textContent,/Affordable/);
+delete data[tarotKey()];
 imported = null;
 for (let t=0;t<500;t++) {
  const rp=(t*137)%1000;

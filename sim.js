@@ -220,7 +220,7 @@ function derive(p) {
     sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1],
     // Unity: slowdown power (1 + zodiac + sacrifice), generator multiplier base 2·Z9·max(1,S9)
     relic5: p.attacks ? relicEffects(p.attacks, ach).R[5] : 1,
-    mc: mineralCore(p),
+    mc: mineralCore(p), tm: tarotMods(p),
     slowdownPower: 1 + U.add(5), genBaseL: L(2) + U.ZL[9] + Math.max(0, U.SL[9])
   };
 }
@@ -356,7 +356,7 @@ function exponent(r, c) {
   if (r.upg.has(1)) {
     let x = (1 + r.sdUpg[2]) / 100;
     if (x > .5) x = (2 * x) ** .2 * .5;
-    e += x;
+    e += x * c.tm.sdu2;   // H40: Nine of Cups
   }
   if (c.icDone) e += .03;
   if (A(12)) e += .03;
@@ -375,6 +375,7 @@ function exponent(r, c) {
   // Unity: zodiac/sacrifice Common Exponent, Easy Trial 3 (×0.6 while running, ×1.05 once done), Easy Trial 5 cap, Insane Trial 2
   const T = c.U.trials;
   e *= c.U.zs(2) * c.relic5 ** 2 * c.mc.expMult;   // H44: mineral upgrade CommonExponentMult
+  e *= c.tm.expMult;   // H45: Knight of Swords
   if (T.ET[2].locked) e *= .6;
   if (T.ET[2].completed) e *= 1.05;
   if (T.ET[4].locked) e = Math.min(e, .7);
@@ -871,7 +872,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save), tarot: tarotFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1331,7 +1332,7 @@ function dilationState(p) {
     center: lv(tr.c, l => (1 + .0005 * U.zs(19) * (l + 1)) ** ap, 1),
     top1: lv(tr.t[0], l => 1 + .15 + .15 * B4 * l, 1), mid1: lv(tr.m[0], l => 1 + .1 * M4 + .1 * M4 * l, 1), bot1: lv(tr.b[0], l => 1 + .2 * T4 + .2 * T4 * l, 1),
     top2L: lv(tr.t[1], l => (1.75 + .25 * B4 * l) * L((p.eternities || 0) + 1), 0),
-    mid2: lv(tr.m[1], l => 5 * (2 * M4) ** l / Math.max(.01, p.fastestEter || 1), 0),
+    mid2: lv(tr.m[1], l => 5 * (2 * M4 * tarotMods(p).mid2) ** l / Math.max(.01, p.fastestEter || 1), 0),
     bot2: lv(tr.b[1], l => .01 * T4 * l * ap, 0),
     top3: lv(tr.t[2], l => .9 ** B4 * (.95 ** B4) ** (l - 1), 1), mid3: lv(tr.m[2], l => 1 + .075 * M4 * l, 1),
     bot3L: lv(tr.b[2], l => (p.supernova || 0) * L(1.75 * T4 + .25 * T4 * l), 0), T4, M4, B4
@@ -1580,20 +1581,20 @@ function relicCostL(k, n, disc = 0) {
   return c - disc;
 }
 // relic effects that this calculator uses (attacks and core); later-stage modifiers (tarot, elements, refine) are left neutral
-function relicEffects(at, ach) {
+function relicEffects(at, ach, tm = TM0) {
   const lv = k => { const r = (at.relics || [])[k] || {}; return Math.max(0, (r.amount || 0) - (r.regained || 0)); };
   const M = k => { const r = (at.relics || [])[k] || {}; let m = (ach(226) ? 1.05 : 1) * (ach(237) ? 1.01 : 1) * (ach(270) ? 1.01 : 1);
     if (ach(239)) { let l = 1 + 1e-5 * (ach(581) ? at.maxLevel : at.level); if (l > 1.1) l = 1.1 * (l / 1.1) ** .1; m *= l; }
     return m * Math.max(1, 1 + ((r.sacriLevel || 0) - 250) / 500); };
   const x = k => lv(k) * M(k), R = [];
   const E = k => lv(k);
-  R[14] = 1 + .01 * x(14); R[19] = 1 + .1 * x(19);
-  let v20 = .01 * E(20); if (v20 > 1) v20 = v20 ** .2 * M(20); if (v20 > 1.4) v20 = 1.4 * (v20 / 1.4) ** .25; R[20] = 1 + v20;
-  let r16 = (1 + .02 * E(16) * M(16)) ** R[20]; if (r16 > 2e10) r16 = 2e10 * (r16 / 2e10) ** .1; R[16] = r16;
-  R[0] = 1 + .2 * x(0); R[1] = 1 + .1 * R[14] * x(1); R[2] = E(2) ? 1.001 + .0002 * M(2) * (E(2) - 1) : 1; R[3] = 1 + .03 * R[14] * x(3);
+  R[14] = 1 + .01 * x(14); R[19] = (1 + .1 * x(19)) * tm.r19Mul;
+  let v20 = .01 * E(20); if (v20 > 1) v20 = v20 ** .2 * M(20); if (v20 > 1.4) v20 = 1.4 * (v20 / 1.4) ** .25; R[20] = 1 + v20 * tm.r20Mul;
+  let r16 = (1 + .02 * E(16) * M(16)) ** R[20] * tm.r16Mul; if (r16 > 2e10) r16 = 2e10 * (r16 / 2e10) ** .1; R[16] = r16;
+  R[0] = 1 + .2 * x(0); R[1] = 1 + .1 * R[14] * x(1); R[2] = (E(2) ? 1.001 + .0002 * M(2) * (E(2) - 1) : 1) ** tm.r2Pow; R[3] = 1 + .03 * R[14] * x(3);
   R[4] = 1 + .4 * x(4); R[5] = 1 + .005 * x(5); R[6] = 1 + .03 * x(6); R[7] = (2 * M(7)) ** E(7); R[8] = (1 + .05 * x(8)) ** R[16];
   R[9] = 1 + .01 * x(9); let r10 = 1 + .002 * x(10); if (r10 >= 1.4) r10 = 1.4 * (r10 / 1.4) ** .1; R[10] = r10;
-  R[11] = E(11) ? 1.1 + .002 * M(11) * (E(11) - 1) : 1; R[12] = 2 + .05 * x(12); R[13] = (2 * M(13)) ** E(13);
+  R[11] = E(11) ? 1.1 + .002 * M(11) * (E(11) - 1) : 1; R[12] = (2 + .05 * x(12)) * tm.r12Mul; R[13] = (2 * M(13)) ** (E(13) * tm.r13Pow);
   R[15] = (1 + x(15)) ** R[19]; R[17] = 2 + .05 * x(17) * R[19] ** 2; R[18] = .999 ** x(18);
   return { R, owned: k => ((at.relics || [])[k] || {}).amount > 0, lv, x, M };
 }
@@ -1625,7 +1626,7 @@ function attackGoldL(hL, R8) {
 function simulateAttacks(profile, opts = {}) {
   const at = opts.at || profile.attacks, U = unityLayer(profile);
   const achSet = profile.achList ? new Set(profile.achList) : null, ach = n => achSet ? achSet.has(n) : false;
-  const { R, owned } = relicEffects(at, ach);
+  const tm = tarotMods(profile), { R, owned } = relicEffects(at, ach, tm);
   const mc = mineralCore(profile), fps = opts.fps || 60, dt = 1 / fps, gs = (profile.gameSpeed || 1) * U.zs(21) * U.P[8] * mc.gs;
   const marks = (opts.marks || [10, 30, 60, 120, 300, 600, 1800, 3600]).slice().sort((a, b) => a - b), end = marks[marks.length - 1];
   const scoreL = opts.scoreL ?? at.scoreL;
@@ -1634,7 +1635,7 @@ function simulateAttacks(profile, opts = {}) {
   const eh = elemHooks(profile);   // Elements: Earth node 3 powers gold, Wind node 6 multiplies ascension power by relic 1
   const ap = (owned(17) ? R[17] : 2) * (eh.ascR0 ? R[0] : 1);
   const pc = at.prestigeL || 0;
-  const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000, pExp = pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0;
+  const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000, pExp = (pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0) + tm.atkExp;
   const multGainMult = (owned(15) ? R[15] : 1) * pmg;
   const sDiv = 10 ** (L(5e10) ** (owned(18) ? R[18] : 1)), sPow = owned(12) ? R[12] : 2, sTot = ach(192) ? 1 : 10;
   const sBaseL = sPow * (L(Math.max(scoreL, 0)) - L(sDiv)) - L(sTot);   // log10 of ((log10 score)/divider)^power / total divider
@@ -1646,7 +1647,7 @@ function simulateAttacks(profile, opts = {}) {
   let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
   while (t < end - 1e-9) {
     t += dt;
-    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow); level++; hpL = attackHPL(level); curL = hpL; }
+    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow * tm.goldPow); level++; hpL = attackHPL(level); curL = hpL; }
     const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
     let dmgL = NEG;
     for (let i = 0; i < 5; i++) {
@@ -1714,9 +1715,9 @@ function minUpgCostL(t, lv, cheap = false) {
   return k;
 }
 // upgrade effect at level lv (log10 for MIN_LOGT types); refine nodes 72/69/80 from wiki texts
-function minUpgEffect(t, lv, N = []) {
+function minUpgEffect(t, lv, N = [], tm = TM0) {
   switch (t) {
-    case 0: return N[68] ? Math.floor(lv * (1 + .01 * N[68])) : lv;
+    case 0: { if (tm.hiero) lv = Math.floor(lv + tm.hiero); if (N[68]) lv = Math.floor(lv * (1 + .01 * N[68])); return tm.maxLvMul !== 1 ? Math.floor(lv * tm.maxLvMul) : lv; }
     case 1: case 2: return lv + 2 + (N[71] ? 1 + (N[79] ? 1 : 0) : 0);
     case 3: return (lv - 1) * L(2 + (lv - 1) / 2);
     case 4: return .9 + .1 * lv;
@@ -1731,32 +1732,33 @@ function minUpgEffect(t, lv, N = []) {
   }
 }
 // log10 PP price of polish level n+1
-function polCostL(t, n) {
+function polCostL(t, n, s = 1) {   // s: Ten of Cups (1 + effect 2) weakens the scaling above 100
   let k = POLISH_COST[t][0] + n * POLISH_COST[t][1];
-  for (const [T, d] of [[10, 100], [25, 70], [50, 40], [100, 10], [250, 3]]) if (n > T) k *= 1 + (n - T) / d;
+  for (const [T, d] of [[10, 100], [25, 70], [50, 40], [100, 10 * s], [250, 3 * s]]) if (n > T) k *= 1 + (n - T) / d;
   if (n > 1000) k *= 1.01 ** (n - 1000);
   return k;
 }
 const minMilestones = m => POLISH.map((_, t) => [10, 25, 50, 100].map((T, j) => !!((m.ms || [])[t] || [])[j] || (m.pol[t] || 0) >= T));
 const polEnh = (m, t) => (1 + .01 * ((m.enh || [])[t] || 0)) * ((m.nodes || [])[51] ? 1.02 : 1);
 // polish weapon effect (log10 for Sword, Spear, Bow); refine nodes 4, 9, 37, 95, 98 from wiki texts
-function polishEffect(t, lv, enh, ms, N = []) {
-  const E = lv * enh;
+function polishEffect(t, lv, enh, ms, N = [], tm = TM0) {
+  const E = (lv + tm.hanged) * enh;   // Hanged Man passive: extra effective levels
   switch (t) {
-    case 0: return E ** .9 * (ms[4][0] ? 1.2 : 1) * (N[3] ? 1 + .1 * N[3] : 1) * (N[97] ? 1000 : 1);
+    case 0: return E ** .9 * (ms[4][0] ? 1.2 : 1) * (N[3] ? 1 + .1 * N[3] : 1) * (N[97] ? 1000 : 1) * tm.polPow[0];
     case 1: return (1 + .05 * E) * (N[8] ? 1.5 : 1);
-    case 2: return E ** .95 * L(3) * (N[94] ? 5000 : 1);
+    case 2: return E ** .95 * L(3) * (N[94] ? 5000 : 1) * tm.polPow[2];
     case 3: return E ** .75 * L(1.4);
     default: { let e = (.1 + .005 * E ** .650514997832) * (N[36] ? 1.2 : 1); if (e > .3) e = .3 * ((e / (e + .7)) / .3) ** .6; return e; }
   }
 }
 const sacriL = l => { if (l > 27) l = (l / 27) ** .35 * 27; if (l > 40) l = (l / 40) ** .25 * 40; return l; };
 // special mineral effects by type: log10 for Red/Yellow/Orange/Darkpurple, plain otherwise (Black chain of later stages left out)
-function specialEffects(m) {
-  const tot = [0, 1, 1, 1, 0, 0, 0, 1, 1, 0], sac = t => ((m.sacri || [])[t] || 0) >= 27;
-  const add = (t, u) => { const s = 1 + .01 * ((m.smp || [])[t] || 0); if (t in SPM_MULT) tot[t] += u * s * L(SPM_MULT[t]); else tot[t] += SPM_ADD[t] * s * u; };
-  for (const x of m.specials || []) if (x.type >= 0 && x.type < 10 && !sac(x.type)) add(x.type, 2 ** (x.level - 1));
-  for (let t = 0; t < 10; t++) if (sac(t)) add(t, 2 ** (sacriL(m.sacri[t]) - 1) / (t === 9 ? 100 : 1));
+function specialEffects(m, tm = TM0) {
+  const tot = [0, 1, 1, 1, 0, 0, 0, 1, 1, 0], sac = t => ((m.sacri || [])[t] || 0) >= 27, b = 2 + tm.smmf;   // Knight of Cups: units (2 + effect 2)^(level − 1)
+  const add = (t, u) => { const s = 1 + .01 * ((m.smp || [])[t] || 0); if (t in SPM_MULT) tot[t] += u * s * L(SPM_MULT[t]); else tot[t] += SPM_ADD[t] * s * u;
+    if (t === 4 && tm.yellow !== 1) tot[t] += u * L(tm.yellow); };   // Pentacle artifact part 6 on yellow gems
+  for (const x of m.specials || []) if (x.type >= 0 && x.type < 10 && !sac(x.type)) add(x.type, b ** (x.level - 1));
+  for (let t = 0; t < 10; t++) if (sac(t)) add(t, b ** (sacriL(m.sacri[t]) - 1) / (t === 9 ? 100 : 1));
   tot[1] = 1 / tot[1];
   return tot;
 }
@@ -1764,8 +1766,8 @@ function specialEffects(m) {
 function mineralCore(p) {
   const m = p.minerals;
   if (!m) return { expMult: 1, gs: 1, goldL: 0 };
-  const N = m.nodes || [], sme = specialEffects(m);
-  return { expMult: minUpgEffect(7, m.upg[7], N), gs: sme[8], goldL: minUpgEffect(6, m.upg[6], N) + polishEffect(2, m.pol[2] || 0, polEnh(m, 2), minMilestones(m), N) + sme[4] };
+  const N = m.nodes || [], tm = tarotMods(p), sme = specialEffects(m, tm);
+  return { expMult: minUpgEffect(7, m.upg[7], N), gs: sme[8], goldL: minUpgEffect(6, m.upg[6], N) + polishEffect(2, m.pol[2] || 0, polEnh(m, 2), minMilestones(m), N, tm) + sme[4] };
 }
 function mineralsFromSave(save) {
   const m = save.minerals || {}, a = save.automation || {};
@@ -1797,10 +1799,10 @@ function mineralState(p, m) {
   m = m || p.minerals;
   const N = m.nodes || [], nv = i => N[i] || 0, has = i => nv(i) > 0;
   const achSet = p.achList ? new Set(p.achList) : null, ach = n => achSet ? achSet.has(n) : false;
-  const rl = relicEffects(p.attacks || { relics: [] }, ach), own = rl.owned;
+  const rl = relicEffects(p.attacks || { relics: [] }, ach), own = rl.owned, tm = tarotMods(p);
   const U = unityLayer(p);
-  const ms = minMilestones(m), pe = POLISH.map((_, t) => polishEffect(t, m.pol[t] || 0, polEnh(m, t), ms, N));
-  const ue = MIN_UPG.map((_, t) => minUpgEffect(t, m.upg[t] || 1, N)), sme = specialEffects(m);
+  const ms = minMilestones(m), pe = POLISH.map((_, t) => polishEffect(t, m.pol[t] || 0, polEnh(m, t), ms, N, tm));
+  const ue = MIN_UPG.map((_, t) => minUpgEffect(t, m.upg[t] || 1, N, tm)), sme = specialEffects(m, tm);
   // local speed: core game speed bonus ^ Knuckles, soft-capped above 1e5 and 1e6
   let a = .05, b = .04;
   const sac = m.sacri || [];
@@ -1811,10 +1813,10 @@ function mineralState(p, m) {
   if (lsbL > 6) lsbL = 6 + (lsbL - 6) * b;
   const LS = (p.gameSpeed || 1) * 10 ** lsbL;
   const r22 = 1 + .05 * rl.x(22) * (has(23) ? 1 + .1 * nv(23) : 1), r21L = r22 * L(1 + rl.x(21));
-  const r27 = rl.lv(27) >= 1 ? 1.01 + .001 * rl.M(27) * (rl.lv(27) - 1) : 1;
+  const r27 = (rl.lv(27) >= 1 ? 1.01 + .001 * rl.M(27) * (rl.lv(27) - 1) : 1) * tm.r27Mul;   // Six of Pentacles, Lovers passive
   const eh = elemHooks(p);   // Elements: Fire node 5 (relic 31 ^), Earth node 4 (relic 32 ×), Wind node 5 (relic 33 ^)
-  let r30 = (.99 ** rl.x(30)) ** eh.r30Pow; if (r30 < .125) r30 = .125 * (r30 / .125) ** .05;
-  const r13L = rl.lv(13) * L(2 * rl.M(13));
+  let r30 = (.99 ** rl.x(30)) ** eh.r30Pow; if (r30 < .125) r30 = .125 * (r30 / .125) ** (.05 ** tm.r30p);   // Seven of Pentacles
+  const r13L = rl.lv(13) * L(2 * rl.M(13)) * tm.r13Pow;
   const baseL = L((3 + nv(0)) * (has(72) ? 10 : 1)), mergeRateL = L(2 * (1 + .5 * nv(15)));
   const vpConstL = L(.01) + r21L + pe[0] + (ms[1][2] ? L(5) : 0) + ue[10] + sme[0];
   const costPar = lv => {
@@ -1835,11 +1837,11 @@ function mineralState(p, m) {
     if (lv >= 50) c *= 1 + (lv - 50) / 50;
     if (lv >= 100) c *= 1 + (lv - 100) / 10;
     if (lv >= 200) c *= 1 + (lv - 200) / 40;
-    if (lv >= 300) c *= 1 + (lv - 300) / 1.6;
+    if (lv >= 300) c *= 1 + (lv - 300) / (1.6 * tm.cost300);   // Eight of Pentacles
     if (has(26)) c *= .93 * (has(35) ? 1 - .01 * nv(35) : 1);
     if (own(30)) c *= r30;
     if (has(30)) c -= r13L;
-    return c;
+    return c / tm.costRoot * tm.empCost;   // Nine of Cups root, Emperor passive
   };
   const trialsDone = Object.values(U.trials).flat().filter(x => x.completed).length;
   let ppBL = U.trials.IT[1].completed ? Math.max(0, L(4) + (trialsDone - 20) * L(8)) : 0;
@@ -1852,7 +1854,7 @@ function mineralState(p, m) {
     q = lFloor(q + ppBL);
     if (ach(267)) q += LOG2;
     if (has(9)) q = lRound(q * (1 + .1 * nv(9)));
-    if (own(31)) q = lRound(q * (1 + .01 * rl.x(31)) * eh.r31);
+    if (own(31)) q = lRound(q * (1 + .01 * rl.x(31)) * eh.r31 * tm.r31Mul);
     return q + ue[11] + sme[6];
   };
   const rfpL = best => {
@@ -1861,14 +1863,14 @@ function mineralState(p, m) {
     let q = lRound((1 + y / 30) * L(1 + y / 9) + Math.floor(y / 10) * LOG2);
     q = lFloor(q + L(1 + 4 * (y / 30) ** .5));
     if (best >= 100) { let x = best - 100; if (x > 10) x = 10 * (x / 10) ** .3; q = lFloor(q * (1 + x / 100)); }
-    if (own(32)) q += L(1 + .1 * rl.x(32)) * eh.r32Pow;
+    if (own(32)) q += L((1 + .1 * rl.x(32)) * tm.r32Mul) * eh.r32Pow;
     q += L(sme[7]) + nv(49) * LOG2;
     if ((sac[7] || 0) >= 27) { let l2 = sac[7]; if (l2 > 45) l2 = (l2 / 45) ** .25 * 45; q *= 1 + .02 * (l2 - 26); }
     return q;
   };
   const chance = has(17) ? .01 * ue[8] : 0, mGain = chance >= 1 ? Math.floor(ue[14] * chance) : ue[14];
   return {
-    m, N, has, nv, ms, pe, ue, sme, LS, gsb, baseL, mergeRateL, vpConstL, costPar, goalL, ppL, rfpL, ppBL,
+    m, N, has, nv, ms, pe, ue, sme, LS, gsb, tm, baseL, mergeRateL, vpConstL, costPar, goalL, ppL, rfpL, ppBL,
     incL: (lv, mergeLevel) => (lv - 1) * baseL + vpConstL + mergeLevel * mergeRateL,
     gridSize: Math.floor(ue[1]) * Math.floor(ue[2]), maxLevel: Math.max(1, Math.floor(ue[0])), spawnPlus: ue[12], mergePlus: ue[13],
     expPerMerge: to => has(4) ? (own(27) ? r27 ** to : 1) : 0, magPerMerge: Math.min(1, chance) * mGain * (1 + ue[9]), magnetChance: chance,
@@ -1979,7 +1981,7 @@ function planMinerals(profile, opts = {}, onProgress) {
     cand.push({ kind: 'upg', t, costL, cur: vp ? 'VP' : 'magnets', m: mm });
   }
   for (let t = 0; t < 5; t++) {
-    const costL = polCostL(t, m.pol[t] || 0);
+    const costL = polCostL(t, m.pol[t] || 0, k.tm.polCost);
     if (costL > m.ppL) continue;
     cand.push({ kind: 'pol', t, costL, cur: 'PP', m: { ...m, pol: m.pol.map((v, j) => j === t ? v + 1 : v), ppL: k.freePol ? m.ppL : lSub(m.ppL, costL) } });
   }
@@ -2038,20 +2040,20 @@ const ELEM_COSTL = [
   [-1, 1, L(250), L(2000), 6, 40, 500, 600, 700, 800, 1024, 1400],
   [-1, L(40), L(600), 6, 9, 70, 350, 500, 700, 900, 1080]];
 // [how the effect applies, what it changes, what the calculator does with it: gen (element generation), gold (attacks),
-//  vp / pp / rfp (minerals), est (only the luck/quality estimate), tarot (needs a later stage), none (consumer not modelled)]
+//  vp / pp / rfp (minerals), est (only the luck/quality estimate), card (Tarot card effects), none (consumer not modelled)]
 const ELEM_INFO = [
   [['+', 'Fire factor 1 exponent', 'gen'], ['^', 'mineral VP reward for attack ascension power', 'none'], ['×', 'Fire generation (attack level above 3,600)', 'gen'],
-    ['×', 'relic 26 (quality donut)', 'est'], ['^', 'relic 31 (mineral spawn cost)', 'vp'], ['', 'a refine node effect', 'none'], ['×', 'Fire factor 2', 'tarot'],
-    ['×', 'Fire factor 1 (from Wand cards)', 'tarot'], ['×', 'first Wand card bonus', 'tarot'], ['×', 'relic 45 (special mineral exp)', 'none'], ['', 'unlocks Fire factor 3', 'gen']],
+    ['×', 'relic 26 (quality donut)', 'est'], ['^', 'relic 31 (mineral spawn cost)', 'vp'], ['', 'a refine node effect', 'none'], ['×', 'Fire factor 2', 'gen'],
+    ['×', 'Fire factor 1 (from wands)', 'gen'], ['×', 'first effect of every Wand card', 'card'], ['×', 'relic 45 (special mineral exp)', 'none'], ['', 'unlocks Fire factor 3', 'gen']],
   [['+', 'Earth factor 1 exponent', 'gen'], ['×', 'a refine node effect', 'none'], ['^', 'attack gold per kill', 'gold'], ['×', 'relic 32 (Polish points)', 'pp'],
-    ['', 'a refine node effect', 'none'], ['^', 'relic 37 (global element multiplier)', 'gen'], ['×', 'Earth factor 2', 'tarot'], ['×', 'Earth factor 1 (from Pentacle cards)', 'tarot'],
-    ['×', 'first Pentacle card bonus', 'tarot'], ['', 'unlocks Earth factor 3', 'gen']],
+    ['', 'a refine node effect', 'none'], ['^', 'relic 37 (global element multiplier)', 'gen'], ['×', 'Earth factor 2', 'gen'], ['×', 'Earth factor 1 (from pentacles)', 'gen'],
+    ['×', 'first effect of every Pentacle card', 'card'], ['', 'unlocks Earth factor 3', 'gen']],
   [['+', 'Wind factor 1 exponent', 'gen'], ['÷', 'special mineral cost', 'none'], ['×', 'relic 25 (luck donut)', 'gen'], ['×', 'Wind generation (Polish points above 1.08e308)', 'gen'],
-    ['^', 'relic 33 (refine points)', 'rfp'], ['', 'attack ascension power × relic 1', 'gold'], ['×', 'Wind factor 2', 'tarot'], ['×', 'Wind factor 1 (from Sword cards)', 'tarot'],
-    ['×', 'first Sword card bonus', 'tarot'], ['×', 'relic 41 (special mineral effects)', 'none'], ['×', 'a refine node effect', 'none'], ['', 'unlocks Wind factor 3', 'gen']],
+    ['^', 'relic 33 (refine points)', 'rfp'], ['', 'attack ascension power × relic 1', 'gold'], ['×', 'Wind factor 2', 'gen'], ['×', 'Wind factor 1 (from swords)', 'gen'],
+    ['×', 'first effect of every Sword card', 'card'], ['×', 'relic 41 (special mineral effects)', 'none'], ['×', 'a refine node effect', 'none'], ['', 'unlocks Wind factor 3', 'gen']],
   [['×', 'zodiac luck, once per Water zodiac on a planet', 'gen'], ['×', 'a refine node effect', 'none'], ['×', 'relic 24 (game speed donut)', 'none'], ['×', 'relic 34 (rune speed)', 'none'],
-    ['+', 'first node of every element (Fire ×0.06, Earth ×0.5, Wind ×0.3, Water ×0.01 of this)', 'gen'], ['×', 'a refine node effect', 'none'], ['×', 'Water factor 2', 'tarot'], ['×', 'Water factor 1 (from Cup cards)', 'tarot'],
-    ['×', 'first Cup card bonus', 'tarot'], ['×', 'global element multiplier', 'gen'], ['', 'unlocks Water factor 3', 'gen']]];
+    ['+', 'first node of every element (Fire ×0.06, Earth ×0.5, Wind ×0.3, Water ×0.01 of this)', 'gen'], ['×', 'a refine node effect', 'none'], ['×', 'Water factor 2', 'gen'], ['×', 'Water factor 1 (from cups)', 'gen'],
+    ['×', 'first effect of every Cup card', 'card'], ['×', 'global element multiplier', 'gen'], ['', 'unlocks Water factor 3', 'gen']]];
 const ELEM_LAST = [10, 9, 11, 10];
 const ELEM_HOOKS = { gold: [[1, 2], [2, 5]], vp: [[0, 4]], pp: [[1, 3]], rfp: [[2, 4]] };
 function elementsFromSave(save) {
@@ -2073,9 +2075,9 @@ function elemNodes(p, E) {
   const B = (t, i) => !!E.nodes[t][i];
   const xL = E.amountL.map(a => a + (RN(90) ? 100 : 0));   // refine node 91: as if you had ×1e100
   const lg = (t, d) => lAdd(xL[t] - L(d), 0), lg1 = t => lg(t, 1);
-  const ach = n => (p.achList || []).includes(n), rl = relicEffects(p.attacks || { relics: [] }, ach);
+  const ach = n => (p.achList || []).includes(n), rl = relicEffects(p.attacks || { relics: [] }, ach), tm = tarotMods(p);
   let w4 = lg(3, 1e6); if (w4 > 10) w4 *= (w4 / 10) ** .25;
-  const first = (b, r58, wt) => b + (RN(58) ? r58 : 0) + (B(3, 4) ? wt * w4 : 0);
+  const first = (b, r58, wt) => (b + (RN(58) ? r58 : 0) + (B(3, 4) ? wt * w4 : 0)) * tm.node0Mul;   // Ten of Wands
   const node6 = t => { let v = Math.max(400, xL[t]) / 400; for (const [a, q] of t === 0 ? [[2, .3], [3, .125], [5, .03]] : [[2, .32], [3, .16], [5, .025]]) v = capv(v, a, q); return v; };
   const k93 = RN(93) ? .5 : 1;
   const lvl = (p.attacks || {}).level || 0, ppL = (p.minerals || {}).ppL ?? NEG;
@@ -2085,15 +2087,15 @@ function elemNodes(p, E) {
   let v6w = Math.max(300, lg1(3)) / 300; for (const [a, q] of [[2, .25], [3, .1], [5, .025]]) v6w = sc(v6w, a, q);
   const e4 = t => { let l = lg(t, 1e6); if (l > 10) l *= (l / 10) ** .25; return l; };
   const eff = [
-    [first(.25, .25, .06), sc(sc(sc(lg1(0) / 50 + 1, 10, .5 ** k93), 25, .25 ** k93), 100, .1 ** k93), lvl > 3600 ? 1 + (lvl - 3600) ** 2 / 100 : 1,
-      sc(sc(lg(0, 20) / 30 + 1, 3, .2), 4, .1), sc(lg(0, 1e6) / 100 + 1, 2, .16), lg1(0) / 100, node6(0), 1, lg1(0) / 1000 + 1, 1 + lg1(0) ** .1, 1],
+    [first(.25, .25, .06), sc(sc(sc(lg1(0) / 50 + 1, 10, .5 ** k93), 25, .25 ** k93), 100, .1 ** k93), (lvl > 3600 ? 1 + (lvl - 3600) ** 2 / 100 : 1) ** tm.fire2Pow,
+      sc(sc(lg(0, 20) / 30 + 1, 3, .2), 4, .1), sc(lg(0, 1e6) / 100 + 1, 2, .16), lg1(0) / 100, node6(0), 10 ** tm.n7L[0], lg1(0) / 1000 + 1, 1 + lg1(0) ** .1, 1],
     [first(2, 1.5, .5), lg(1, 5) / 40 + 1, sc(lg(1, 20) / 100 + 1, 1.5, .1), sc(sc(lg(1, 1e6) / 100 + 1, 2, .16), 4, .1), e4(1) / 10,
-      sc(lg1(1) / 100 + 1, 500, .25), node6(1), 1, lg1(1) / 1000 + 1, 1],
+      sc(lg1(1) / 100 + 1, 500, .25), node6(1), 10 ** tm.n7L[1], lg1(1) / 1000 + 1, 1],
     [first(3, 1.2, .3) * (rl.owned(38) ? r38 : 1), lg(2, 10) / 10 + 1, sc(sc(lg(2, 100) * .125 + 1, 3, .2), 4, .1),
-      ppL > L(1.08) + 308 ? 1 + (lAdd(ppL, 0) - 308) ** 2 / 100 : 1, sc(lg(2, 1e6) / 100 + 1, 2, .16), 1, node6(2), 1, lg1(2) / 1000 + 1, 1 + lg1(2) ** .125, w10, 1],
-    [first(1.1, .01, .01), lg(3, 50) / 2.5 + 1, sc(sc(lg(3, 300) / 50 + 1, 3, .2), 4, .1), sc(sc(lg(3, 1e6) / 100 + 1, 2, .16), 4, .1), w4, 2, v6w, 1,
+      ppL > L(1.08) + 308 ? 1 + (lAdd(ppL, 0) - 308) ** 2 / 100 : 1, sc(lg(2, 1e6) / 100 + 1, 2, .16), 1, node6(2), 10 ** tm.n7L[2], lg1(2) / 1000 + 1, 1 + lg1(2) ** .125, w10, 1],
+    [first(1.1, .01, .01) ** tm.water0Pow, lg(3, 50) / 2.5 + 1, sc(sc(lg(3, 300) / 50 + 1, 3, .2), 4, .1), sc(sc(lg(3, 1e6) / 100 + 1, 2, .16), 4, .1), w4, 2, v6w, 10 ** tm.n7L[3],
       lg1(3) / 1000 + 1, w9L < 300 ? 10 ** w9L : Infinity, 1]];
-  return { B, eff, w9L, xL, RN, rl, ach, on: (t, i) => B(t, i) ? eff[t][i] : 1 };
+  return { B, eff, w9L, xL, RN, rl, ach, tm, n7L: tm.n7L, on: (t, i) => B(t, i) ? eff[t][i] : 1 };
 }
 // what earlier stages read from the element trees; all 1 without Elements
 function elemHooks(p) {
@@ -2117,7 +2119,7 @@ const ll = xL => xL === NEG ? NEG : L(lAdd(xL, 0));   // log10(log10(x + 1)) fro
 // One frame of the element formulas: factors, global multiplier, local speed and generation per second (log10) of every element.
 function elementState(p, E, core) {
   E = elemE(E || p.elements); core = core || elemCore(p);
-  const n = elemNodes(p, E), { B, eff, RN, rl, ach } = n, U = unityLayer(p), mm = p.minerals || null;
+  const n = elemNodes(p, E), { B, eff, RN, rl, ach, tm } = n, U = unityLayer(p), mm = p.minerals || null;
   const k = mm ? mineralState(p, mm) : null, sac = (mm && mm.sacri) || [];
   const sacE2 = (t, f) => { let l = sac[t] || 0; if (l < 27) return 1; if (l > 45) l = (l / 45) ** .25 * 45; return f(l); };
   // zodiac luck and base quality as the Unity code builds them (log10); later-stage terms are left out
@@ -2127,8 +2129,10 @@ function elementState(p, E, core) {
   let luckL = L(1 + U.add(22)) + L(U.P[1]) + donut(1, .02, r24) + (rl.owned(3) ? L(rl.R[3]) : 0) + (U.trials.MT[0].completed ? L(1.337) : 0) + (ach(235) ? L(1.01) : 0) +
     (k ? L(k.ue[4]) + (k.ms[1][1] ? LOG2 : 0) + L(k.sme[3]) : 0) + (B(3, 0) ? waterZ * L(eff[3][0]) : 0);
   const pink = sacE2(3, l => 1 + .03 * (l - 26)); if (pink >= 1) luckL *= pink;
+  luckL *= tm.luckPow;   // Pentacle upgrade 5, Temperance passive
   let qL = U.zsL(23) + L(U.P[0]) + donut(2, .03, r25) + (rl.owned(1) ? L(rl.R[1]) : 0) + (U.trials.ET[0].completed ? L(1.4) : 0) + (ach(172) ? L(1.1) : 0) +
     (ach(202) ? L(1.6) : 0) + (ach(206) ? L(1.06969) : 0) + (k ? L(k.ue[5]) + L(k.sme[3]) : 0);
+  qL *= tm.qualPow;   // Ace of Cups, Temperance passive
   if (qL > 1000) qL = 999 + (qL - 999) * (1000 / qL) ** .75;
   if (qL > 1e4) qL = 9999 + (qL - 9999) * (1e4 / qL) ** .85;
   // factors (log10 for 1 and 2, plain for 3)
@@ -2136,32 +2140,35 @@ function elementState(p, E, core) {
   let lu = luckL; if (lu > 20) lu = (lu - 20) * .3 + 20;
   const pw = t => [2, 3, 5, 0][t] + (B(t, 0) ? eff[t][0] : 0);
   const f1 = [pw(0) * (ll(core.scoreL) - 12), pw(1) * (ll(core.infsL) - 2) + 7, pw(2) * (ll(core.eters > 0 ? L(core.eters) : NEG) - 2) + L(5e6) + (RN(61) ? 1 : 0),
-    2 * r47 * (lAdd(lu, 0) - 15)];
-  const P = t => [10, 3, 10, 20][t] * n.on(t, 6);   // refine node 75 adds to the base: amount unknown, left out
+    2 * r47 * (lAdd(lu, 0) - 15)].map((v, t) => v * tm.f1Pow[t]);   // Ace to Five of Wands
+  // refine node 75 adds to the base: amount unknown, left out. Tarot upgrades 2 and 3 of the element's suit, Wand artifact part 9 (Water)
+  const P = t => ([10, 3, 10, 20][t] + tm.f2Add[t]) * tm.f2Mul[t] * n.on(t, 6);
   const f2 = [lAdd(P(0) * (L(core.expon + 1) - 6), 0), lAdd(P(1) * (L(core.genExp + 1) - 10), 0), P(2) * L(Math.max(301, core.sn) - 300),
     P(3) * L(Math.max(101, qL) - 100)];
   const f3 = [1 + Math.max(0, core.ascL) / 1e4, 1 + Math.log2(lAdd(core.IPL, 0) + 1) / 1000, 1 + L(lAdd(core.EPL, 0) + 1) / 100, core.ach29 ** .3]
-    .map(v => { for (const [a, q] of [[1.1, .4], [1.25, .3], [1.5, .2], [2, .1]]) v = sc(v, a, q); return sc(v, 20, .01); });
+    .map(v => { for (const [a, q] of [[1.1, .4], [1.25, .3], [1.5, .2], [2, .1]]) v = sc(v, a, q); return sc(v ** tm.f3Pow, 20, .01); });   // Cup artifact part 3
   const soft = x => { for (const [T, q] of [[L(1.8) + 308, .05], [2048, .025], [1e5, .005], [5e5, .0025]]) if (x >= T) x = T + (x - T) * q;
     if (x >= 1e6) x = 1e6 * (x / 1e6) ** .4; if (x >= 1e7) x = 1e7 * (x / 1e7) ** .025; return x; };
   // global multiplier
-  const r36 = rl.owned(36) ? L(1 + .1 * rl.x(36)) * n.on(1, 5) * (RN(75) ? 1.5 : 1) : 0;
+  const r36 = rl.owned(36) ? L(1 + .1 * rl.x(36)) * n.on(1, 5) * tm.r36Pow * (RN(75) ? 1.5 : 1) : 0;   // Two of Cups
   let gL = -10 + (RN(56) ? 1 : 0) + r36 + (RN(59) ? Math.min(30, RN(59)) * LOG2 : 0) + (B(3, 9) ? n.w9L : 0);
   const blue = sacE2(1, l => 1 + .05 * (l - 26) ** 1.2); if (blue >= 1 && gL >= 0) gL *= blue;
   if (gL >= 1e6) gL = 1e6 * (gL / 1e6) ** .4;
+  gL += tm.magicianL;   // Magician passive
   // local speed: time-flux speed × mineral local speed bonus ^ 0.05 (× orange sacrifice)
-  const orange = sacE2(5, l => 1.1 + (l - 27) / 25), lsPow = .05 * (orange >= 1 ? orange : 1);
+  const orange = sacE2(5, l => 1.1 + (l - 27) / 25), lsPow = (.05 + tm.elemLsAdd) * (orange >= 1 ? orange : 1);   // Eight of Wands
   const lsL = L(p.gameSpeed || 1) + (k ? L(k.LS / (p.gameSpeed || 1)) * lsPow : 0);
-  const r35 = rl.owned(35) ? L(1 + .2 * rl.x(35)) * (RN(86) ? 3 : 1) : 0;
+  const r35 = rl.owned(35) ? L(1 + .2 * rl.x(35)) * tm.r35Pow * (RN(86) ? 3 : 1) : 0;   // Three of Pentacles
   const els = ELEMENTS.map((_, t) => {
-    const a = soft(f1[t]) + (B(t, 7) ? L(eff[t][7]) : 0), b = soft(f2[t]), f3On = B(t, ELEM_LAST[t]);
-    let g = a;   // factor 2 needs the King card of the element's suit (Tarot), so it is off here
+    // Kings multiply factor 1 of every element; factor 2 needs the King of the element's suit
+    const a = soft(f1[t]) + tm.kingL + (B(t, 7) ? n.n7L[t] : 0), b = soft(f2[t]), f3On = B(t, ELEM_LAST[t]), f2On = tm.f2On[t];
+    let g = f2On ? a + b : a;
     if (f3On) g *= f3[t];
     g += gL;
     if (t === 0 && B(0, 2)) g += L(eff[0][2]);
     if (t === 2 && B(2, 3)) g += L(eff[2][3]);
     if (RN(86) || t === 1) g += r35;
-    return { f1L: a, f2L: b, f2On: false, f3: f3[t], f3On, genL: g, rateL: g + lsL };
+    return { f1L: a, f2L: b, f2On, f3: f3[t], f3On, genL: g, rateL: g + lsL };
   });
   return { unlocked: RN(54) > 0, els, globalL: gL, lsL, luckL, qualityL: qL, nodes: n, core, waterZ };
 }
@@ -2252,11 +2259,497 @@ function elementsReport(profile, opts = {}, onProgress) {
   return { plan, sim: { t, marks: simulateElements(profile, t) } };
 }
 
+// ---------------------------------------------------------------- Tarot (Unity layer, unlocked by refine node 70)
+const SUITS = ['Sword', 'Wand', 'Pentacle', 'Cup', 'Arcana'];
+const SUIT_SAVE = ['suitSword', 'suitWand', 'suitPentacle', 'suitCup', 'suitArcan'];
+const SUIT_RES = ['swords', 'wands', 'pentacles', 'cups'];
+const SUIT_ELEM = [2, 0, 1, 3], ELEM_SUIT_IDX = [1, 2, 0, 3];   // Sword-Wind, Wand-Fire, Pentacle-Earth, Cup-Water
+const CARD_NAMES = ['Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Page', 'Knight', 'Queen', 'King'];
+const ARCANA = ['The Fool', 'The Magician', 'The High Priestess', 'The Empress', 'The Emperor', 'The Hierophant', 'The Lovers', 'The Chariot', 'Justice',
+  'The Hermit', 'Wheel of Fortune', 'Strength', 'The Hanged Man', 'Death', 'Temperance', 'The Devil', 'The Tower', 'The Star', 'The Moon', 'The Sun', 'Judgement', 'The World'];
+const DEVIL_DEBUFFS = ['None', 'ShadowSelf', 'Attachment', 'Addiction', 'Restriction', 'SecretGarden'];
+// effect 2 of ids 0-11: k·x, 'p10' = 10^x, 'p2' = 2^x; Queens 0.1·√x, Kings 1000^x
+const CARD_E2 = [[1000, .05, .02, 20, 100, 25, 2, 2, 10, .03, .1, .1], [.05, .05, .03, .07, .01, .3, 1, .05, .5, .1, .1, .1],
+  [.025, 'p10', .5, .02, .2, .01, .1, .1, .05, .5, .1, .2], [.02, .5, 'p2', 10, .25, 20, .01, 1, .1, .2, .1, .01]];
+// [how effect 2 applies, what it changes, where the calculator uses it: atk, min, elem, core (Eternity tabs), card (other tarot cards), est (zodiac
+//  luck/quality estimate), none (consumer not modelled)]
+const CARD_USE = [
+  [['^', 'attack mult gain from VP', 'none'], ['^', 'attack ascension power from VP', 'none'], ['^', 'attack prestige multiplier', 'none'], ['^', 'relic 3 (damage per zodiac level)', 'atk'],
+    ['×', 'relic 13 (score to damage power)', 'atk'], ['×', 'relic 20 (relics 16 and 18)', 'atk'], ['×', 'refine node 4', 'none'], ['^', 'Polish Sword (VP gain)', 'min'],
+    ['×', 'Dilation Tree Middle-2 (passive Eternities)', 'core'], ['+', 'attack exponent', 'atk'], ['×', 'Ace to Ten of Swords (both effects)', 'card'], ['×', 'common exponent', 'core'],
+    ['×', 'achievement 232 reward', 'none'], ['×', 'factor 1 of every element; opens Wind factor 2', 'elem']],
+  [['^', 'Fire factor 1', 'elem'], ['^', 'Earth factor 1', 'elem'], ['^', 'Wind factor 1', 'elem'], ['^', 'Water factor 1', 'elem'], ['^', 'factor 1 of every element', 'elem'],
+    ['^', 'Fire node 3 (Fire generation)', 'elem'], ['^', 'Water node 1 (zodiac luck)', 'est'], ['+', 'Elements local speed power', 'elem'], ['', 'Infinity upgrade (2;1)', 'none'],
+    ['×', 'first node of every element', 'elem'], ['×', 'Ace to Ten of Wands (both effects)', 'card'], ['÷', 'arcana cooldowns', 'card'], ['×', 'achievement 230 reward', 'none'],
+    ['×', 'factor 1 of every element; opens Fire factor 2', 'elem']],
+  [['^', 'attack gold per kill', 'atk'], ['×', 'zodiac sell price', 'none'], ['^', 'relic 36 (Earth generation)', 'elem'], ['^', 'luck donut', 'none'], ['^', 'zodiac sacrifice power', 'none'],
+    ['×', 'relic 28 (merge exp)', 'min'], ['', 'weaker relic 31 softcap (mineral cost)', 'min'], ['', 'weaker mineral cost scaling above level 300', 'min'], ['×', 'relic 17 (gold per kill power)', 'atk'],
+    ['×', 'Eight of Pentacles', 'card'], ['×', 'Ace to Ten of Pentacles (Two: ^)', 'card'], ['×', 'relic 41 (special mineral effects)', 'none'], ['×', 'achievement 231 reward', 'none'],
+    ['×', 'factor 1 of every element; opens Earth factor 2', 'elem']],
+  [['^', 'zodiac quality', 'est'], ['^', 'relic 37 (global element multiplier)', 'elem'], ['×', 'relic 33 (refine points)', 'min'], ['^', 'relic 14 (mineral cost)', 'min'],
+    ['×', 'refine node 16', 'none'], ['^', 'Polish Spear (attack gold)', 'min'], ['×', 'refine node 52', 'none'], ['×', 'rune generation', 'none'],
+    ['×', 'Infinity upgrade (2;1) exponent bonus; root of the mineral cost', 'core'], ['', 'weaker Polish cost scaling above level 100', 'min'], ['×', 'Ace to Ten of Cups (Three: ^)', 'card'],
+    ['+', 'special mineral units per level (2 + this)', 'min'], ['×', 'achievement 233 reward', 'none'], ['×', 'factor 1 of every element; opens Water factor 2', 'elem']]];
+// arcana: [active effect, passive effect once its challenge is done, used by the calculator ('min', 'elem', 'atk', 'est', 'card', 'none')]
+const ARC_USE = [['spawns a Black gem of this level', 'Black gem effect ×', 'none'], ['adds this many seconds of the generating element', 'global element multiplier ×', 'elem'],
+  ['refine node 1 × while active', 'refine node 1 ^', 'none'], ['zodiac sell price × (peaks halfway)', 'zodiac sell price ×', 'none'],
+  ['mineral cost ^(1 − this) (peaks halfway)', 'mineral cost ^(1 − this); highest spawn level × second value', 'min'], ['+levels to every common mineral', 'highest spawn level +', 'min'],
+  ['relic 28 ×(1 + this) (peaks halfway)', 'relic 28 ×', 'min'], ['lowers the special mineral spawn count', 'lowers the spawn count by this per second', 'none'],
+  ['keeps the special mineral cost at its base for this long', 'special mineral cost at base', 'none'], ['every arcana ×this while active', 'every arcana ×', 'card'],
+  ['wins or loses this many draws', 'chance to shorten an artifact cooldown on Flush', 'card'], ['attack exponent + (peaks halfway)', 'attack exponent + (with refine node 92)', 'atk'],
+  ['+polish levels while active', 'polish effective levels +', 'min'], ['one Refine gives ×this refine points', 'refine points ×', 'none'],
+  ['copies of the Fortune zodiac', 'zodiac luck and quality ^', 'est'], ['66%: Devil power +this (else a debuff)', 'Devil power + this per second', 'card'],
+  ['destroys a special mineral for SMP exp', 'SMP exp and sacrifice dust ×', 'none'], ['zodiac luck × stars^this while active', 'luck and quality donuts', 'none'],
+  ['Moon zodiac quality ×this', 'luck and quality donut base ×', 'none'], ['+copies to random owned cards', 'spark mastery ×', 'none'],
+  ['sets every resource to avg + avg^this', '—', 'none'], ['shortens every arcana cooldown by this many seconds', '—', 'none']];
+const REG_REWARD = [[2, 2, 2, 2], [1.6, 1.6, 1.6, 1.6], [2, 2, 2, 1.3], [2.5, 2, 1.5, 1.2], [2.5, 2, 1.5, 3], [2, 3, 2, 3], [1.6, 1.4, 1.2, 2], [2, 1.1, 1.25, 2],
+  [3, 1.1, 1.1, 2], [1.1, 1.5, 1.4, 1.25], [1.1, 1.1, 1.1, 1.1], [1.15, 1.15, 1.15, 1.15], [1.1, 1.1, 1.1, 1.1], [2, 2, 2, 2]];
+const ARCAN_REWARD = [1.1, 1.2, 1.25, 1.25, 1.3, 1.2, 1.2, 1.1, 1.25, 1.1, 1.05, 1.15, 1.2, 1.25, 1.1, 1.25, 1.2, 1.1, 1.1, 1.2, 1.15, 1.5];
+// challenge goals (log10) and what they measure
+const gl = v => typeof v === 'string' ? Number(v.slice(1)) : L(v);
+const CHAL_GOAL = [[1500, 400, 200, 2000, 2026, 2240, 2525, 7350, 850, 3200, 2500, 2560, 3250, 5005].map(gl),
+  ['e20', 'e9', 100, 'e4600', 'e5000', 100, 2.5e10, 'e16', 'e765', 'e40', 'e2026', 'e268', 'e3000', 'e2026'].map(gl),
+  [640, 425, 1000, 1125, 'e20', 167, 105, 1640, 270, 560, 420, 1000, 700, 'e200'].map(gl),
+  [90, 4, 9, 11, 10, 808, 12, 5, 25, 65, 100, 625, 6, 67].map(gl),
+  [20, 'e5000', 200, 67, 1333, 1380, 250, 40, 111111, 'e1000', 10, 2000, 5e9, 83.333333, 1, 10, 20000, 2, 'e1000', 'e9', null, null].map(v => v === null ? null : gl(v))];
+const CHAL_RARITY = { 1: 1, 2: 1, 3: 1, 6: 1, 7: 1 };   // Cup challenges whose goal is a zodiac rarity
+const CHAL_METRIC = [id => id === 13 ? 'attack level at Singularity' : 'attack level',
+  id => ['Water', 'lowest element', 'lowest element', 'Fire', 'Wind', 'lowest element', 'lowest element', 'lowest element'][id] || (id === 13 ? 'Fire at Singularity' : 'product of the four elements'),
+  id => id === 4 ? 'VP' : id === 13 ? 'VP at Singularity' : 'best mineral level this run',
+  id => CHAL_RARITY[id] ? 'rarity of a united zodiac' : id === 13 ? 'next zodiac level at Singularity' : 'level of a united zodiac',
+  id => ['level of a destroyed Black gem', 'every element', 'best mineral level', 'sell a zodiac for exactly 67 astrodust', 'best mineral level', 'best mineral level', 'merge level',
+    'sacrifice level of every gem', 'special mineral spawn count', 'every tarot resource', 'Wheel wins in a row', 'attack level', 'mineral local speed', 'Death timing score',
+    'Temperance zodiac layout', 'chads caught', 'Tower roll (needs 20,000 Universe infected)', 'Singularity with an Uncommon Singular zodiac', 'atoms at Singularity', 'spark mastery', 'not in the game yet', 'not in the game yet'][id]];
+// artifacts: part unlock thresholds (golden resources), part base costs and effect coefficients (1 + k·level; 'lp' = LOGPOW, 'cup3' special)
+const ART_MAX = [8, 11, 9, 10];
+const ART_TH = [[1, 8, 20, 100, 500, 2500, 5e4, 1e6], [1, 8, 20, 100, 500, 2500, 18000, 45000, 120000, 6e5, 1.8e6], [1, 8, 20, 100, 500, 2500, 30000, 2e5, 1.25e6],
+  [1, 8, 20, 100, 500, 2500, 25000, 90000, 4e5, 1.5e6]];
+const ART_BASE = [[5, 20, 80, 400, 1600, 8000, 180000, 5e6], [5, 20, 80, 400, 1600, 8000, 60000, 150000, 450000, 3e6, 8e6], [5, 20, 80, 400, 1600, 8000, 125000, 8e5, 5e6],
+  [5, 20, 80, 400, 1600, 8000, 75000, 3e5, 1.5e6, 6.7e6]];
+const ART_K = [null, [.01, .01, .01, .01], [.01, 1000, .02, .02], [.2, .1, .01, 'cup3'], [.25, .25, .25, .25], [.01, .01, .01, .01], 'lp', [.25, .02, 4, .025], [0, .05, .5, .02], [0, .5, 0, .001], [0, 1, 0, 0]];
+const ART_NAMES = [['Glass Surface', 'Silver Backing', 'Obsidian Frame', 'Focal Point', 'Light Refractors', 'Truth Facets', 'Memory Crystal', 'Perception Lens'],
+  ['Ramus', 'Mandible', 'Teeth', 'Maxilla', 'Nasal Bone', 'Infraorbitals', 'Zygomatics', 'Frontal Bone', 'Parietal Bone', 'Temporal Bone', 'Occipital Bone'],
+  ['Abundance Gears', 'Manifestation Pistons', 'Fortune Cogs', 'Stability Foundation', 'Growth Chambers', 'Wealth Circulation System', 'Value Assessors', 'Legacy Encoders', 'Reality Anchors'],
+  ['Heart Chamber', 'Empathy Valves', 'Sorrow Filters', 'Joy Reservoir', 'Memory Liquid', 'Connection Handles', 'Authenticity Glaze', 'Inner Reflection Surface', 'Vulnerability Aperture', 'Trauma Alchemizer']];
+const ART_USE = [['sacrifice dust ×', 'relic 24 (game speed donut) ×', 'relic 56 ×', 'relic 13 (score to damage) ×', 'relic 2 (zodiac quality) ^', 'relic 21 ×', 'LOGPOW in challenges', 'plague spread ×'],
+  ['sacrifice dust ×', 'relic 25 (luck donut) ×', 'relic 8 ^', 'relic 14 (mineral cost) ^', 'relic 2 (zodiac quality) ^', 'refine node 7', 'LOGPOW in challenges', 'relic 52 ×', 'The Hermit ×; Water factor 2 power × (with part 10)', 'opens the Water factor 2 bonus', 'PlP per PlG ×'],
+  ['sacrifice dust ×', 'relic 26 (quality donut) ×', 'Polish Spear ^', 'Hierophant challenge reward ×', 'relic 2 (zodiac quality) ^', 'yellow special minerals ×', 'LOGPOW in challenges', 'Earth node 2 ^', 'VE on ER dissolve'],
+  ['sacrifice dust ×', 'relic 27 (zodiac exp donut) ×', 'element factor 3 ^', 'relic 2 (zodiac quality) ^', 'relic 2 (zodiac quality) ^', 'Polish Spear ^', 'LOGPOW in challenges', 'polish enhance ×', 'relic 32 (PP) ×', 'Singularity ×']];
+const ART_SC1 = [[1.05, .6], [1.1, .4], [1.2, .25], [1.25, .2], [1.333, .1666], [1.5, .15], [1.8, .08], [2, .01]], ART_SC2 = [[1.5, .4444444], [2, .25], [3, .111111]];
+const UPG_N = [9, 9, 11, 9];
+const UPG_INFO = ['Tarot local speed power +', 'element factor 2 power ×', 'element factor 2 base +', 'max level of upgrades 1-4 +', ['refine node 1 ^', 'refine node 16 ^', 'zodiac luck ^', 'relic 46 softcap +'],
+  ['Two of Swords ×', 'relic 41 ^', 'sacrifice dust ×', 'sacrifice dust ×'], 'challenge suit reward ^', 'artifact local speed power +', 'max level of upgrades 5-8 +', 'artifact cooldown ÷, golden gain ×', 'passive golden resources'];
+const TM0 = { on: false, expMult: 1, sdu2: 1, mid2: 1, r2Pow: 1, r12Mul: 1, r13Pow: 1, r16Mul: 1, r19Mul: 1, r20Mul: 1, atkExp: 0, goldPow: 1, r27Mul: 1, r30p: 1, r31Mul: 1, r32Mul: 1,
+  polPow: [1, 1, 1, 1, 1], hanged: 0, polCost: 1, smmf: 0, yellow: 1, cost300: 1, costRoot: 1, empCost: 1, hiero: 0, maxLvMul: 1, f1Pow: [1, 1, 1, 1], kingL: 0, f2On: [false, false, false, false],
+  f2Add: [0, 0, 0, 0], f2Mul: [1, 1, 1, 1], f3Pow: 1, node0Mul: 1, water0Pow: 1, fire2Pow: 1, n7L: [0, 0, 0, 0], elemLsAdd: 0, magicianL: 0, r35Pow: 1, r36Pow: 1, luckPow: 1, qualPow: 1 };
+const num0 = v => { const x = bigN(v); return Number.isFinite(x) ? x : 0; };
+function tarotFromSave(save) {
+  const t = save.tarot || {}, ch = t.challenges || {}, mi = save.minerals || {};
+  const signed = v => { const n = Number(v); return Number.isFinite(n) ? n : num0(v); };
+  const list = (o, k, n, f) => Array.from({ length: n }, (_, i) => f(((o || {})[k] || [])[i] || {}));
+  const sk = s => s < 4 ? 14 : 22;
+  const arts = t.artifacts || {};
+  return {
+    lv: SUIT_SAVE.map((k, s) => list((t.cards || {})[k], 'cards', sk(s), c => num0(c.level))),
+    at: list((t.cards || {}).suitArcan, 'cards', 22, c => num0(c.activeTime)), cd: list((t.cards || {}).suitArcan, 'cards', 22, c => num0(c.cooldownTime)),
+    upg: SUIT_SAVE.slice(0, 4).map((k, s) => list((t.upgrades || {})[k], 'upgrades', UPG_N[s], u => num0(u.level))),
+    chal: SUIT_SAVE.map((k, s) => list(ch[k], 'challenges', sk(s), c => ({ in: !!c.inChallenge, done: !!c.complete, bestL: bigL(c.maxScore) }))),
+    counters: Object.fromEntries(['magicianUses', 'bestRarityCup4Value', 'emperorGrowth', 'unitiesMade', 'bestQLog', 'hieroUses', 'wheelLoses', 'bestLevel13'].map(k => [k, num0(ch[k])])),
+    art: SUITS.slice(0, 4).map((n, s) => { const a = arts[n] || arts[s] || {}; return { level: Number(a.level) || 0, cd: num0(a.cooldown), parts: list(a, 'parts', ART_MAX[s], q => num0(q.level) || 1) }; }),
+    resL: SUIT_RES.map(k => bigL(t[k])), goldL: ['goldSwords', 'goldWands', 'goldPentacles', 'goldCups'].map(k => bigL(t[k])),
+    draws: signed(t.draws), totalCards: num0(t.totalCards), devil: num0(t.devilCardPower) || 1,
+    debuff: Math.max(0, enumIdx(t.devilDebuff, DEVIL_DEBUFFS)), debuffCd: num0(t.devilDebuffCooldown), wheelWins: num0(t.wheelWinsInARow),
+    blackBase: num0((((mi.smpUpgrades || {}).Black) || {}).baseLevel) || 1, singularity: num0((save.singularity || {}).singularity), stars: num0((save.infinity || {}).stars)
+  };
+}
+// log10 values come back as null from localStorage
+const tNormed = new WeakMap();
+function tNorm(T) {
+  if (!T || !T.resL || tNormed.has(T)) return T;
+  if (T.resL.every(v => v !== null) && T.goldL.every(v => v !== null) && T.chal.every(a => a.every(c => c.bestL !== null))) { tNormed.set(T, true); return T; }
+  const N = { ...T, resL: T.resL.map(v => v ?? NEG), goldL: T.goldL.map(v => v ?? NEG), chal: T.chal.map(a => a.map(c => ({ ...c, bestL: c.bestL ?? NEG }))) };
+  tNormed.set(T, N); tNormed.set(N, true);
+  return N;
+}
+const tN = T => { const v = tNormed.get(T); return v && v !== true ? v : tNorm(T); };
+const xLevel = lv => { let x = lv >= .9999 ? L(lv) + 1 : 0; for (const T of [6, 9, 10, 12]) if (x > T) x = T * (x / T) ** { 6: .1, 9: .08, 10: .06, 12: .05 }[T]; return x; };
+const chanceOld = n => n < 6 ? .1 * n : n < 11 ? .5 + .08 * (n - 5) : Math.min(1, .9 + .025 * (n - 10));
+const leadRun = a => { let i = 0; while (i < a.length && a[i] > 0) i++; return i; };
+const scList = (v, list) => { for (const [T, q] of list) if (v > T) v = T * (v / T) ** q; return v; };
+const fCost = (lv, q) => lv >= 2 ? lv ** q : lv;
+// one tarot upgrade: max level, level needed on the previous one, effect at a level, log10 cost of level lv → lv + 1
+function tarotUpg(T, s, i, p) {
+  T = tN(T);
+  const U = T.upg[s], RN = k => (((p || {}).minerals || {}).nodes || [])[k] || 0;
+  const max = [1 + U[3], 1 + U[3], 1 + U[3], Math.min(49, 1 + U[3]), 3 + 2 * U[8], 2 + 2 * U[8], 2 + 2 * U[8], 1 + 2 * U[8], 3, 10, 5][i];
+  const req = [0, 1, 1, 1, 4, 2, 2, 2, 1, 1, 5][i];
+  const d = [1, 1, 2, L(8)][s], rl = lAdd(T.resL[s], 0);
+  const eff = L2 => {
+    switch (i) {
+      case 0: return .01 * L2 ** .25;
+      case 1: return 1 + L2 * (s === 3 ? .1 : .04) * (RN(73) ? 1.5 : 1);
+      case 2: return .1 * Math.sqrt(L2) * rl / d;
+      case 3: return L2;
+      case 4: return !L2 && s < 3 ? 1 : [1000 * 1.1 ** (L2 - 1), 1000 * 1.05 ** (L2 - 1), 1.4 + .1 * (L2 - 1), L2][s];
+      case 5: return !L2 ? 1 : [1 + .5 * L2, 1 + .5 * L2, 20 ** L2, 100 ** L2][s];
+      case 6: return 1 + L2;
+      case 7: { const e = .005 * L2; return e > .01 ? .01 * (e / .01) ** .4 : e; }
+      case 8: return 2 * L2;
+      case 9: return 1.25 ** L2;
+      default: return 100 * L2 * 2 ** L2;
+    }
+  };
+  const costL = lv => {
+    switch (i) {
+      case 0: return 6 + 9 * lv; case 1: return 9 + 11 * lv; case 2: return 12 + 13 * lv; case 3: return 15 + 15 * fCost(lv, 2);
+      case 4: { const [b, inc, q] = [[200, 50, 1.75], [210, 60, 1.8], [240, 40, 1.8], [250, 50, 1.8]][s]; return b + inc * fCost(lv, q); }
+      case 5: { const [b, inc, q] = [[300, 100, 1.75], [320, 80, 1.8], [333, 67, 1.666], [360, 90, 1.6]][s]; return b + inc * fCost(lv, q); }
+      case 6: return 500 + 140 * fCost(lv, 2.25);
+      case 7: { const [b, inc, q] = [[1200, 600, 1.4], [1300, 500, 1.6], [1400, 400, 1.8], [1500, 300, 2]][s]; return b + inc * fCost(lv, q); }
+      case 8: return 2000 + 2000 * fCost(lv, 3);
+      case 9: return 11000 + 1000 * lv;
+      default: return 16500 + 3500 * lv;
+    }
+  };
+  const lv = U[i];
+  return { lv, max, req, open: i === 0 || Math.round(U[i - 1]) >= req, maxed: lv >= max, eff: eff(lv), effNext: eff(lv + 1), costL: costL(lv), effAt: eff, costAt: costL };
+}
+function artPartEff(s, i, lv) {
+  const k = ART_K[i];
+  if (i === 0) return 10000 ** lv;
+  if (k === 'lp') return lv > 0 ? .09 + .9 * lv / (lv + 89) : 0;
+  if (k[s] === 'cup3') { const x = lv > 2 ? 2 * (lv / 2) ** .5 : lv; let e = 100 ** x; if (e > 100) e = 100 * (e / 100) ** .04; return e; }
+  return 1 + k[s] * lv;
+}
+// log10 golden resources needed to raise a part from level lv to lv + 1 (golden resources are not spent)
+const artPartCostL = (s, i, lv) => { const x = lv - 1, e = x >= 3 && x < 20 ? 1 + .0075 * x : 1.15 + .0025 * (x - 20); return L(ART_BASE[s][i]) + x ** e * LOG2; };
+// Artifacts: parts, suit-wide boosts, flush timer and penalty
+function artState(T, p) {
+  const RN = k => (((p || {}).minerals || {}).nodes || [])[k] || 0, on = RN(98) > 0;
+  const pen9 = T.upg[2][9];
+  return { on, arts: T.art.map((a, s) => {
+    const level = Math.min(a.level, ART_MAX[s]), unl = a.parts.map((_, i) => i < level), pe = a.parts.map((lv, i) => unl[i] ? artPartEff(s, i, lv) : 1);
+    const tot = a.parts.reduce((x, lv, i) => x + (unl[i] ? lv : 0), 0);
+    let mc = 36000; if (RN(99)) mc -= 3600 * RN(99); if (RN(106)) mc /= 2; if (RN(117)) mc /= 2; if (pen9) mc /= 1.25 ** pen9;
+    mc = Math.max(1, mc);
+    const nerf = a.cd > 0 ? Math.max(0, Math.min(1, 1 - a.cd / mc)) : 1;
+    return { level, unl, pe, tot, mc, nerf, cd: Math.min(a.cd, mc), E1: scList(1 + .01 * tot, ART_SC1), E2: scList(1 + .0125 * tot, ART_SC2), lp: unl[6] ? pe[6] : 0, parts: a.parts };
+  }) };
+}
+const sacriE2 = (m, t, f) => { let l = ((m || {}).sacri || [])[t] || 0; if (l < 27) return 1; if (l > 45) l = (l / 45) ** .25 * 45; return f(l); };
+// Every card effect for the levels in T: x (effective level), effect 1 (log10 for the common suits) and effect 2, the arcana, artifacts,
+// challenge rewards, and the values the other stages read (mods). Challenges are treated as not running.
+function tarotCalc(p, T) {
+  T = tN(T);
+  const RN = k => (((p.minerals || {}).nodes) || [])[k] || 0, m = p.minerals || {};
+  const achSet = p.achList ? new Set(p.achList) : null, ach = n => achSet ? achSet.has(n) : false;
+  const rl = relicEffects(p.attacks || { relics: [] }, ach), A = artState(T, p);
+  const unl = (s, id) => T.lv[s][id] > 0;
+  // challenge rewards: per card, per suit (upgrade 7 of the suit raises it), total
+  const done = T.chal.map(cs => cs.map(c => c.done)), nDone = done.map(cs => cs.filter(Boolean).length);
+  const chalEff = done.map((cs, s) => cs.map((d, id) => !d ? 1 : s < 4 ? REG_REWARD[id][s] : (ARCAN_REWARD[id] || 1) * (id === 5 && A.on && A.arts[2].unl[3] ? A.arts[2].pe[3] : 1)));
+  const suitEff = nDone.map((n, s) => s === 4 ? 1 + .04 * n : (1.1 + .01 * n) ** n).map((v, s) => s < 4 && T.upg[s][6] > 0 ? v ** (1 + T.upg[s][6]) : v);
+  const totalDone = nDone.reduce((a, b) => a + b, 0);
+  const x = T.lv.map((a, s) => a.map((lv, id) => {
+    let v = xLevel(lv) * chalEff[s][id];
+    if (s === 4) v *= suitEff[4];
+    if (A.on && s < 4 && A.arts[s].tot > 0) v *= A.arts[s].E2;
+    if (s === 4 && id === 9 && A.on && A.arts[1].unl[8]) v *= A.arts[1].pe[8];
+    return v;
+  }));
+  // suit multipliers on effect 1: refine node 77 (×1.5, doubled by node 78), element node 9 of the suit's element, green sacrifice, relic 57
+  const e8 = t => { if (!(((p.elements || {}).nodes || [])[t] || [])[8]) return 1; const a = ((p.elements || {}).amountL || [])[t] ?? NEG; return lAdd(a + (RN(90) ? 100 : 0), 0) / 1000 + 1; };
+  const green = sacriE2(m, 2, l => 1 + .1 * (l - 26) ** 1.5);
+  let r56 = 1.01 ** rl.x(56); for (const [T2, q] of [[100, .5], [1e6, .25], [1e10, .1], [1e100, .01]]) if (r56 > T2) r56 = T2 * (r56 / T2) ** q;
+  const mSuit = [0, 1, 2, 3].map(s => (RN(76) ? 1.5 * (RN(77) ? 2 : 1) : 1) * e8(SUIT_ELEM[s]) * (green >= 1 ? green : 1) * (rl.owned(56) ? r56 : 1));
+  const u5 = s => T.upg[s][5] > 0 ? tarotUpg(T, s, 5, p).eff : 1;
+  const e2 = [], e1L = [], ace0L = [];
+  for (let s = 0; s < 4; s++) {
+    const xs = x[s], v = Array(14), page = () => unl(s, 10) ? 1 + v[10] : 1;
+    for (const id of [10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13]) {
+      const k = CARD_E2[s][id], xx = xs[id];
+      let e = id === 12 ? .1 * Math.sqrt(xx) : id === 13 ? 1000 ** xx : k === 'p10' ? 10 ** xx : k === 'p2' ? 2 ** xx : k * xx;
+      if (s === 2 && id === 7 && unl(2, 9)) e *= 1 + v[9];
+      if (id < 10 && unl(s, 10)) e = (s === 2 && id === 1) || (s === 3 && id === 2) ? e ** page() : e * page();
+      if (s === 0 && id === 1) e *= u5(0);
+      v[id] = e;
+    }
+    e2.push(v);
+    // effect 1 (log10), from the King down: each card multiplies the one below it
+    const w = Array(14), extra = L(T.devil) + L(mSuit[s]) + L(suitEff[s]);
+    let ace0 = NEG;
+    for (let id = 13; id >= 0; id--) {
+      const lv = T.lv[s][id];
+      let a = lv > 0 || id > 0 ? L(1 + .01 * lv) : NEG;
+      if (a !== NEG) {
+        if (id < 13 && unl(s, id + 1)) a += w[id + 1];
+        if (id < 10 && unl(s, 10)) a += L(page());
+        a += extra + L(chalEff[s][id]);
+        if (s === 0 && id === 1) a += L(u5(0));
+        if (A.on && A.arts[s].tot > 0) a *= A.arts[s].E1;
+        if (id === 0) { ace0 = a; if (A.on) a *= A.arts[s].nerf; }
+      }
+      w[id] = a;
+    }
+    e1L.push(w); ace0L.push(ace0);
+  }
+  // arcana
+  const passive = id => unl(4, id) && done[4][id], xa = x[4], at = T.at || [];
+  const arcOn = id => unl(4, id) && ((at[id] || 0) > 0 || passive(id));
+  let H = arcOn(9) ? 1.04 + .01 * xa[9] : 1;
+  if (rl.owned(43)) H *= 1 + .001 * rl.x(43);
+  const knight = unl(1, 11) ? 1 + e2[1][11] : 1;
+  const dp = sacriE2(m, 6, l => 10 + (l - 27) ** 2);
+  const arc = xa.map((xx, id) => {
+    const h = xx * H, r = (b, q) => b * q ** (xx - 1);
+    let e1, e1L = null, cd, dur = 0, pas = null, e2b = null;
+    switch (id) {
+      case 0: { const B = T.blackBase; e1 = Math.min(B + Math.floor(Math.sqrt(h)), Math.max(16, B)); cd = r(10800, .4); pas = 1.1 ** (B + Math.sqrt(h)) * (1 + 60 * H / cd); break; }
+      case 1: e1L = (1 + (h - 1) / 10) * L(3600); cd = r(14400, .5); pas = (1 + (h - 1) / 8) * L(3600); break;
+      case 2: e1 = 2 + ((h - 1) / 2) ** 2; cd = r(7200, .5); dur = 30 ** (1 + (h - 1) / 16); pas = e1 ** .666; break;
+      case 3: { let l = h; if (l >= 250) l = 250 * (l / 250) ** .4; if (l >= 400) l = 400 * (l / 400) ** .2; e1L = l + (ach(576) ? 2 : 0); cd = r(14400, .6); dur = 60; break; }
+      case 4: e1 = 1 - .8 ** Math.sqrt(h); cd = r(14400, .6); dur = 30; e2b = (1 + e1 / 2 + 1 / cd) ** .04; break;
+      case 5: e1 = Math.round(Math.sqrt(h)); cd = r(25200, .85); pas = 50 + Math.round(h ** .75); break;
+      case 6: e1 = .1 * h; cd = r(10800, .6); dur = 40; pas = 1 + .11 * h; break;
+      case 7: e1 = Math.round(1000 * h); cd = r(43200, .7); pas = e1 / cd; break;
+      case 8: e1 = 3 + Math.round(10 * Math.sqrt(h)) / 10; cd = 12600 / 1.8181818 ** (xx - 1); dur = e1; pas = e1 * 1.8181818 ** (xx - 1) / 210; break;
+      case 9: e1 = 1.04 + .01 * xx; cd = r(32400, .6); dur = 180 ** (1 + (xx - 1) / 20); break;
+      case 10: e1 = Math.round(50 * Math.sqrt(xx) * Math.sqrt(Math.max(0, xx - .96)) * H); cd = r(1800, .4); pas = 1 - .99 ** (xx ** .7); break;
+      case 11: e1 = .08 + .02 * h; cd = r(18000, .6); dur = 20; break;
+      case 12: e1 = Math.round(15 + 25 * h); cd = r(19800, .4); dur = 30; break;
+      case 13: e1 = 10 * 2 ** (h - 1); cd = r(10800, .7); dur = 60; break;
+      case 14: e1 = Math.round(2 + h ** .32); cd = r(7200, .5); pas = 1 + (2 + h ** .32) / 60; break;
+      case 15: e1 = .00666 * h * (RN(80) ? 10 : 1) * (dp >= 1 ? dp : 1) * (rl.owned(54) ? 1.01 ** rl.x(54) : 1); cd = r(666.66666, .9999); pas = e1; break;
+      case 16: e1 = 1.8 + .04 * (h - 1); cd = r(28800, .5); pas = e1 ** 100; break;
+      case 17: e1 = .4 + .2 * (h - 1); cd = r(9000, .6); dur = 60; pas = e1 * 2.5; break;
+      case 18: e1L = 3 * Math.sqrt(h); cd = r(14400, .8); pas = e1L * .0333; break;
+      case 19: e1 = Math.round(h ** 3); cd = r(36000, .85); pas = L(e1 + 1) + 1; break;
+      case 20: e1 = .8 + .16 * (h - 1) / (h + 6); cd = r(36000, .75); break;
+      default: e1 = 3600 + 400 * xx * H; cd = r(86400, .9);
+    }
+    if (e1L === null) e1L = e1 > 0 ? L(e1) : NEG; else e1 = 10 ** e1L;
+    const isP = passive(id), isLog = id === 1 || id === 18;
+    if (!isP) cd /= knight;
+    const atv = at[id] || 0, half = dur / 2, ramp = half > 0 && atv > 0 ? Math.max(0, (half - Math.abs(half - atv)) / half) : 0;
+    return { x: xx, unl: unl(4, id), e1, e1L, cd, dur, passive: isP, pas, pasL: isLog ? pas : null, e2: e2b, active: !isP && atv > 0, at: atv, cdNow: Math.min((T.cd || [])[id] || 0, cd), ramp };
+  });
+  const P = id => arc[id].passive;
+  // what the other stages read; neutral (TM0) values when a card is locked
+  const ue = (s, id, f) => unl(s, id) ? f(e2[s][id]) : null;
+  const pow = (s, id) => ue(s, id, e => 1 + e) ?? 1;
+  const part = (s, i) => A.on && A.arts[s].unl[i] ? A.arts[s].pe[i] : 1;
+  const u = (s, i) => T.upg[s][i] > 0 ? tarotUpg(T, s, i, p) : null;
+  const elemU = t => { const s = ELEM_SUIT_IDX[t], a = u(s, 1), b = u(s, 2); return [b ? b.eff : 0, a ? a.eff : 1]; };
+  const n7 = t => { let v = lAdd(T.resL[ELEM_SUIT_IDX[t]], 0); for (const [a, q] of [[100, .5], [250, .2], [1000, .05]]) if (v >= a) v = a + (v - a) * q; return v; };
+  const mods = {
+    on: true, expMult: pow(0, 11), sdu2: pow(3, 8), mid2: pow(0, 8),
+    r2Pow: pow(0, 3), r12Mul: pow(0, 4) * part(0, 3), r13Pow: pow(3, 3) * part(1, 3), r16Mul: pow(2, 8), r19Mul: pow(0, 5), r20Mul: part(0, 5),
+    atkExp: (ue(0, 9, e => e) ?? 0) + (P(11) && RN(91) ? arc[11].e1 : 0), goldPow: pow(2, 0),
+    r27Mul: pow(2, 5) * (P(6) ? arc[6].pas : 1), r30p: unl(2, 6) ? 1 / (1 + e2[2][6]) : 1, r31Mul: part(3, 8), r32Mul: ue(3, 2, e => e) ?? 1,
+    polPow: [pow(0, 7), 1, pow(3, 5) * part(2, 2) * part(3, 5), 1, 1], hanged: P(12) ? arc[12].e1 : 0, polCost: pow(3, 9), smmf: ue(3, 11, e => e) ?? 0, yellow: part(2, 5),
+    cost300: pow(2, 7), costRoot: pow(3, 8), empCost: P(4) ? 1 - arc[4].e1 : 1, hiero: P(5) ? arc[5].pas : 0, maxLvMul: P(4) ? arc[4].e2 : 1,
+    f1Pow: [0, 1, 2, 3].map(t => pow(1, t) * pow(1, 4)), kingL: [0, 1, 2, 3].reduce((a, s) => a + (unl(s, 13) ? 3 * x[s][13] : 0), 0),
+    f2On: [0, 1, 2, 3].map(t => unl(ELEM_SUIT_IDX[t], 13)), f2Add: [0, 1, 2, 3].map(t => elemU(t)[0]),
+    f2Mul: [0, 1, 2, 3].map(t => elemU(t)[1] * (t === 3 && A.on && A.arts[1].unl[9] ? A.arts[1].pe[8] : 1)), f3Pow: part(3, 2),
+    node0Mul: pow(1, 9), water0Pow: pow(1, 6), fire2Pow: pow(1, 5), n7L: [0, 1, 2, 3].map(n7), elemLsAdd: ue(1, 7, e => e) ?? 0, magicianL: P(1) ? arc[1].pasL : 0,
+    r35Pow: pow(2, 2), r36Pow: pow(3, 1), luckPow: (u(2, 4) ? u(2, 4).eff : 1) * (P(14) ? arc[14].pas : 1), qualPow: pow(3, 0) * (P(14) ? arc[14].pas : 1)
+  };
+  return { x, e1L, e2, ace0L, arc, H, A, chalEff, suitEff, nDone, totalDone, mSuit, mods, unl, passive };
+}
+// the values earlier stages read from Tarot (TM0 without Tarot); cached for the last profile pieces seen
+let tmLast = null;
+function tarotMods(p) {
+  const T = tN(p && p.tarot);
+  if (!T || !T.lv || !(T.lv.some(a => a.some(v => v > 0)) || T.chal.some(a => a.some(c => c.done)) || T.art.some(a => a.level > 0) || T.resL.some(r => r > NEG))) return TM0;
+  if (tmLast && tmLast.T === T && tmLast.m === p.minerals && tmLast.e === p.elements && tmLast.a === p.attacks && tmLast.ach === p.achList) return tmLast.mods;
+  const mods = tarotCalc(p, T).mods;
+  tmLast = { T, m: p.minerals, e: p.elements, a: p.attacks, ach: p.achList, mods };
+  return mods;
+}
+// LogPow(x, b) = 10^((log10(x+1)+1)^b − 1) − 1, in log10
+const logPowL = (xL, b) => { const y = (lAdd(xL, 0) + 1) ** b - 1; return y > 0 ? lSub(y, 0) : NEG; };
+// H29-H38: game speed bonus (log10) while a tarot challenge runs (s, id) or under the Devil's ShadowSelf debuff; null = unchanged, NaN = depends on Plague
+function tarotGsbL(gL, s, id, lp, debuff) {
+  const ll = v => L(lAdd(v, 0));
+  if (debuff) gL *= .66666;
+  if (s === 0 && (id === 1 || id === 8)) return ll(ll(gL));
+  if (s === 0 && id === 2) return .05 * ll(gL) - 1;
+  if ((s === 0 && [3, 4, 5, 6, 9, 10, 11, 12, 13].includes(id)) || (s === 2 && id === 6) || (s === 1 && [6, 7, 8, 11].includes(id))) { const v = ll(gL); return s === 0 && id === 13 ? v * .3 : v; }
+  if (s === 1 && id === 2) return ll(gL) - 3;
+  const lpow = b => Math.max(-2, logPowL(gL, b));
+  if (s === 1 && id === 9) return lpow(lp[1]);
+  if (s === 2 && id === 9) return lpow(lp[2]);
+  if (s === 2 && id === 11) return NaN;
+  if (s === 4 && id === 11) return lpow((lp[0] + lp[1] + lp[2] + lp[3]) / 4);
+  return debuff ? gL : null;
+}
+// golden resources gained by one Flush with resource R (log10): softcapped base × goldMult (relic 59, refine node 112, Pentacle upgrade 10, Bonus trial)
+function goldGain(RL, mult) {
+  let g = RL === NEG ? 0 : 10 ** (.001 * RL) * lAdd(RL, 0) / 1500;
+  for (const [a, q] of [[10, .5], [100, .25], [1000, .1]]) if (g > a) g = a * (g / a) ** q;
+  return g * mult;
+}
+function goldMult(p, T) {
+  const RN = k => (((p.minerals || {}).nodes) || [])[k] || 0;
+  const achSet = p.achList ? new Set(p.achList) : null, rl = relicEffects(p.attacks || { relics: [] }, n => achSet ? achSet.has(n) : false);
+  let g = 1, r59 = 1 + .01 * rl.x(59); for (const [a, q] of [[2, .08], [3, .01], [5, .001]]) if (r59 > a) r59 = a * (r59 / a) ** q;
+  if (rl.owned(58)) g *= (1 + .01 * rl.x(58)) ** (rl.owned(59) ? r59 : 1);
+  if (RN(111)) g *= Math.PI;
+  if (T.upg[2][9] > 0) g *= 1.25 ** T.upg[2][9];
+  if (unityLayer(p).group('B')) g *= 10;
+  return g;
+}
+// Everything the Tarot tab shows: card effects, resources per second, upgrades, artifacts with the best Flush interval, challenges
+function tarotState(p, T) {
+  T = tN(T || p.tarot);
+  const C = tarotCalc(p, T), RN = k => (((p.minerals || {}).nodes) || [])[k] || 0;
+  const k = p.minerals ? mineralState(p, p.minerals) : null, gs = p.gameSpeed || 1;
+  const mlsbL = k ? L(k.LS / gs) : 0;
+  const lsPow = .06 + [0, 1, 2, 3].reduce((a, s) => a + (T.upg[s][0] > 0 ? tarotUpg(T, s, 0, p).eff : 0), 0);
+  let lsbL = mlsbL * lsPow; if (lsbL > 6) lsbL = 6 + (lsbL - 6) * .025; if (lsbL > 9) lsbL = 9 + (lsbL - 9) * .0075;
+  const artPow = .1 + [0, 1, 2, 3].reduce((a, s) => a + (T.upg[s][7] > 0 ? tarotUpg(T, s, 7, p).eff : 0), 0);
+  const lsL = L(gs) + lsbL, lsArtL = L(gs) + lsbL * artPow;
+  const rateL = C.e1L.map(w => w[0] === NEG ? NEG : w[0] + lsL);
+  const upgs = T.upg.map((a, s) => a.map((_, i) => tarotUpg(T, s, i, p)));
+  const gm = goldMult(p, T), flush = C.A.arts.map((a, s) => C.A.on ? flushPlan(C.ace0L[s], a.mc, lsL, lsArtL, gm) : null);
+  const u10 = T.upg[2][10] > 0 ? tarotUpg(T, 2, 10, p).eff : 0;
+  const goldNow = T.resL.map(r => goldGain(r, gm)), passiveGold = C.A.arts.map((a, s) => C.A.on && u10 ? goldNow[s] / a.mc * u10 * 10 ** lsArtL * 3600 : 0);
+  const U = unityLayer(p), mc = mineralCore(p), gsbL = L(U.zs(21) * U.P[8] * mc.gs);
+  const lp = C.A.arts.map(a => C.A.on ? a.lp : 0);
+  const unlockedChal = (RN(88) > 0 && SPECIALS.every((_, t) => (((p.minerals || {}).sacri || [])[t] || 0) >= 27)) || T.singularity >= 1;
+  const chal = T.chal.map((cs, s) => cs.map((c, id) => ({ ...c, goalL: CHAL_GOAL[s][id], reward: s < 4 ? REG_REWARD[id][s] : ARCAN_REWARD[id],
+    soon: s === 4 && id >= 20, locked: id > C.nDone[s] || (s === 4 && id === 19 && !RN(194)), gsbL: tarotGsbL(gsbL, s, id, lp, false) })));
+  return { ...C, T, unlocked: RN(69) > 0, upgOpen: (p.achList || []).includes(390), chalOpen: unlockedChal, artOpen: C.A.on, lsbL, lsL, lsArtL, lsPow, artPow, mlsbL, rateL,
+    upgs, flush, goldNow, passiveGold, gsbL, debuffGsbL: T.debuff === 1 ? tarotGsbL(gsbL, -1, -1, lp, true) : null, chal, dustBonus: 1.2 ** C.totalDone,
+    chanceOldNow: T.lv.slice(0, 4).map(a => chanceOld(leadRun(a))) };
+}
+// Best Flush interval of one artifact: after a Flush the resource restarts at 0 and the Ace makes Ace^(t/cooldown) per second until the
+// penalty is gone (closed form), then the full rate. The interval with the most golden resources per hour wins (at least 10% of the timer).
+function flushPlan(aceL, mc, lsL, lsArtL, gm) {
+  if (aceL === NEG) return null;
+  const mcReal = mc / 10 ** lsArtL;
+  const RL = t => { const tp = Math.min(t, mcReal);
+    let r = aceL > 1e-9 ? lsL + L(mcReal / (aceL * Math.LN10)) + lSub(aceL * tp / mcReal, 0) : lsL + L(tp);
+    if (t > mcReal) r = lAdd(r, aceL + lsL + L(t - mcReal));
+    return r; };
+  let best = null;
+  for (let j = 0; j <= 240; j++) {
+    const t = .1 * mcReal * 10 ** (j / 60), g = goldGain(RL(t), gm), rate = g / t * 3600;
+    if (!best || rate > best.perHour) best = { time: t, gold: g, perHour: rate, RL: RL(t) };
+  }
+  return { ...best, mcReal };
+}
+// Expected cards from n draws: one Draw call (all at once: up to 100 random draws, above 100 an exact even split over all 78 cards), or
+// calls of `batch` draws (1-100) one after another. Within a call every draw sees the same state, so a suit unlocks at most one new card.
+// The total card count is followed as its expected value (it only matters below 20 cards).
+function tarotDrawEV(p, T, n, batch = 0) {
+  T = tN(T);
+  const RN = k => (((p.minerals || {}).nodes) || [])[k] || 0;
+  const achSet = p.achList ? new Set(p.achList) : null, rl = relicEffects(p.attacks || { relics: [] }, k => achSet ? achSet.has(k) : false);
+  const r42 = .01 * rl.x(42) / (1 + .01 * rl.x(42)), m78 = RN(78) ? 2 : 1;
+  const add = T.lv.map(a => a.map(() => 0));
+  n = Math.max(0, Math.floor(n));
+  if (!batch && n > 100) {
+    const mult = (1 + r42) * m78, base = [77, 63, 49, 35, 21];
+    add.forEach((a, s) => a.forEach((_, id) => { a[id] = Math.max(0, Math.floor((n + base[s] - id) / 78 * mult)); }));
+    return { mode: 'split', n, add, perDraw: mult, ...drawSummary(T, add, null) };
+  }
+  const b0 = !batch ? n : Math.min(100, Math.max(1, Math.floor(batch))), E = (1 + Math.min(1, r42)) * m78;
+  const owned = T.lv.map(a => a.map(v => v > 0));
+  const nextLead = (s, j) => { let i = j + 1; while (i < 14 && owned[s][i]) i++; return i; };
+  const dist = [0, 1, 2, 3].map(s => { const d = new Float64Array(15); d[leadRun(T.lv[s])] = 1; return d; });
+  const pOwn = owned[4].map(o => o ? 1 : 0);
+  let tc = T.totalCards, left = n, steps = 0;
+  while (left > 0) {
+    const b = Math.min(b0, left), t = Math.floor(tc + 1e-9);
+    const ps = t < 4 ? [0, 1, 2, 3].map(s => s === t ? 1 : 0) : t === 4 ? [0, 0, 0, 0] : t < 20 ? [.25, .25, .25, .25] : [.2, .2, .2, .2], pa = t === 4 ? 1 : t < 20 ? 0 : .2;
+    let change = 0;
+    for (let s = 0; s < 4; s++) {
+      if (!ps[s]) continue;
+      const d = dist[s], nd = new Float64Array(15);
+      let suffix = 0;
+      for (let j = 14; j >= 0; j--) {
+        if (j < 14) add[s][j] += suffix + d[j] * b * ps[s] * (1 - chanceOld(j)) * E;   // duplicates from higher states, the new card in state j
+        if (j > 0) suffix += d[j] * b * ps[s] * chanceOld(j) / j * E;
+        if (!d[j]) continue;
+        const pu = j < 14 ? 1 - (1 - ps[s] * (1 - chanceOld(j))) ** b : 0;
+        nd[j < 14 ? nextLead(s, j) : 14] += d[j] * pu; nd[j] += d[j] * (1 - pu);
+        change += d[j] * pu;
+      }
+      dist[s] = nd;
+    }
+    if (t === 4) { add[4][7] += b * E; change += 1 - pOwn[7]; pOwn[7] = 1; }
+    else if (pa) for (let id = 0; id < 22; id++) { add[4][id] += b * pa / 22 * E; const q = 1 - (1 - pOwn[id]) * (1 - pa / 22) ** b; change += q - pOwn[id]; pOwn[id] = q; }
+    tc += b * E; left -= b; steps++;
+    if (tc >= 5 && pOwn[7] < 1) { add[4][7] += 1 - pOwn[7]; tc += 1 - pOwn[7]; pOwn[7] = 1; change = 1; }   // the free Chariot
+    if (change < 1e-12 && tc >= 20 && left > 0) {   // nothing left to unlock: the rest only adds copies at fixed rates
+      const k = Math.floor(left / b0), per = b0 * E;
+      for (let s = 0; s < 4; s++) for (let j = 0; j < 14; j++) {
+        let r = 0; for (let q = j + 1; q <= 14; q++) r += dist[s][q] * .2 * chanceOld(q) / q; r += dist[s][j] * .2 * (1 - chanceOld(j));
+        add[s][j] += k * per * r;
+      }
+      for (let id = 0; id < 22; id++) add[4][id] += k * per * .2 / 22;
+      tc += k * per; left -= k * b0;
+    }
+    if (steps > 2e6) break;
+  }
+  return { mode: batch ? 'batch' : 'once', n, batch: b0, add, perDraw: E, truncated: left > 0, ...drawSummary(T, add, { dist, pOwn }) };
+}
+function drawSummary(T, add, st) {
+  const suits = T.lv.map((a, s) => {
+    const now = a.filter(v => v > 0).length;
+    let exp;
+    if (!st) exp = a.filter((v, id) => v + add[s][id] > 0).length;
+    else if (s === 4) exp = st.pOwn.reduce((x, y) => x + y, 0);
+    else { const own = a.map(v => v > 0); exp = 0; st.dist[s].forEach((d, j) => { exp += d * (j + own.slice(j + 1).filter(Boolean).length); }); }
+    return { now, exp, newExp: exp - now, copies: add[s].reduce((x, y) => x + y, 0), pNext: !st || s === 4 ? null : 1 - st.dist[s][leadRun(a)] };
+  });
+  return { suits, after: T.lv.map((a, s) => a.map((v, id) => v + add[s][id])) };
+}
+// Upgrade advisor: every upgrade you can buy next (previous one high enough, not maxed) is scored by its simulated benefit with its cost paid:
+// tarot resources per second (average over the four suits), element generation (average), golden resources per hour at the best Flush
+// interval (average over the artifacts). Buy next: the affordable upgrade with the largest benefit (else the cheapest affordable one, which
+// raises a max level or opens the next upgrade). Save for: the unaffordable one with the most benefit per hour of saving.
+function planTarot(profile, opts = {}, onProgress) {
+  const p = profile, T = tN(p.tarot), st = tarotState(p, T);
+  if (!st.upgOpen) return { options: [], buy: null, goal: null, locked: true };
+  const core = p.elements ? elemCore(p) : null;
+  const elemOn = p.elements && st.mods.f2On.some(Boolean);
+  const measure = T2 => {
+    const s2 = tarotState(p, T2), q = { ...p, tarot: T2 };
+    const gen = elemOn ? elementState(q, p.elements, core).els.map(x => x.genL) : null;
+    return { rate: s2.rateL, gold: s2.flush.map(f => f ? L(f.perHour) : NEG), gen };
+  };
+  const base = measure(T), avg = (a, b) => { let t = 0, n = 0; a.forEach((v, i) => { const d = delta(v, b[i]); if (Number.isFinite(d)) { t += d; n++; } }); return n ? t / a.length : 0; };
+  const cand = [];
+  T.upg.forEach((a, s) => a.forEach((lv, i) => {
+    const u = st.upgs[s][i];
+    if (!u.open || u.maxed) return;
+    const afford = T.resL[s] >= u.costL;
+    const T2 = { ...T, upg: T.upg.map((x, j) => j === s ? x.map((v, q) => q === i ? v + 1 : v) : x), resL: T.resL.map((r, j) => j === s && afford ? lSub(r, u.costL) : r) };
+    const m = measure(T2), parts = { res: avg(m.rate, base.rate), gold: avg(m.gold, base.gold) };
+    if (m.gen) parts.gen = avg(m.gen, base.gen);
+    for (const kd of Object.keys(parts)) if (!Number.isFinite(parts[kd]) || Math.abs(parts[kd]) < 1e-12) delete parts[kd];
+    const r = st.rateL[s], time = afford ? 0 : r === NEG ? Infinity : 10 ** (lSub(u.costL, T.resL[s]) - r);
+    const nx = i + 1 < UPG_N[s] ? st.upgs[s][i + 1] : null;
+    cand.push({ s, i, lv, costL: u.costL, afford, time, parts, gain: Object.values(parts).reduce((x, y) => x + y, 0), opens: i === 3 || i === 8 || !!(nx && !nx.open && Math.round(lv + 1) >= nx.req) });
+    if (onProgress) onProgress({ done: cand.length });
+  }));
+  const aff = cand.filter(o => o.afford);
+  const buy = aff.filter(o => o.gain > 1e-9).sort((a, b) => b.gain - a.gain)[0] || aff.sort((a, b) => a.costL - b.costL)[0] || null;
+  const rate = o => (Math.max(0, o.gain) + 1e-3) / (o.time / 3600 + 1 / 60);
+  const goal = cand.filter(o => !o.afford && o.time < 3.15e8).sort((a, b) => rate(b) - rate(a))[0] || null;
+  return { options: cand.sort((a, b) => b.gain - a.gain), buy, goal, base };
+}
+function tarotReport(profile, opts = {}, onProgress) { return { plan: planTarot(profile, opts, onProgress) }; }
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
+  SUITS, SUIT_RES, SUIT_ELEM, CARD_NAMES, ARCANA, CARD_E2, CARD_USE, ARC_USE, REG_REWARD, ARCAN_REWARD, CHAL_GOAL, CHAL_METRIC, CHAL_RARITY, ART_MAX, ART_TH, ART_NAMES, ART_USE, UPG_N, UPG_INFO, DEVIL_DEBUFFS, TM0,
+  elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -2265,6 +2758,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'tarot') {
+      root.postMessage({ id, result: tarotReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'elements') {
       root.postMessage({ id, result: elementsReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'minerals') {

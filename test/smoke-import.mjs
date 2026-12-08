@@ -120,6 +120,15 @@ check(/Generating now: nothing/.test(await text('#elemNow')) && /Fire 1\s*Availa
 await page.click('#elemPlan');
 await page.waitForFunction(() => /Buy next|Nothing you can afford/.test(document.getElementById('elemOut').textContent), null, { timeout: 120000 });
 check(/Nothing you can afford yet/.test(await text('#elemOut')) && /Generate now: (Fire|Earth|Wind|Water)|No element reaches/.test(await text('#elemOut')), 'element advice without element amounts');
+await page.click('#tab-tarot');
+check(/Locked/.test(await text('#tarotStatus')) && /not unlocked in this save/.test(await text('#tarotInfo')), 'Tarot tab: locked for this save');
+check(await page.locator('#tarotCardsB tr').count() === 56 && await page.locator('#tarotArcB tr').count() === 22 && await page.locator('#tarotUpgB tr').count() === 38 &&
+ await page.locator('#tarotChalB tr').count() === 78 && await page.locator('#tarotArtB tr').count() === 4, 'tarot cards, arcana, upgrades, artifacts and challenges listed');
+await page.fill('#tarotDraws', '10');
+check(/10 draws in one draw/.test(await text('#tarotDrawOut')) && /Swords\s*0\s*1/.test(await text('#tarotDrawOut')), 'draw calculator: the first draws give the Ace of Swords');
+await page.click('#tarotPlan');
+await page.waitForFunction(() => /Nothing you can afford|Buy next/.test(document.getElementById('tarotOut').textContent), null, { timeout: 120000 });
+check(/Upgrades are locked/.test(await text('#tarotOut')), 'tarot advice before upgrades unlock');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));
