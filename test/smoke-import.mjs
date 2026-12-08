@@ -143,6 +143,13 @@ check(/Singularities 0/.test(await text('#sgNow')) && /first one needs no atoms/
 await page.click('#sgRun');
 await page.waitForFunction(() => /Singularize now|Fastest way|Without the gain/.test(document.getElementById('sgOut').textContent), null, { timeout: 120000 });
 check(/Singularize now: the first Singularity needs no atoms/.test(await text('#sgOut')), 'singularity plan before the first Singularity');
+await page.click('#tab-pt');
+check(/Locked/.test(await text('#ptStatus')) && /not unlocked in this save/.test(await text('#ptInfo')), 'Particles tab: locked for this save');
+check(await page.locator('#ptMileB tr').count() === 38 && await page.locator('#ptUpgB tr').count() === 16 && await page.locator('#ptEtB tr').count() === 31 && await page.locator('#ptProdB tr').count() === 5, 'particle milestones, upgrades, epsilon tree and production listed');
+check(/Rank 0 /.test(await text('#ptNow')) && /Alpha generator makes nothing/.test(await text('#ptNow')), 'Rank 0, nothing produced yet');
+await page.click('#ptRun');
+await page.waitForFunction(() => /Do next|Nothing you can do/.test(document.getElementById('ptOut').textContent), null, { timeout: 120000 });
+check(/Do next: Rank up/.test(await text('#ptOut')) && await page.locator('#ptSimB tr').count() === 3, 'particles advice for a fresh save: Rank up, projection listed');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));

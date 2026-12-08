@@ -872,7 +872,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
-    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save), tarot: tarotFromSave(save), plague: plagueFromSave(save), singularity: singularityFromSave(save),
+    unity: unityFromSave(save), attacks: attacksFromSave(save), minerals: mineralsFromSave(save), elements: elementsFromSave(save), tarot: tarotFromSave(save), plague: plagueFromSave(save), singularity: singularityFromSave(save), particles: particlesFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1638,19 +1638,20 @@ function simulateAttacks(profile, opts = {}) {
   const pc = at.prestigeL || 0;
   const pmg = 10 ** ((pc / 2000) ** 2), pe0 = 1 + pc * .01 / 2000;
   const sg = singMods(profile);   // Singularity: gold ^ (effect × tree node 2), attack exponent × Singular zodiac stat
-  const pExp = ((pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0) + tm.atkExp) * sg.atkExp;
+  const pt = ptMods(profile);   // Particles: attack exponent × (Rank, Orange spark, refine node 188), gold ^ (refine node 144, Tetr 2, Yellow spark), HP ^(1/epsilon node A4)
+  const pExp = ((pe0 > 2 ? (pe0 / 2) ** .1 * 2 : pe0) + tm.atkExp) * sg.atkExp * pt.atkExp, hpOf = x => attackHPL(x) / pt.hpDiv;
   const multGainMult = (owned(15) ? R[15] : 1) * pmg;
   const sDiv = 10 ** (L(5e10) ** (owned(18) ? R[18] : 1)), sPow = owned(12) ? R[12] : 2, sTot = ach(192) ? 1 : 10;
   const sBaseL = sPow * (L(Math.max(scoreL, 0)) - L(sDiv)) - L(sTot);   // log10 of ((log10 score)/divider)^power / total divider
   const otherL = L(owned(0) ? R[0] : 1) + zls * L(owned(2) ? R[2] : 1) + maxRelic * L(owned(11) ? R[11] : 1);
   const lapMult = owned(6) ? R[6] : 1, R8 = owned(8) ? R[8] : 1;
   const cs = at.circles.map((c, i) => ({ ...c, prog: 0, dmgL: L(ATK_DMG[i]) + c.asc * L(ap), gainL: L(.001 * multGainMult) + c.asc * L(ap) }));
-  let level = 0, hpL = attackHPL(0), cur = 10 ** 0 * 100, goldL = NEG, t = 0, mi = 0;
+  let level = 0, hpL = hpOf(0), cur = 10 ** 0 * 100, goldL = NEG, t = 0, mi = 0;
   const out = [];
   let curL = hpL, dealtL = NEG;   // current HP, total damage dealt (log10)
   while (t < end - 1e-9) {
     t += dt;
-    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow * tm.goldPow * pgPow * sg.goldPow); level++; hpL = attackHPL(level); curL = hpL; }
+    if (curL === NEG) { goldL = lAdd(goldL, (attackGoldL(hpL, R8) + mc.goldL) * eh.goldPow * tm.goldPow * pgPow * sg.goldPow * pt.goldPow); level++; hpL = hpOf(level); curL = hpL; }
     const totL = sBaseL + pExp * cs.reduce((a, c) => a + c.multL, 0) + otherL;
     let dmgL = NEG;
     for (let i = 0; i < 5; i++) {
@@ -1803,7 +1804,7 @@ function mineralState(p, m) {
   const N = m.nodes || [], nv = i => N[i] || 0, has = i => nv(i) > 0;
   const achSet = p.achList ? new Set(p.achList) : null, ach = n => achSet ? achSet.has(n) : false;
   const rl = relicEffects(p.attacks || { relics: [] }, ach), own = rl.owned, tm = tarotMods(p);
-  const U = unityLayer(p), sgRfp = singMods(p).rfpPow;
+  const U = unityLayer(p), sgRfp = singMods(p).rfpPow * ptMods(p).rfpPow;   // Singularity and Particles refine point powers
   const ms = minMilestones(m), pe = POLISH.map((_, t) => polishEffect(t, m.pol[t] || 0, polEnh(m, t), ms, N, tm));
   const ue = MIN_UPG.map((_, t) => minUpgEffect(t, m.upg[t] || 1, N, tm)), sme = specialEffects(m, tm);
   // local speed: core game speed bonus ^ Knuckles, soft-capped above 1e5 and 1e6
@@ -1869,7 +1870,7 @@ function mineralState(p, m) {
     if (own(32)) q += L((1 + .1 * rl.x(32)) * tm.r32Mul) * eh.r32Pow;
     q += L(sme[7]) + nv(49) * LOG2;
     if ((sac[7] || 0) >= 27) { let l2 = sac[7]; if (l2 > 45) l2 = (l2 / 45) ** .25 * 45; q *= 1 + .02 * (l2 - 26); }
-    return q * sgRfp;   // Singularity: ^ tree node 4.1, ^ max atoms power
+    return q * sgRfp;   // Singularity: ^ tree node 4.1, ^ max atoms power; Particles: Tier 3, Pent 25, Black spark, refine node 138
   };
   const chance = has(17) ? .01 * ue[8] : 0, mGain = chance >= 1 ? Math.floor(ue[14] * chance) : ue[14];
   return {
@@ -1897,7 +1898,7 @@ function simulateMinerals(profile, opts = {}) {
   const dt = Math.max(1, end / (opts.steps || 20000)), mode = opts.merge || 'manual';
   const upg = [...m0.upg], cnt = new Map();
   let n = 0, vpL = m0.vpL, gainedL = NEG, costL = m0.costL, goldL = opts.goldL ?? (profile.attacks ? profile.attacks.gold : NEG);
-  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL) * elemHooks(profile).goldPow * plagueMods(profile).goldPow * singMods(profile).goldPow;
+  const goldRateL = (opts.goldRateL ?? NEG) + (K.goldL - k0.goldL) * elemHooks(profile).goldPow * plagueMods(profile).goldPow * singMods(profile).goldPow * ptMods(profile).goldPow;
   let magnets = m0.magnets, mLv = m0.mergeLevel, mExp = m0.mergeExp, best = m0.best, accP = 0, accM = 0, since = m0.mergeProgress || 0;
   let spawns = 0, merges = 0, incomeL = NEG, dirty = true, par = new Map();
   const auto = opts.autoSpawn ?? (K.autoSpawnOK && m0.autoSpawn), margin = auto && !K.freeSpawn ? 1 : 0;
@@ -2135,6 +2136,9 @@ function elementState(p, E, core) {
     (k ? L(k.ue[4]) + (k.ms[1][1] ? LOG2 : 0) + L(k.sme[3]) : 0) + (B(3, 0) ? waterZ * L(eff[3][0]) : 0);
   const pink = sacE2(3, l => 1 + .03 * (l - 26)); if (pink >= 1) luckL *= pink;
   luckL *= tm.luckPow * sg.luckPow;   // Pentacle upgrade 5, Temperance passive, Singularity luck effects
+  const pt = ptMods(p);
+  if (rl.owned(69)) luckL *= 1 + .004 * pt.r69Mul * rl.x(69);   // relic 70 (stronger with Pent 2)
+  luckL *= pt.luckPow;   // Particles: Rank 14, Tetr 1, Green spark
   let qL = U.zsL(23) + L(U.P[0]) + donut(2, .03, r25) + (rl.owned(1) ? L(rl.R[1]) : 0) + (U.trials.ET[0].completed ? L(1.4) : 0) + (ach(172) ? L(1.1) : 0) +
     (ach(202) ? L(1.6) : 0) + (ach(206) ? L(1.06969) : 0) + (k ? L(k.ue[5]) + L(k.sme[3]) : 0);
   qL *= tm.qualPow;   // Ace of Cups, Temperance passive
@@ -2593,24 +2597,27 @@ function tarotGsbL(gL, s, id, lp, debuff, stealth = NaN) {
   return debuff ? gL : null;
 }
 // golden resources gained by one Flush with resource R (log10): softcapped base × goldMult (relic 59, refine node 112, Pentacle upgrade 10, Bonus trial)
-function goldGain(RL, mult, post = 0) {
+function goldGain(RL, mult, post = 0, pp = 1) {
   let g = RL === NEG ? 0 : 10 ** (.001 * RL) * lAdd(RL, 0) / 1500;
   for (const [a, q] of [[10, .5], [100, .25], [1000, .1]]) if (g > a) g = a * (g / a) ** q;
   g *= mult;
+  if (pp !== 1) g = (100 * g) ** pp / 100;   // Particles: Pent 1 power, epsilon tree node A8
   // after the first Singularity: ^1.02 with progression milestone 5, else ^0.25 (above 1) and ÷100
   return post === 1 ? g ** 1.02 : post === 2 ? (g > 1 ? g ** .25 : g) / 100 : g;
 }
 function goldMult(p, T) {
   const RN = k => (((p.minerals || {}).nodes) || [])[k] || 0;
   const achSet = p.achList ? new Set(p.achList) : null, rl = relicEffects(p.attacks || { relics: [] }, n => achSet ? achSet.has(n) : false);
+  const pt = ptMods(p);
   let g = 1, r59 = 1 + .01 * rl.x(59); for (const [a, q] of [[2, .08], [3, .01], [5, .001]]) if (r59 > a) r59 = a * (r59 / a) ** q;
+  r59 *= pt.r59Mul;   // Tier 20
   if (rl.owned(58)) g *= (1 + .01 * rl.x(58)) ** (rl.owned(59) ? r59 : 1);
   if (RN(111)) g *= Math.PI;
   if (T.upg[2][9] > 0) g *= 1.25 ** T.upg[2][9];
   if (unityLayer(p).group('B')) g *= 10;
   const pm = plagueMods(p); if (pm.on) g *= 10 ** pm.goldenL;   // Plague: Max PlP stat
   const sg = singMods(p); if (sg.on) g *= 10 ** sg.goldenL;   // Singularity: effects, tree node 4.2, Singular zodiacs
-  return g;
+  return g * pt.goldenMul;   // Particles: Rank 20
 }
 // Everything the Tarot tab shows: card effects, resources per second, upgrades, artifacts with the best Flush interval, challenges
 function tarotState(p, T) {
@@ -2624,9 +2631,9 @@ function tarotState(p, T) {
   const lsL = L(gs) + lsbL, lsArtL = L(gs) + lsbL * artPow;
   const rateL = C.e1L.map(w => w[0] === NEG ? NEG : w[0] + lsL);
   const upgs = T.upg.map((a, s) => a.map((_, i) => tarotUpg(T, s, i, p)));
-  const gm = goldMult(p, T), gp = singMods(p).goldenPost, flush = C.A.arts.map((a, s) => C.A.on ? flushPlan(C.ace0L[s], a.mc, lsL, lsArtL, gm, gp) : null);
+  const gm = goldMult(p, T), gp = singMods(p).goldenPost, gpp = ptMods(p).goldenPow, flush = C.A.arts.map((a, s) => C.A.on ? flushPlan(C.ace0L[s], a.mc, lsL, lsArtL, gm, gp, gpp) : null);
   const u10 = T.upg[2][10] > 0 ? tarotUpg(T, 2, 10, p).eff : 0;
-  const goldNow = T.resL.map(r => goldGain(r, gm, gp)), passiveGold = C.A.arts.map((a, s) => C.A.on && u10 ? goldNow[s] / a.mc * u10 * 10 ** lsArtL * 3600 : 0);
+  const goldNow = T.resL.map(r => goldGain(r, gm, gp, gpp)), passiveGold = C.A.arts.map((a, s) => C.A.on && u10 ? goldNow[s] / a.mc * u10 * 10 ** lsArtL * 3600 : 0);
   const U = unityLayer(p), mc = mineralCore(p), gsbL = L(U.zs(21) * U.P[8] * mc.gs);
   const lp = C.A.arts.map(a => C.A.on ? a.lp : 0);
   const unlockedChal = (RN(88) > 0 && SPECIALS.every((_, t) => (((p.minerals || {}).sacri || [])[t] || 0) >= 27)) || T.singularity >= 1;
@@ -2638,7 +2645,7 @@ function tarotState(p, T) {
 }
 // Best Flush interval of one artifact: after a Flush the resource restarts at 0 and the Ace makes Ace^(t/cooldown) per second until the
 // penalty is gone (closed form), then the full rate. The interval with the most golden resources per hour wins (at least 10% of the timer).
-function flushPlan(aceL, mc, lsL, lsArtL, gm, post = 0) {
+function flushPlan(aceL, mc, lsL, lsArtL, gm, post = 0, pp = 1) {
   if (aceL === NEG) return null;
   const mcReal = mc / 10 ** lsArtL;
   const RL = t => { const tp = Math.min(t, mcReal);
@@ -2647,7 +2654,7 @@ function flushPlan(aceL, mc, lsL, lsArtL, gm, post = 0) {
     return r; };
   let best = null;
   for (let j = 0; j <= 240; j++) {
-    const t = .1 * mcReal * 10 ** (j / 60), g = goldGain(RL(t), gm, post), rate = g / t * 3600;
+    const t = .1 * mcReal * 10 ** (j / 60), g = goldGain(RL(t), gm, post, pp), rate = g / t * 3600;
     if (!best || rate > best.perHour) best = { time: t, gold: g, perHour: rate, RL: RL(t) };
   }
   return { ...best, mcReal };
@@ -2837,7 +2844,7 @@ function plagueCore(p) {
   const plpRateL = P.PlGL === NEG ? NEG : P.PlGL + ppgL + lsL, vipRateL = P.VEL === NEG ? NEG : P.VEL + L(upEff[6]) + lsL;
   const v = plagueVirus(P);
   const r61 = rl.owned(61) ? (1 + .1 * rl.x(61)) * (rl.owned(65) ? 1 + .6 * rl.x(65) : 1) : 1, spMul = part(0, 7) * r61 * (RN(113) ? 1.25 : 1);
-  return { P, unlocked: RN(102) > 0, erOpen: RN(103) > 0, lsL, ppg, ppgL, plpRateL, vipRateL, cureMul, upEff, luck, virus: v, pm, spMul, sg, rewardMul: RN(122) ? 10 : 1, rewardPow: (RN(123) ? 1.05 : 1) * sg.rewardPow,
+  return { P, unlocked: RN(102) > 0, erOpen: RN(103) > 0, lsL, ppg, ppgL, plpRateL, vipRateL, cureMul, upEff, luck, virus: v, pm, spMul, sg, rewardMul: RN(122) ? 10 : 1, rewardPow: (RN(123) ? 1.05 : 1) * sg.rewardPow * ptMods(p).rewardPow,
     noDivide: RN(120) > 0 && P.sing2, rn110: RN(110), rn115: RN(115) > 0, rn116: RN(116) > 0 };
 }
 // PlG for clearing a stage that has been beaten `beat` times (log10)
@@ -3055,7 +3062,7 @@ const SG_BUFFS = [[32, 'sacrifice dust ^1.05'], [128, 'sacrifice dust ^1.01'], [
 const SG_ZSTAT = ['Fire factor 3 ×', 'sacrifice points gain ^', 'attack exponent ×', 'Earth factor 3 ×', 'PlP per PlG ×', 'golden resources ×', 'Wind factor 3 ×', 'VE on dissolve ×',
   'Black gem effect ^', 'Water factor 3 ×', 'base spread power ×', 'Singularity mult boost (factor not decompiled)'];
 function singularityFromSave(save) {
-  const g = save.singularity || {}, pa = save.particles || {};
+  const g = save.singularity || {};
   const reached = (k, n) => Array.from({ length: n }, (_, i) => !!(((g[k] || [])[i]) || {}).reached);
   const dict = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { effectL: v && v.effect !== undefined ? bigL(v.effect) : null, unlocked: v && v.unlocked !== undefined ? !!v.unlocked : null }]));
   const n = x => { const v = Number(x); return Number.isFinite(v) ? v : num0(x); };   // exact for plain numbers
@@ -3068,7 +3075,7 @@ function singularityFromSave(save) {
     tree: Array.from({ length: 13 }, (_, i) => { const t = (g.treeNodes || {})[i] || {}; return { level: n(t.level ?? 0), asc: n(t.ascension ?? 0) }; }),
     inv: Object.values(g.inventory || {}).filter(Boolean).map(zod).filter(z => z.sign >= 0), houses: Object.values(g.housesInventory || {}).filter(Boolean).map(zod).filter(z => z.sign >= 0),
     pity: SIGNS.map(s => !!(g.pityCounter || {})[s]), pityEst: g.pityCounterEst === undefined ? 12 : n(g.pityCounterEst),
-    maxAtomsL: bigL((save.leaderboard || {}).maxAtoms), rank: n(pa.rank ?? 0), tier: n(pa.tier ?? 0), tetr: n(pa.tetr ?? 0), pent: n(pa.pent ?? 0)
+    maxAtomsL: bigL((save.leaderboard || {}).maxAtoms)
   };
 }
 // count requirement (log10 atoms) for the next Singularity at count n
@@ -3112,11 +3119,11 @@ const sgN = S => ({ ...S, multL: S.multL ?? 0, atomsL: S.atomsL ?? NEG, maxAtoms
 function singCore(p) {
   const S = sgN(p.singularity || singularityFromSave({})), N = ((p.minerals || {}).nodes) || [], RN = k => N[k] || 0;
   const achSet = new Set(p.achList || []), rl = relicEffects(p.attacks || { relics: [] }, k => achSet.has(k));
-  const s = S.count, rank = S.rank, started = s >= 1, eu = S.ms[1], tu = S.ms[3], zu = S.ms[8], ach680 = achSet.has(680);
+  const PG = ptGrades(p), pm = ptMods(p), s = S.count, rank = PG.rank, started = s >= 1, eu = S.ms[1], tu = S.ms[3], zu = S.ms[8], ach680 = achSet.has(680);
   const rk = rank >= 11 ? 1 + .1 * rank : 1, rk2 = rank >= 17 ? 1 + .05 * rank : 1, KK = { a: .1 * rk, b: .01 * rk, c: .2 * rk2, d: .02 * rk2 }, kv = v => typeof v === 'string' ? KK[v] : v;
   const raw = (i, lv, A) => { if (lv < 1 && A < 1) return 1; const T = SG_TREE[i], Ae = A >= 150 ? 150 * (A / 150) ** .365561 : A; return 1 + kv(T[5]) * Ae ** T[6] + kv(T[7]) * lv / (1 + Ae); };
   const n12 = raw(12, S.tree[12].level, S.tree[12].asc);
-  const nodeEff = (i, lv, A) => { let e = raw(i, lv, A); if (i !== 12 && n12 > 1) e *= n12; if (i === 5 && S.tetr >= 20) e *= (1.1 + (S.pent >= 8 ? .01 * S.pent : 0)) ** A; return e; };
+  const nodeEff = (i, lv, A) => { let e = raw(i, lv, A); if (i !== 12 && n12 > 1) e *= n12; if (i === 5 && PG.tetr >= 20) e *= (1.1 + (PG.pent >= 8 ? .01 * PG.pent : 0)) ** A; return e; };
   const NE = S.tree.map((t, i) => nodeEff(i, t.level, t.asc)), Nt = i => tu && NE[i] > 1 ? NE[i] : 1;
   const r70 = rl.owned(70) ? 1 + .002 * (rank >= 35 ? 1 + .01 * rank : 1) * rl.x(70) : 1, r68 = rl.owned(68) ? 1 + .005 * rl.x(68) : 1;
   const nodeCostL = (i, lv, A) => { const Lc = RN(168) ? Math.min(5, lv) : lv; let c = SG_TREE[i][3] + SG_TREE[i][4] * Lc * (A + 1); if (A >= 100) c *= (A / 100) ** 2; return c / r70; };
@@ -3137,7 +3144,7 @@ function singCore(p) {
   const v10 = RN(127) ? 2 / (1 + 10 * RN(127) / 100) : 2;   // refine node 128: 10 % per level (wiki)
   const pens = [[10, v10, RN(127) < 10, 'refine node 128 weakens it, maxed removes it'], [50, 1.2, !RN(125), 'refine node 126 removes it'], [L(1.4) + 154, 1.18, !RN(126), 'refine node 127 removes it'],
     [L(1.6) + 256, 1.4, rank < 30, 'Rank 30 removes it'], [SG_READY, v308, true, 'tree node 3.1'], [500, v500, true, 'tree node 3.2'], [1000, v1000, true, 'tree node 6.2'], [2000, 2, true], [3000, 1.5, true],
-    [5000, RN(155) ? 1 + 1 / 1.1 : 2, true, 'refine node 156'], [1e4, RN(156) ? 1 + 49 / 1.2 : 50, true, 'refine node 157'], [25000, 10, true, 'epsilon tree node 17 (not modelled)'], [5e4, 5, true],
+    [5000, RN(155) ? 1 + 1 / 1.1 : 2, true, 'refine node 156'], [1e4, 1 + (RN(156) ? 49 / 1.2 : 49) / pm.blue, true, 'refine node 157, Blue spark'], [25000, pm.et16 > 1 ? 1 + 9 / pm.et16 : 10, true, 'epsilon tree node A2'], [5e4, 5, true],
     [1e5, 10, true], [2e5, 20, true], [5e5, 50, true], [1e6, 100, true], [1e9, 1000, true], [1e10, 1e4, true], [1e11, 1e5, true], [1e12, 1e6, true], [1e15, 1e100, true]].map(([th, v, on, note]) => ({ th, v, on, note }));
   // Tarot challenges that add a penalty while they run: Kings (attack level, Fire, best mineral level, best level) and the Moon (Moon quality)
   const T = p.tarot ? tN(p.tarot) : null, ci = (s2, id) => !!(T && T.chal && ((T.chal[s2] || [])[id] || {}).in);
@@ -3176,11 +3183,12 @@ function singMods(p) {
 }
 // Singularity local speed: Tarot local speed bonus ^ power (0.06, +0.02 refine node 136, + Rank part) × game speed (log10)
 function singLocal(p, c) {
-  const rank = c.S.rank;
+  const rank = ptGrades(p).rank, white = ptMods(p).white;
   let pow = .06 + (c.RN(135) ? .02 : 0);
   if (rank >= 10) { let x = .01 * Math.sqrt(rank); if (x > .1) x = .1 * (x / .1) ** .1; pow += x; }
   const T = p.tarot ? tN(p.tarot) : null, tl = T ? tarotState(p, T).lsbL : 0;
-  return { pow, tarotL: tl, bonusL: tl * pow, lsL: tl * pow + L(p.gameSpeed || 1) };
+  const bonusL = tl * pow + (white > 1 ? L(white) : 0);   // White spark
+  return { pow, tarotL: tl, white, bonusL, lsL: bonusL + L(p.gameSpeed || 1) };
 }
 // Grow atoms (log10) for at most maxT local seconds or until they reach targetL, exactly piecewise between the thresholds. With
 // refine node 151 and pgL = log10(product of factors − 1) the multiplier also grows by its Singularize gain per second above 1.8e308.
@@ -3261,11 +3269,309 @@ function singularityReport(profile, opts = {}) {
     nerf: c.nerf, passive: c.passive, events, plan, tree, advice, tgtL, chal: c.chal, unlocked: c.unlocked };
 }
 
+// ---------------------------------------------------------------- Particles (Singularity layer, unlocked by refine node 137)
+const PT_NAMES = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'], PT_UPG = ['Generator', 'Multiplier', 'Empowerer', 'Tetrator'], PT_GRADES = ['Rank', 'Tier', 'Tetr', 'Pent'];
+const PT_KEYS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'], PT_UKEYS = ['generator', 'multiplier', 'empowerer', 'tetrator'];
+const PT_COST = [[0, L(1.5)], [1, L(5)], [3, L(20)], [25, 8]];   // log10 base cost and growth per level
+// level scalings [from level, k, form]: cost ^(1 + k(L − from)); form 2: ^(1 + k(L − from)²); form 1: 10^(log10(cost + 1)^(1 + k(L − from)))
+const PT_SCALE = [[[500, .01], [1000, .025], [1e4, .1], [2e4, .001, 1]], [[200, .02], [400, .05], [4000, .25], [7000, .002, 1]],
+  [[60, .06], [120, .2], [1500, .01, 2], [2000, .005, 1]], [[5, .333], [50, .666], [100, 1], [200, .025, 1]]];
+const PT_PREQ = [20, 50, 50, 50];   // log10 prestige requirement
+const PT_MS = [[0, 3, 5, 8, 10, 11, 12, 14, 17, 18, 20, 30, 32, 35, 50, 80, 150, 500], [1, 2, 3, 5, 10, 20, 200], [1, 2, 3, 8, 10, 20], [1, 2, 3, 5, 8, 10, 25]];
+const PT_MS_INFO = [
+  ['Alpha generator base × Rank', 'Rank factor of the Singularity mult (not decompiled)', 'Alpha generator base ×(1 + 0.1 × its level), ×3 stronger with refine node 141', 'attack exponent ×(1 + 0.05 × Rank)',
+    'Singularity local speed power + 0.01·√Rank', 'Singularity tree nodes 3.1 and 3.2 stronger', 'Beta generator base ×(1 + 0.25 × its level)', 'zodiac luck ^(1 + Rank/100)', 'Singularity tree node 6.2 stronger',
+    'refine node 143 stronger (wiki; not found in the code)', 'golden resources ×10·(Rank + 1)·(Tier + 1)', 'removes the 1.6e256 atom penalty', 'sacrifice dust ^1.1 (not modelled)', 'relic 71 stronger with Rank',
+    'the Rank attack exponent bonus ×10', 'every generator base ×1.01^(equipped reticulum level)', 'spark mastery gain ×1.01^Rank', 'epsilon tree efficiency (not decompiled)'],
+  ['first Beta generator level free; Alpha generator base ×(Beta + 1)^0.2; Beta generator base × Tier', 'Alpha generator and multiplier base × Tier, Alpha multiplier ×(1 + 0.5 × its level)',
+    'refine points ^(1 + 0.001·Rank + 0.01·Tier)', 'Tier factor of the Singularity mult (not decompiled)', 'relic 73 stronger with Tier', 'relic 60 ×(1 + 0.1·Tier)', 'epsilon tree efficiency (not decompiled)'],
+  ['first Gamma generator level free; Beta generator base ×(Gamma + 1)^0.25; zodiac luck ^(1 + Tier/100 + Tetr/10)', 'attack gold ^(1 + 0.01·Tetr)', 'relic 72 ^(1 + 0.2·Tetr)',
+    'Tetr factor of the Singularity mult (not decompiled)', 'every generator base ×1.2^Tetr', 'Singularity tree node 4.2 ×1.1^ascensions'],
+  ['first Delta generator level free; Gamma generator base ×(Delta + 1)^0.25; golden resources ^(1 + 0.1·Pent + 0.04·Tetr + 0.01·Tier)', 'relics 70 and 73 stronger with Pent',
+    'every generator base ×2^Pent', 'Pent factor of the Singularity mult (not decompiled)', 'the Tetr 20 bonus +0.01 per Pent', 'epsilon tree efficiency (not decompiled)', 'refine points ^(1 + 0.01·Pent)']];
+const SPARK_TYPES = ['Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Pink', 'White', 'Black'];
+const SPARK_RAR = ['F', 'E', 'D', 'C', 'C+', 'B', 'B+', 'A', 'A+', 'S', 'SS', 'SSS', '4S', 'Star'];
+const SPARK_USE = ['Singularity mult factor (not decompiled)', 'attack exponent ×', 'attack gold ^', 'zodiac luck ^', 'particle empowerers ×', '1e10000 atom penalty weaker',
+  'Plague stage rewards ^', 'spark mastery gain ×', 'Singularity local speed ×', 'refine points ^'];
+// epsilon tree: id 0 = E, 1-2 = D, 3-6 = C, 7-14 = B, 15-30 = A (a binary heap); what the A nodes do (wiki names, code consumers)
+const ET_NAME = i => i === 0 ? 'E' : i < 3 ? 'D' + i : i < 7 ? 'C' + (i - 2) : i < 15 ? 'B' + (i - 6) : 'A' + (i - 14);
+const ET_INFO = ['Red and Blue spark base mastery ×', 'atom penalty at 1e25000 weaker', 'Orange spark base mastery ×', 'attack HP ^(1/effect)', 'Yellow spark base mastery ×', 'sacrifice dust ^',
+  'Green spark base mastery ×', 'golden resources ^', 'Cyan spark base mastery ×', 'particle generator base ×effect per 67 levels', 'Purple spark base mastery ×', 'reticulum craft requirement ^(1/effect)',
+  'Pink spark base mastery ×', 'spark luck ×', 'White and Black spark base mastery ×', 'spark epsilon effect ×'];
+const ET_COST = i => i === 0 ? 10 : i < 3 ? 7 : i < 7 ? 4 : i < 15 ? 2 : 1;   // wiki base ETP cost per level
+const sparkRarIdx = v => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/_?plus$/i, '+').replace(/^(SSSS|FourS|S4)$/i, '4S'); const i = SPARK_RAR.findIndex(r => r.toLowerCase() === s.toLowerCase()); return i >= 0 ? i : Number.isFinite(+v) ? +v : 0; };
+function particlesFromSave(save) {
+  const P = save.particles || {}, n = x => { const v = Number(x); return Number.isFinite(v) ? v : num0(x); };
+  const spark = s => { const o = { type: enumIdx(s.type, SPARK_TYPES), rarity: sparkRarIdx(s.rarity), masteryL: bigL(s.baseMastery), locked: !!s.locked };
+    if (s.effect !== undefined) o.effect = bigN(s.effect); if (s.epsilonEffect !== undefined) o.epsL = bigL(s.epsilonEffect); return o; };
+  const sparks = o => Object.values(o || {}).filter(s => s && typeof s === 'object').map(spark).filter(s => s.type >= 0);
+  return {
+    amtL: PT_KEYS.map(k => bigL(P[k])), presL: PT_KEYS.slice(0, 4).map(k => bigL(P[k + 'Prestiged'])),
+    lv: PT_KEYS.slice(0, 4).map(k => PT_UKEYS.map(u => n((((P[k + 'Production'] || {})[u]) || {}).level ?? 0))),
+    rank: n(P.rank ?? 0), tier: n(P.tier ?? 0), tetr: n(P.tetr ?? 0), pent: n(P.pent ?? 0),
+    capL: P.epsilonCapacity === undefined ? 4 : bigL(P.epsilonCapacity), etp: n(P.ETP ?? 0), totalEtp: n(P.totalETP ?? 0),
+    masteryL: bigL(P.sparkMastery), spawned: n(P.sparksSpawned ?? 0), spawnedTotal: n(P.sparksSpawnedTotal ?? 0), inv: sparks(P.sparkInventory), eq: sparks(P.equippedSparks),
+    et: Array.from({ length: 31 }, (_, i) => { const e = (P.epsilonTreeNodes || {})[i] || {}, o = { level: n(e.level ?? 0), unlocked: !!e.unlocked }; if (e.effect !== undefined) o.effect = bigN(e.effect); return o; })
+  };
+}
+// grades: from the Particles part of the profile (profiles stored before it kept them on the Singularity part)
+function ptGrades(p) {
+  const P = (p && p.particles) || (p && p.singularity) || {};
+  return { rank: P.rank || 0, tier: P.tier || 0, tetr: P.tetr || 0, pent: P.pent || 0 };
+}
+const ptSpark = (P, t) => { let e = 1; for (const s of (P && P.eq) || []) if (s.type === t && s.effect > 0) e = s.effect; return e; };   // P.sparkEffects[t]
+const ptET = (P, i) => { const e = (((P && P.et) || [])[i] || {}).effect; return Number.isFinite(e) && e > 1 ? e : 1; };   // epsilon tree effects are only known when the save stores them
+const spawnedSC = x => { let s = x > 1e5 ? Math.floor(1e5 * (x / 1e5) ** .75) : x; if (s > 110000) s = Math.floor(110000 * (s / 110000) ** .25); if (s > 125000) s = Math.floor(125000 * (s / 125000) ** .1); return s; };
+const etpBase = t => t < 18 ? 1000 + 500 * t : 10000 + 100 * (t - 18);
+const etpPrice = (t, Q) => Math.min(1e5, Math.max(1000, etpBase(t) - Q));
+function sumETP(start, count, step, Q) { let s = 0; for (let i = 0; i < count; i++) s += etpPrice(start + i * step, Q); return s; }
+const sparkCost = s => s <= 90 ? 1000 + 100 * s : s <= 9090 ? 1e4 + 10 * (s - 90) : 1e5;
+// what the other stages read from Particles: neutral (PT0) without grades, equipped sparks or known epsilon tree effects
+const PT0 = { on: false, atkExp: 1, goldPow: 1, hpDiv: 1, luckPow: 1, rfpPow: 1, goldenMul: 1, goldenPow: 1, rewardPow: 1, r59Mul: 1, r69Mul: 1, white: 1, blue: 1, et16: 1 };
+let ptLast = null;
+function ptMods(p) {
+  const P = p && p.particles, G = ptGrades(p), N = ((p && p.minerals) || {}).nodes || [], RN = k => N[k] || 0;
+  if (ptLast && ptLast.P === P && ptLast.N === N && ptLast.S === (p && p.singularity)) return ptLast.mods;
+  const { rank, tier, tetr, pent } = G, sp = t => ptSpark(P, t), et = i => ptET(P, i);
+  const lsc = x => x > 2 ? 2 * (x / 2) ** .2 : x, mL = P && Number.isFinite(P.masteryL) ? P.masteryL : NEG;
+  const m = {
+    atkExp: (rank >= 8 ? 1 + .05 * rank * (rank >= 50 ? 10 : 1) : 1) * sp(1) * (RN(187) ? Math.min(10, Math.max(1, 1 + .1 * mL)) : 1),
+    goldPow: (RN(143) ? 1 + Math.min(.02, .01 + .002 * (RN(143) - 1)) * rank : 1) * (tetr >= 2 ? 1 + .01 * tetr : 1) * sp(2), hpDiv: et(18),
+    luckPow: (rank >= 14 ? lsc(1 + rank / 100) : 1) * (tetr >= 1 ? lsc(1 + tier / 100 + tetr / 10) : 1) * sp(3),
+    rfpPow: (tier >= 3 ? 1 + .001 * rank + .01 * tier : 1) * sp(9) * (pent >= 25 ? 1 + .01 * pent : 1) * (RN(137) ? 1 + .001 * rank : 1),
+    goldenMul: rank >= 20 ? 10 * (rank + 1) * (tier + 1) : 1, goldenPow: (pent >= 1 ? 1 + .1 * pent + .04 * tetr + .01 * tier : 1) * et(22), rewardPow: sp(6),
+    r59Mul: tier >= 20 ? 1 + .1 * tier : 1, r69Mul: pent >= 2 ? 1 + .01 * pent : 1, white: sp(8), blue: sp(5), et16: et(16)
+  };
+  const mods = Object.values(m).every(v => v === 1) ? PT0 : { on: true, ...m };
+  ptLast = { P, N, S: p && p.singularity, mods };
+  return mods;
+}
+const ptN = P => ({ ...P, amtL: P.amtL.map(v => v ?? NEG), presL: P.presL.map(v => v ?? NEG), capL: P.capL ?? 4, masteryL: P.masteryL ?? NEG });   // nulls from localStorage
+// rank requirement (log10 Alpha) to go from rank n to n + 1; r72 = relic 72 effect (a root)
+function rankReqL(n, r72 = 1) {
+  if (n <= 0) return NEG;
+  let r = n < 6 ? L([0, 1, 10, 50, 160, 500][n]) : 3 + (n - 6) ** 1.9 * LOG2;
+  if (n >= 10 && n <= 14) r -= L(2 + 2 * (n - 10));
+  if (n >= 15 && n <= 24) r -= L(10 - (n - 15));
+  if (n >= 50) r *= 1 + .04 * (n - 49);
+  if (n >= 80) r *= 1 + .1 * (n - 79);
+  if (n >= 100) r *= 1 + .01 * (n - 99) ** 2;
+  if (n >= 500) r *= 1 + .05 * (n - 499) ** 3;
+  return r / r72;
+}
+// log10 price of upgrade u of particle t at 0-based level n (the level being bought); g = grades (free first generator levels)
+function ptCostL(t, u, n, g) {
+  if (u === 0 && n === 0 && [true, g.tier >= 1, g.tetr >= 1, g.pent >= 1][t]) return NEG;
+  let c = u === 3 ? 25 + 8 * ((1.1 + .01 * n) ** n - 1) + 4 * (Math.max(2, n) - 2) * n : u === 0 && t === 0 ? (n - 1) * L(1.5) : PT_COST[u][0] + n * PT_COST[u][1];
+  for (const [T, k, f] of PT_SCALE[u]) if (n >= T) c = f === 1 ? lAdd(c, 0) ** (1 + k * (n - T)) : c * (1 + k * (f === 2 ? (n - T) ** 2 : n - T));
+  return c;
+}
+// prestige bonus (log10) of particle t with prestiged total vL (log10): t 0-2 boost the next generator, Delta (t 3) is the epsilon generation base
+function ptPBL(t, vL, deltaMulL = 0) {
+  if (t < 3) { const [th, a, e] = [[20, .5, 4.5], [50, .6, 4.25], [50, .75, 4]][t]; return e * L(1 + a * lAdd(lSub(vL, th) - th, 0)); }
+  const v = .02 * lAdd(lSub(vL, 50), 0);
+  return v > 0 ? .25 * L(v) + deltaMulL : NEG;
+}
+const ptState = P => ({ amtL: [...P.amtL], presL: [...P.presL], lv: P.lv.map(r => [...r]), rank: P.rank, tier: P.tier, tetr: P.tetr, pent: P.pent });
+// Everything Particles computes from the profile; production, costs and requirements take a state (amounts, prestiged totals, levels, grades)
+function ptCore(p) {
+  const P = ptN(p.particles || particlesFromSave({})), N = (p.minerals || {}).nodes || [], RN = k => N[k] || 0;
+  const achSet = new Set(p.achList || []), ach = k => achSet.has(k), rl = relicEffects(p.attacks || { relics: [] }, ach);
+  const S = p.singularity ? sgN(p.singularity) : null, sMs = i => !!(S && S.ms && S.ms[i]), sMa = i => !!(S && S.ma && S.ma[i]);
+  const sp = t => ptSpark(P, t), et = i => ptET(P, i), cyan = sp(4);
+  const erLv = p.plague && p.plague.inv ? ((plagueVirus(p.plague).er || {}).level || 0) : 0;
+  const sc0 = S && S.count >= 1 ? singCore(p) : null, sgE = key => sc0 ? sc0.E('mult', key) : 0;
+  const abGenL = RN(145) ? sgE('AlphaBetaGenBase') : 0, allGenL = RN(154) ? sgE('AllGenBase') : 0, maxAtomsGenL = sMa(9) ? L(1 + Math.max(0, S.maxAtomsL) / 1e4) : 0;
+  const singAB = sMs(10) ? L(1 + S.count / 100) : 0;
+  const r71L = g => { if (!rl.owned(71)) return 0; const x = rl.x(71); let t = g.tetr; if (t > 10) t = 10 * (t / 10) ** .32; return (x * L(1.02) + L(1 + .25 * x)) * (g.tetr >= 3 ? 1 + .2 * t : 1); };
+  const r72 = g => rl.owned(72) ? 1 + rl.x(72) * .0025 * (g.tier >= 10 ? 1 + .01 * g.tier : 1) * (g.pent >= 2 ? 1 + .01 * g.pent : 1) : 1;
+  const r73 = rl.owned(73) ? 1 + .002 * rl.x(73) : 1, r74 = rl.owned(74) ? 1 + .02 * rl.x(74) : 1;
+  const empK = ach(752) ? 10 : ach(739) ? 15 : 20, minus = (RN(151) ? 1 : 0) + (RN(182) ? 1 : 0);
+  const genBaseL = (s, t) => {
+    const lvl = s.lv[t][0];
+    let b = -2;
+    if (t === 0) { b += s.rank > 0 ? L(s.rank) : NEG; if (s.rank >= 5) b += L(1 + .1 * (RN(140) ? 3 : 1) * lvl); if (RN(138)) b += LOG2; if (RN(148)) b += 2;
+      if (s.tier >= 1) b += (RN(146) ? .3 : .2) * lAdd(s.amtL[1], 0); if (s.tier >= 2) b += L(s.tier); }
+    if (t === 1) { if (s.rank >= 12) b += L(1 + .25 * lvl); if (s.tetr >= 1) b += .25 * lAdd(s.amtL[2], 0); if (s.tier >= 1) b += L(s.tier); }
+    if (t === 2 && s.pent >= 1) b += .25 * lAdd(s.amtL[3], 0);
+    if (t <= 1) b += r71L(s) + singAB + abGenL;
+    if (RN(141)) b += Math.floor(lvl / 10) * L(1.25);
+    if (et(24) > 1) b += Math.floor(lvl / 67) * L(et(24));
+    if (RN(144)) b += Math.floor(lvl / 100);
+    if (RN(160)) b += 10 * Math.floor(lvl / 1000);
+    if (t >= 1) b += ptPBL(t - 1, s.presL[t - 1]);
+    if (s.tetr >= 10) b += s.tetr * L(1.2);
+    if (s.pent >= 3) b += s.pent * LOG2;
+    if (s.rank >= 80) b += erLv * L(1.01);
+    if (t === 3 && RN(170)) b += 2;
+    return b + allGenL + maxAtomsGenL;
+  };
+  const multBaseL = (s, t) => {
+    const lvl = s.lv[t][1];
+    let b = -1;
+    if (t === 0) { if (s.tier >= 2) b += L(s.tier) + L(1 + .5 * lvl); if (RN(139)) b += L(1 + RN(139)); }
+    if (t === 1 && RN(149)) b += L(1 + .5 * RN(149));
+    if (t <= 1) b += singAB;
+    if (RN(142)) b += Math.floor(lvl / 7) * LOG2;
+    if (RN(172)) b += Math.floor(lvl / 100);
+    if (t === 3 && RN(170)) b += 2;
+    return b;
+  };
+  // upgrade effects: generator and multiplier in log10, empowerer and tetrator plain
+  const effs = (s, t) => {
+    const [g, m, e, q] = s.lv[t];
+    let E = 1 + (.01 + (RN(147) ? .001 * Math.floor(e / empK) : 0)) * e; if (E > 5) E = 5 * (E / 5) ** .1; if (cyan > 1) E *= cyan;
+    let T = 1 + .01 * q; if (T > 2) T = 2 * (T / 2) ** .25;
+    return { gL: g > 0 ? genBaseL(s, t) + L(g) : NEG, mL: lAdd(0, multBaseL(s, t) + (m > 0 ? L(m) : NEG)), E, T };
+  };
+  // income per local second (log10): 10^(log10((G·M)^E + 1)^T) − 1
+  const incL = (s, t) => { const f = effs(s, t); return lSub(lAdd(f.E * (f.gL + f.mL), 0) ** f.T, 0); };
+  const r191 = s => RN(191) ? Math.min(10, 1 + .01 * 10 ** (s.amtL[4] ?? NEG) / 1e4) : 1;
+  const epsSparkL = P.eq.reduce((a, x) => a + (Number.isFinite(x.epsL) ? x.epsL : 0), 0);
+  const epsL = s => ptPBL(3, s.presL[3], L(r73) + (RN(186) ? s.pent * L(1.01) : 0)) + epsSparkL + L(r191(s));
+  const costL = (s, t, u, n = s.lv[t][u]) => ptCostL(t, u, n, s);
+  const tierReq = (n, g) => { let r = 10 + 3 * n; if (n >= 200) r = Math.ceil(r ** (1 + .05 * (n - 199))); r -= minus; if (RN(159)) r = Math.ceil(r / (1 + .02 * RN(159))); return r; };
+  const tetrReq = n => 6 + 2 * n - minus, pentReq = n => 5 + Math.floor(n * (1.5 + .1 * n)) - minus;
+  const req = (g, s) => g === 0 ? rankReqL(s.rank, r72(s)) : g === 1 ? tierReq(s.tier) : g === 2 ? tetrReq(s.tetr) : pentReq(s.pent);
+  const have = (g, s) => g === 0 ? s.amtL[0] : g === 1 ? s.rank : g === 2 ? s.tier : s.tetr;
+  const ready = (g, s) => have(g, s) >= req(g, s);
+  const free = [RN(157), RN(163), RN(164), RN(190)].map(Boolean), auto = [RN(169), RN(175), RN(178), RN(192)].map(Boolean);
+  const reset = (s, maxT) => { for (let k = 0; k <= maxT; k++) { s.amtL[k] = NEG; s.lv[k] = [Math.min(1, s.lv[k][0]), 0, 0, 0]; } };
+  // levels of upgrade (t, u) affordable with budget bL, buying while the next price stays at or below capL (log10); returns [levels, total cost]
+  const bulk = (s, t, u, bL, capL = Infinity) => {
+    const n0 = s.lv[t][u], lim = Math.min(bL, capL), ok = k => costL(s, t, u, n0 + k - 1) <= lim;
+    if (!ok(1)) return [0, NEG];
+    let lo = 1, hi = 2; while (hi < 1e8 && ok(hi)) { lo = hi; hi *= 2; }
+    while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (ok(mid)) lo = mid; else hi = mid; }
+    if (free[t]) return [lo, NEG];
+    const sum = k => { let tot = NEG; for (let j = k - 1; j >= 0 && j >= k - 400; j--) { const c = costL(s, t, u, n0 + j); if (c < tot - 15) break; tot = lAdd(tot, c); } return tot; };
+    while (lo > 0 && sum(lo) > bL) lo--;
+    return [lo, lo > 0 ? sum(lo) : NEG];
+  };
+  const buy = (s, t, u, k, cL) => { s.lv[t][u] += k; if (!free[t] && cL > NEG) s.amtL[t] = lSub(s.amtL[t], cL); };
+  // the player policy: cheapest next level first, in bulk while it stays the cheapest
+  const buyAll = s => {
+    for (let t = 0; t < 4; t++) for (let it = 0; it < 64; it++) {
+      const c = [0, 1, 2, 3].map(u => costL(s, t, u)), ord = [0, 1, 2, 3].sort((a, b) => c[a] - c[b]), u = ord[0];
+      if (c[u] > s.amtL[t]) break;
+      const [k, cL] = bulk(s, t, u, s.amtL[t], free[t] ? Infinity : c[ord[1]]);
+      if (k < 1) break;
+      buy(s, t, u, k, cL);
+    }
+  };
+  // grade-ups up to grade maxG (0 Rank .. 3 Pent) when ready; returns true when something was reset
+  // one grade-up of grade g if ready (Rank and Tier in bulk with achievements 700/710 or when they reset nothing); returns true when something was reset
+  const gradeOne = (s, g) => {
+    if (!ready(g, s)) return false;
+    if (g === 0) { let n = 1; if (ach(700) || RN(152)) while (n < 1e5 && s.amtL[0] >= rankReqL(s.rank + n, r72(s))) n++; s.rank += n; if (RN(152)) return false; reset(s, 0); return true; }
+    if (g === 1) { let n = 1; if (ach(710) || RN(158)) while (n < 1e5 && s.rank >= tierReq(s.tier + n)) n++; s.tier += n; if (RN(158)) return false; s.rank = 0; reset(s, 1); return true; }
+    if (g === 2) { s.tetr++; s.rank = s.tier = 0; reset(s, 2); return true; }
+    s.pent++; s.rank = s.tier = s.tetr = 0; reset(s, 3); return true;
+  };
+  const gradeUp = (s, maxG) => { let any = false; for (let g = 0; g <= maxG; g++) any = gradeOne(s, g) || any; return any; };
+  const prestige = (s, t) => { if (s.amtL[t] < PT_PREQ[t]) return false; s.presL[t] = lAdd(s.presL[t], s.amtL[t]); if (!auto[t]) reset(s, t); return true; };
+  const sgL = RN(165) && sc0 ? singLocal(p, sc0).bonusL : 0, lsL = .1 * sgL + L(p.gameSpeed || 1);
+  const masteryGainL = s => L(sp(7)) + (RN(177) ? L(1 + s.pent / 10) : 0) + (RN(183) ? erLv * L(1.01) : 0) + RN(195) * LOG2 + (s.rank >= 150 ? s.rank * L(1.01) : 0) + L(r74) + (sMs(11) ? S.count * L(1.01) : 0);
+  const deleteL = sk => RN(184) ? sk.masteryL * (.5 + (RN(189) ? .025 * sk.rarity : 0)) + L(r74) : NEG;
+  const Q = spawnedSC(P.spawnedTotal);
+  return { P, RN, S, rl, ach, sp, et, cyan, erLv, genBaseL, multBaseL, effs, incL, epsL, costL, bulk, buyAll, gradeUp, prestige, reset, ready, req, have, tierReq, tetrReq, pentReq, r72, r73, r74,
+    gradeOne, free, auto, lsL, sgL, masteryGainL, deleteL, Q, slots: 3 + (RN(179) ? 1 : 0) + (RN(194) ? 1 : 0) + (RN(198) ? 1 : 0), unlocked: RN(136) > 0, epsOpen: RN(136) > 0 && P.presL[3] > 50,
+    treeOpen: RN(136) > 0 && P.presL[3] > 50 && ach(733), abGenL, allGenL, maxAtomsGenL, singAB };
+}
+const ptScore = s => s.amtL.slice(0, 4).reduce((a, x) => a + lAdd(x, 0), 0);   // Σ log10(1 + amount) of Alpha..Delta
+// Particles over time from state opts.st (default: the save), in local steps that restart small after each reset. opts.buy: buy upgrades
+// (cheapest first); opts.grades: highest grade to take when ready (−1 none); opts.stop(state): stop early. Marks are real seconds.
+function simulateParticles(profile, opts = {}) {
+  const k = opts.core || ptCore(profile), s = ptState(opts.st || k.P), ls = 10 ** k.lsL, capL = k.P.capL, G = opts.grades ?? -1;
+  const marks = (opts.marks || [3600]).slice().sort((a, b) => a - b), maxSteps = opts.maxSteps || 60000;
+  let tau = 0, ev = 0, mi = 0, steps = 0, stopped = null;
+  const out = [], snap = time => ({ time, amtL: [...s.amtL], presL: [...s.presL], lv: s.lv.map(r => [...r]), rank: s.rank, tier: s.tier, tetr: s.tetr, pent: s.pent,
+    incL: [0, 1, 2, 3].map(t => k.incL(s, t) + L(ls)), score: ptScore(s) });
+  if (opts.buy) k.buyAll(s);
+  for (;;) {
+    if (opts.stop && opts.stop(s)) { stopped = snap(tau / ls); break; }
+    while (mi < marks.length && tau >= marks[mi] * ls - 1e-9) out.push(snap(marks[mi++]));
+    if (mi >= marks.length || steps >= maxSteps) break;
+    const dt = Math.min(Math.max(.02, .03 * (tau - ev)), marks[mi] * ls - tau), inc = [0, 1, 2, 3].map(t => k.incL(s, t));
+    const eL = k.epsL(s);
+    for (let t = 0; t < 4; t++) if (inc[t] > NEG) s.amtL[t] = lAdd(s.amtL[t], inc[t] + L(dt));
+    if (eL > NEG && s.amtL[4] < capL) s.amtL[4] = Math.min(capL, lAdd(s.amtL[4], eL + L(dt)));
+    for (let t = 0; t < 4; t++) if (k.auto[t] && s.amtL[t] >= PT_PREQ[t]) s.presL[t] = lAdd(s.presL[t], s.amtL[t] + L(60 * dt / ls));   // every frame, 60 per real second
+    tau += dt; steps++;
+    if (G >= 0 && k.gradeUp(s, G)) ev = tau;
+    if (opts.stop && opts.stop(s)) { stopped = snap(tau / ls); break; }
+    if (opts.buy) k.buyAll(s);
+  }
+  return { marks: out, stopped, steps, capped: steps >= maxSteps, ls };
+}
+const ptCopy = s => ({ ...s, amtL: [...s.amtL], presL: [...s.presL], lv: s.lv.map(r => [...r]) });
+// Next step by simulated benefit: every affordable upgrade (as many levels as you can pay), each ready grade-up and each possible prestige is
+// applied and the particles are left to produce for `len` seconds without further buys; the pick raises Σ log10(1 + amount) of Alpha..Delta most.
+function planParticles(profile, opts = {}, onProgress) {
+  const k = opts.core || ptCore(profile), len = opts.len || 3600, s0 = ptState(k.P);
+  // free first generator levels are taken in every branch (they are not a choice)
+  const run = st => { for (let t = 0; t < 4; t++) if (st.lv[t][0] === 0 && k.costL(st, t, 0) === NEG) st.lv[t][0] = 1; return simulateParticles(profile, { core: k, st, marks: [len] }).marks[0]; };
+  const base = run(ptCopy(s0)), cand = [];
+  for (let t = 0; t < 4; t++) for (let u = 0; u < 4; u++) {
+    const [n, cL] = k.bulk(s0, t, u, s0.amtL[t]);
+    if (n < 1 || (u === 0 && s0.lv[t][0] === 0 && n === 1 && cL === NEG)) continue;
+    const st = ptCopy(s0); st.lv[t][u] += n; if (!k.free[t] && cL > NEG) st.amtL[t] = lSub(st.amtL[t], cL);
+    cand.push({ kind: 'upg', t, u, n, costL: cL, st });
+  }
+  for (let g = 0; g < 4; g++) { const st = ptCopy(s0); if (k.gradeOne(st, g) || st[['rank', 'tier', 'tetr', 'pent'][g]] > s0[['rank', 'tier', 'tetr', 'pent'][g]]) cand.push({ kind: 'grade', g, st }); }
+  for (let t = 0; t < 4; t++) { if (k.auto[t]) continue; const st = ptCopy(s0); if (k.prestige(st, t)) cand.push({ kind: 'prestige', t, st }); }
+  const res = cand.map((o, i) => {
+    const r = run(o.st);
+    if (onProgress) onProgress({ stage: 'plan', done: i + 1, total: cand.length });
+    return { kind: o.kind, t: o.t, u: o.u, g: o.g, n: o.n, costL: o.costL, score: r.score, gain: r.score - base.score, amtL: r.amtL, rank: r.rank, tier: r.tier };
+  });
+  res.sort((a, b) => b.gain - a.gain);
+  const freeGen = [0, 1, 2, 3].filter(t => s0.lv[t][0] === 0 && k.costL(s0, t, 0) === NEG);
+  return { len, base, options: res, best: res.find(o => o.gain > 1e-9) || null, freeGen };
+}
+// When a prestige pays off: with upgrades bought as they become affordable, the prestiged run catches up with the one that keeps going
+const PT_PMARKS = [60, 300, 900, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600, 24 * 3600];
+function prestigeParticles(profile, opts = {}, onProgress) {
+  const k = opts.core || ptCore(profile), s0 = ptState(k.P), marks = opts.marks || PT_PMARKS;
+  const base = simulateParticles(profile, { core: k, buy: true, marks }).marks, out = [];
+  for (let t = 0; t < 4; t++) {
+    const o = { t, auto: k.auto[t], amtL: s0.amtL[t], reqL: PT_PREQ[t], presL: s0.presL[t], nowL: ptPBL(t, s0.presL[t]), afterL: ptPBL(t, lAdd(s0.presL[t], s0.amtL[t])) };
+    if (!o.auto && s0.amtL[t] >= PT_PREQ[t]) {
+      const st = ptCopy(s0); k.prestige(st, t);
+      const r = simulateParticles(profile, { core: k, st, buy: true, marks }).marks;
+      const i = r.findIndex((x, j) => x.score >= base[j].score - 1e-9);
+      o.payoff = i >= 0 ? marks[i] : null; o.diff = r.map((x, j) => x.score - base[j].score);
+    }
+    out.push(o);
+    if (onProgress) onProgress({ stage: 'prestige', done: t + 1, total: 4 });
+  }
+  return { marks, list: out };
+}
+// Time to the next Rank, Tier, Tetr and Pent: upgrades bought as affordable, lower grades taken as soon as they are ready
+function gradeTimes(profile, opts = {}, onProgress) {
+  const k = opts.core || ptCore(profile), s0 = ptState(k.P), maxT = opts.maxT || 30 * 86400;
+  return [0, 1, 2, 3].map(g => {
+    let o;
+    if (k.ready(g, s0)) o = { g, time: 0 };
+    else { const r = simulateParticles(profile, { core: k, buy: true, grades: g - 1, stop: s => k.ready(g, s), marks: [maxT], maxSteps: opts.maxSteps || 150000 });
+      o = { g, time: r.stopped ? r.stopped.time : null, at: r.stopped || r.marks[0] || null, capped: r.capped }; }
+    if (onProgress) onProgress({ stage: 'grades', done: g + 1, total: 4 });
+    return o;
+  });
+}
+function particlesReport(profile, opts = {}, onProgress) {
+  const core = ptCore(profile), len = opts.len || 3600, G = opts.grades ?? 0;
+  const marks = [60, 600, 3600, 6 * 3600, 24 * 3600].filter(x => x < len).concat([len]);
+  return { len, grades: G, sim: simulateParticles(profile, { core, buy: true, grades: G, marks }), plan: planParticles(profile, { core, len }, onProgress),
+    prestige: prestigeParticles(profile, { core }, onProgress), times: gradeTimes(profile, { core }, onProgress) };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { singularityFromSave, singCore, singMods, singLocal, singGrow, singReqL, singularityReport, singZodiacStat, singZodiacScore, singZodiacStats, rfpMaxAtomsPow, elemCostL,
+const api = { particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
+  spawnedSC, etpPrice, sumETP, sparkCost, PT_NAMES, PT_UPG, PT_GRADES, PT_MS, PT_MS_INFO, PT_PREQ, PT0, SPARK_TYPES, SPARK_RAR, SPARK_USE, ET_NAME, ET_INFO, ET_COST, singularityFromSave, singCore, singMods, singLocal, singGrow, singReqL, singularityReport, singZodiacStat, singZodiacScore, singZodiacStats, rfpMaxAtomsPow, elemCostL,
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
   SUITS, SUIT_RES, SUIT_ELEM, CARD_NAMES, ARCANA, CARD_E2, CARD_USE, ARC_USE, REG_REWARD, ARCAN_REWARD, CHAL_GOAL, CHAL_METRIC, CHAL_RARITY, ART_MAX, ART_TH, ART_NAMES, ART_USE, UPG_N, UPG_INFO, DEVIL_DEBUFFS, TM0,
@@ -3276,7 +3582,9 @@ root.RISim = api;
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
   root.onmessage = e => {
     const { id, kind, profile, settings, budget } = e.data;
-    if (kind === 'singularity') {
+    if (kind === 'particles') {
+      root.postMessage({ id, result: particlesReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'singularity') {
       root.postMessage({ id, result: singularityReport(profile, e.data.opts || {}) });
     } else if (kind === 'plague') {
       root.postMessage({ id, result: plagueReport(profile, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });

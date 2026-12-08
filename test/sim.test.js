@@ -499,4 +499,65 @@ const pE = S.profileFromSave({ singularity: { singularity: '1', singMilestonesAt
 assert.ok(S.elemCostL(pE.elements, 0, 10) === S.ELEM_COSTL[0][10] - 300 && S.elemCostL(S.profileFromSave({}).elements, 0, 10) === S.ELEM_COSTL[0][10]);
 // max atoms refine point power: 1 up to 1e10000, then 1 + (log10 − 1e4)/1e5 with softcaps
 assert.ok(S.rfpMaxAtomsPow(5000) === 1 && near(S.rfpMaxAtomsPow(1e5), 1.9) && near(S.rfpMaxAtomsPow(2e5), 2 * (2.9 / 2) ** .25));
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague and Singularity checks.');
+// Particles: production formula, prices, requirements, prestige bonus, hooks neutral without Particles, simulation and advisor sanity
+const ptP = (pa, nodes = {}, extra = {}) => S.profileFromSave({ minerals: { refineNodes: { 136: { level: 1 }, ...nodes } }, particles: pa, ...extra });
+const ptLv = (g = 0, m = 0, e = 0, t = 0) => ({ generator: { level: String(g) }, multiplier: { level: String(m) }, empowerer: { level: String(e) }, tetrator: { level: String(t) } });
+const ptInc = (pa, t = 0, nodes) => { const k = S.ptCore(ptP(pa, nodes)); return k.incL(S.ptState(k.P), t); };
+const pt0 = S.profileFromSave({});
+assert.ok(pt0.particles.rank === 0 && pt0.particles.capL === 4 && pt0.particles.amtL.every(x => x === -Infinity) && S.ptMods(pt0) === S.PT0 && !S.ptCore(pt0).unlocked);
+// Rank 0: no Alpha; Rank 1 with one generator level: 0.01 per second; Rank 5 and 10 levels: base 0.01·5·(1 + 0.1·10) → G = 1 → income (1 + 1) − 1 = 1
+assert.ok(ptInc({ rank: '0', alphaProduction: ptLv(1) }) === -Infinity && near(ptInc({ rank: '1', alphaProduction: ptLv(1) }), -2) && near(ptInc({ rank: '5', alphaProduction: ptLv(10) }), 0, 1e-12));
+// multiplier 1 + 0.1·level; empowerer softcap above 5, tetrator softcap above 2 (on the logarithm)
+assert.ok(near(ptInc({ rank: '5', alphaProduction: ptLv(10, 2) }), Math.log10(1.2), 1e-12));
+const ptE = S.ptCore(ptP({ rank: '5', alphaProduction: ptLv(10, 0, 1000, 300) })), ptF = ptE.effs(S.ptState(ptE.P), 0);
+assert.ok(near(ptF.E, 5 * (11 / 5) ** .1) && near(ptF.T, 2 * 2 ** .25) && near(ptE.incL(S.ptState(ptE.P), 0), Math.log10(10 ** (Math.log10(2) ** ptF.T) - 1), 1e-12));
+// refine nodes 139 (×2) and 149 (×100) on the Alpha generator base; Tier 1: Alpha generator ×(Beta + 1)^0.2 and Beta generator × Tier
+assert.ok(near(ptInc({ rank: '1', alphaProduction: ptLv(1) }, 0, { 138: { level: 1 }, 148: { level: 1 } }), -2 + Math.log10(200), 1e-12));
+assert.ok(near(ptInc({ rank: '1', tier: '1', beta: '1e10', alphaProduction: ptLv(1) }), -2 + .2 * Math.log10(1e10 + 1), 1e-9));
+// prestige bonus: Alpha 1e21 prestiged → (1 + 0.5·log10(10))^4.5 on the Beta generator; Delta below 1e50 makes no epsilon
+assert.ok(S.ptPBL(0, -Infinity) === 0 && near(S.ptPBL(0, 21), 4.5 * Math.log10(1.5)) && S.ptPBL(3, 50) === -Infinity && near(S.ptPBL(3, 100), .25 * Math.log10(2), 1e-9));
+assert.ok(near(ptInc({ tier: '1', betaProduction: ptLv(1), alphaPrestiged: '1e21' }, 1), -2 + 4.5 * Math.log10(1.5), 1e-12));
+// prices: first generator levels free (Beta needs Tier 1), Alpha generator 1.5^(L − 1), tetrator formula, scalings above level 500 / 60
+const g0 = { tier: 0, tetr: 0, pent: 0 };
+assert.ok(S.ptCostL(0, 0, 0, g0) === -Infinity && S.ptCostL(0, 0, 1, g0) === 0 && near(S.ptCostL(0, 0, 3, g0), 2 * Math.log10(1.5)) && S.ptCostL(1, 0, 0, g0) === 0 && S.ptCostL(1, 0, 0, { ...g0, tier: 1 }) === -Infinity);
+assert.ok(S.ptCostL(2, 1, 0, g0) === 1 && near(S.ptCostL(2, 1, 3, g0), 1 + 3 * Math.log10(5)) && S.ptCostL(0, 3, 0, g0) === 25 && near(S.ptCostL(0, 3, 3, g0), 25 + 8 * (1.13 ** 3 - 1) + 4 * 3));
+assert.ok(near(S.ptCostL(1, 0, 600, g0), 600 * Math.log10(1.5) * 2) && near(S.ptCostL(1, 2, 70, g0), (3 + 70 * Math.log10(20)) * 1.6));
+// Rank requirements (log10 Alpha), relic 73 roots them; Tier/Tetr/Pent requirements with refine nodes 152 and 183 (−1 each) and 160 (÷1.2, rounded up)
+assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(n => S.rankReqL(n)), [-Infinity, 0, 1, Math.log10(50), Math.log10(160), Math.log10(500), 3]);
+assert.ok(near(S.rankReqL(10), 3 + 4 ** 1.9 * Math.log10(2) - Math.log10(2)) && near(S.rankReqL(15), 3 + 9 ** 1.9 * Math.log10(2) - 1) && near(S.rankReqL(10, 2), S.rankReqL(10) / 2));
+const ptK0 = S.ptCore(ptP({})), ptK1 = S.ptCore(ptP({}, { 151: { level: 1 }, 182: { level: 1 }, 159: { level: 10 } }));
+assert.ok(ptK0.tierReq(0) === 10 && ptK0.tetrReq(1) === 8 && ptK0.pentReq(2) === 5 + Math.floor(2 * 1.7) && ptK1.tierReq(0) === Math.ceil(8 / 1.2) && ptK1.tetrReq(0) === 4);
+// ETP and spark prices
+assert.ok(S.etpPrice(0, 0) === 1000 && S.etpPrice(17, 0) === 9500 && S.etpPrice(18, 0) === 1e4 && S.etpPrice(19, 0) === 10100 && S.etpPrice(3, 900) === 1600 && S.etpPrice(0, 500) === 1000 && S.sumETP(0, 2, 1, 0) === 2500);
+assert.ok(S.sparkCost(0) === 1000 && S.sparkCost(90) === 1e4 && S.sparkCost(91) === 10010 && S.sparkCost(9091) === 1e5 && S.spawnedSC(5e4) === 5e4 && S.spawnedSC(2e5) < 2e5);
+// sparks from the save: effects as stored, used on the other tabs only when equipped
+const ptSp = ptP({ rank: '8', equippedSparks: { 0: { type: 'Orange', rarity: 'CPlus', baseMastery: '100', effect: '1.5', epsilonEffect: '2' } }, sparkInventory: { 0: { type: 'Yellow', rarity: 'S', effect: '3' } } });
+assert.ok(ptSp.particles.eq[0].rarity === 4 && ptSp.particles.inv[0].rarity === 9 && near(S.ptMods(ptSp).atkExp, 1.4 * 1.5) && S.ptMods(ptSp).goldPow === 1);
+// hooks: grades 0 and no sparks leave attacks unchanged; Rank 8 raises the attack exponent, Tetr 2 gold ^1.02, Rank 14 / Tetr 1 luck, Tier 3 refine points
+assert.deepEqual(S.simulateAttacks({ ...pAt, particles: pt0.particles }, { marks: [600] }).marks[0], ga);
+const gP = S.simulateAttacks({ ...pAt, particles: ptP({ rank: '8', tetr: '2' }).particles }, { marks: [600] }).marks[0];
+assert.ok(gP.goldL > ga.goldL && near(S.ptMods(ptP({ tetr: '2' })).goldPow, 1.02));
+assert.ok(near(S.ptMods(ptP({ rank: '14', tetr: '1' })).luckPow, 1.14 * 1.1) && near(S.ptMods(ptP({ rank: '10', tier: '3' })).rfpPow, 1.04) && near(S.ptMods(ptP({ rank: '20', tier: '1' })).goldenMul, 420));
+assert.ok(near(S.goldGain(3000, 1, 0, 1.5), (100 * S.goldGain(3000, 1)) ** 1.5 / 100) && S.goldGain(3000, 1, 0, 1) === S.goldGain(3000, 1));
+// Singularity reads the grades from Particles: Rank 30 removes the 1.6e256 atom penalty
+assert.ok(S.singCore(sgP({ singularity: '12', singMult: '1e30' }, {}, { particles: { rank: '30' } })).pens.find(q => near(q.th, Math.log10(1.6) + 256)).on === false);
+// simulation: a constant 0.01 per second gives 1 Alpha in 100 s; prestige resets the particle and lower ones unless automatic
+const ptS = S.simulateParticles(ptP({ rank: '1', alphaProduction: ptLv(1) }), { marks: [100] }).marks[0];
+assert.ok(near(ptS.amtL[0], 0, 1e-9) && ptS.rank === 1);
+const ptK2 = S.ptCore(ptP({ alpha: '1e25', beta: '1e60', betaProduction: ptLv(5, 3) })), st2 = S.ptState(ptK2.P);
+assert.ok(ptK2.prestige(st2, 1) && st2.amtL[0] === -Infinity && st2.amtL[1] === -Infinity && st2.lv[1].join() === '1,0,0,0' && near(st2.presL[1], 60));
+const ptK3 = S.ptCore(ptP({ alpha: '1e25' }, { 169: { level: 1 } })), st3 = S.ptState(ptK3.P);
+assert.ok(ptK3.auto[0] && ptK3.prestige(st3, 0) && near(st3.amtL[0], 25) && near(st3.presL[0], 25));
+// grade-ups: Rank resets Alpha (not with refine node 153), Tier resets Rank, Alpha and Beta
+const st4 = S.ptState(ptK2.P); st4.rank = 3; st4.amtL[0] = 3; ptK2.gradeOne(st4, 0);
+assert.ok(st4.rank === 4 && st4.amtL[0] === -Infinity);
+const st5 = S.ptState(ptK2.P); st5.rank = 10; st5.amtL[2] = 5; ptK2.gradeOne(st5, 1);
+assert.ok(st5.tier === 1 && st5.rank === 0 && st5.amtL[1] === -Infinity && st5.amtL[2] === 5);
+// advisor: free first generator levels are named apart; a fresh save Ranks up first; with 5 Alpha buy 4 more generator levels (1 + 1.5 + 2.25); Rank 2 (1 Alpha) in 100 s at 0.01/s (steps are 3 % of the time since the last reset)
+const ptA = S.planParticles(ptP({ rank: '1' }), { len: 3600 }), ptA0 = S.planParticles(ptP({}), { len: 3600 }), ptA5 = S.planParticles(ptP({ rank: '1', alpha: '5' }), { len: 3600 });
+assert.ok(ptA.best === null && ptA.freeGen.join() === '0' && ptA0.best.kind === 'grade' && ptA0.best.g === 0 && ptA0.best.gain > 0);
+assert.ok(ptA5.best.kind === 'upg' && ptA5.best.t === 0 && ptA5.best.u === 0 && ptA5.best.n === 4 && near(ptA5.best.costL, Math.log10(1 + 1.5 + 2.25)));
+const ptR = S.particlesReport(ptP({ rank: '1', alphaProduction: ptLv(1) }), { len: 600 });
+assert.ok(ptR.times[0].time >= 100 && ptR.times[0].time < 104 && ptR.times[1].time > ptR.times[0].time && ptR.sim.marks.length === 2 && ptR.sim.marks[1].rank >= 2 && ptR.prestige.list.every(o => o.payoff === undefined));
+assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain));
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity and Particles checks.');

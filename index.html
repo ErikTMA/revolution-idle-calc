@@ -29,6 +29,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-tarot" aria-controls="panel-tarot">Tarot</button>
 <button type="button" role="tab" id="tab-plague" aria-controls="panel-plague">Plague</button>
 <button type="button" role="tab" id="tab-sing" aria-controls="panel-sing">Singularity</button>
+<button type="button" role="tab" id="tab-pt" aria-controls="panel-pt">Particles</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -321,7 +322,40 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p id="sgZodInfo"></p>
 <div class="scroll"><table class="num"><thead><tr><th>Zodiac in a house</th><th>Rarity</th><th>Level</th><th>Score</th><th>Stats</th></tr></thead><tbody id="sgZodB"></tbody></table></div>
 <div class="scroll"><table class="num"><thead><tr><th>Stat</th><th>Total from houses</th><th>Used on other tabs</th></tr></thead><tbody id="sgZStatB"></tbody></table></div>
-<p><small>Singularity follows the game code for the unlock (refine node 121), atom growth (mult ^0.02 or ^1.02, the atom gain effect, relic 69, all 22 penalties with refine nodes 126, 127, 128, 156, 157, Rank 30 and tree nodes 3.1, 3.2 and 6.2, and the King and Moon challenge penalties while those run), its exact piecewise integration, local speed (Tarot local speed bonus ^0.06, refine node 136 and the Rank bonus, × game speed), the count requirement, the gain formula around the factor product (mult nerf 0.5, tree node 6.1), passive gain with refine node 151, what a Singularity resets, the tree (costs with refine node 169 and relic 71, level steps with refine nodes 163, 167 and 172, effects with Rank, Tetr and Pent), Singular zodiac scores, stats and level, and the buffs. Used on the other tabs once you have Singularized: attack gold ^ and the attack exponent, refine points ^ (tree node 4.1, max atoms), golden resources (effects, tree node 4.2, zodiacs, and the ^0.25 ÷100 penalty until progression milestone 5), element factors (^0.001 until progression milestone 2, factor 1 exponent ×3, factor 3 zodiacs, the last node ÷1e300), PlP per PlG, Plague stat effects and rewards, the crafted reticulum spread power, and zodiac luck. Not modelled: the Singularity mult factors and the effect and milestone formulas (not decompiled: the gain comes from your input; effect values, unlocks and milestone requirements are wiki values), Singular zodiac rarity chances, the effects on sacrifice dust, Black gems, VE and Particles, the epsilon tree and spark effects on penalties, Tarot challenge records, and shop boosts (×1). Nothing here is checked against a save with Singularity yet.</small></p>
+<p><small>Singularity follows the game code for the unlock (refine node 121), atom growth (mult ^0.02 or ^1.02, the atom gain effect, relic 69, all 22 penalties with refine nodes 126, 127, 128, 156, 157, Rank 30, the Blue spark and tree nodes 3.1, 3.2 and 6.2, and the King and Moon challenge penalties while those run), its exact piecewise integration, local speed (Tarot local speed bonus ^0.06, refine node 136 and the Rank bonus, × game speed), the count requirement, the gain formula around the factor product (mult nerf 0.5, tree node 6.1), passive gain with refine node 151, what a Singularity resets, the tree (costs with refine node 169 and relic 71, level steps with refine nodes 163, 167 and 172, effects with Rank, Tetr and Pent), Singular zodiac scores, stats and level, and the buffs. Used on the other tabs once you have Singularized: attack gold ^ and the attack exponent, refine points ^ (tree node 4.1, max atoms), golden resources (effects, tree node 4.2, zodiacs, and the ^0.25 ÷100 penalty until progression milestone 5), element factors (^0.001 until progression milestone 2, factor 1 exponent ×3, factor 3 zodiacs, the last node ÷1e300), PlP per PlG, Plague stat effects and rewards, the crafted reticulum spread power, and zodiac luck. Not modelled: the Singularity mult factors and the effect and milestone formulas (not decompiled: the gain comes from your input; effect values, unlocks and milestone requirements are wiki values), Singular zodiac rarity chances, the effects on sacrifice dust, Black gems, VE and spark mastery, epsilon tree node A2 on the 1e25000 penalty (×1 unless the save stores its effect), Tarot challenge records, and shop boosts (×1). Nothing here is checked against a save with Singularity yet.</small></p>
+</section>
+</div>
+<div role="tabpanel" id="panel-pt" aria-labelledby="tab-pt" hidden>
+<section aria-labelledby="ptTitle">
+<div class="row spread"><h2 id="ptTitle">Particles</h2><span id="ptStatus" class="status"></span></div>
+<p id="ptInfo">Import your save on the Save tab first.</p>
+<div id="ptNow"></div>
+<div class="scroll"><table class="num"><thead><tr><th>Particle</th><th>Amount</th><th>Per second</th><th>Generator</th><th>Multiplier</th><th>Empowerer</th><th>Tetrator</th><th>Prestiged</th><th>Prestige bonus</th></tr></thead><tbody id="ptProdB"></tbody></table></div>
+<p>Each particle makes 10^(log₁₀((generator × multiplier)^empowerer + 1)^tetrator) − 1 per second of Particles time. Alpha needs Rank 1 or more (Rank 0 to 1 is free); Beta, Gamma and Delta take their generator base from the prestige bonus of the particle before them. Every upgrade is paid in its own particle.</p>
+<h3>Upgrades</h3>
+<div class="scroll"><table class="num"><thead><tr><th>Upgrade</th><th>Level</th><th>Effect</th><th>Next level costs</th><th>Status</th></tr></thead><tbody id="ptUpgB"></tbody></table></div>
+<h3>Plan</h3>
+<p>The plan tries every upgrade you can afford (as many levels as you can pay), each grade-up that is ready and each prestige you can do, then lets your particles produce for the chosen time without buying anything else. The best option raises the sum of log₁₀(1 + amount) of Alpha to Delta the most, so a 10× gain counts the same for every particle. The projection and the grade times buy upgrades as soon as they are affordable (cheapest level first).</p>
+<div class="form"><label>Grade-ups in the projection<select id="ptGrades"><option value="-1">none</option><option value="0" selected>Rank</option><option value="1">Rank and Tier</option><option value="3">all four</option></select></label>
+<label>Look ahead<select id="ptLen"><option value="600">10 minutes</option><option value="3600" selected>1 hour</option><option value="21600">6 hours</option><option value="86400">1 day</option></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="ptRun">Plan my Particles</button></div>
+<div id="ptOut" role="status"></div>
+<div class="scroll"><table class="num"><thead><tr><th>After</th><th>Alpha</th><th>Beta</th><th>Gamma</th><th>Delta</th><th>Epsilon</th><th>Rank</th><th>Tier</th><th>Tetr</th><th>Pent</th></tr></thead><tbody id="ptSimB"></tbody></table></div>
+<div class="scroll"><table class="num"><thead><tr><th>Option</th><th>Cost</th><th>Change after the look-ahead (dex, all particles)</th></tr></thead><tbody id="ptPlanB"></tbody></table></div>
+<h3>Rank, Tier, Tetr and Pent</h3>
+<p id="ptGradeInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Grade</th><th>Now</th><th>Next one needs</th><th>Time to it</th><th>Next milestone</th></tr></thead><tbody id="ptGradeB"></tbody></table></div>
+<h3>Prestige</h3>
+<p>A prestige adds the particle to its prestiged total and resets that particle and every particle below it (amounts to 0, generators to level 1, other upgrades to 0), unless the refine node for it is bought. Prestiged totals are never reset, so the bonus is permanent; it grows with the logarithm of the total, so a prestige counts most once the particle is well above its last total. "Pays off" is when a run that prestiges now, buying upgrades as they become affordable, catches up with one that does not (all particles, as in the plan).</p>
+<div class="scroll"><table class="num"><thead><tr><th>Particle</th><th>Amount</th><th>Needs</th><th>Prestiged</th><th>Bonus now</th><th>Bonus after a prestige now</th><th>Pays off</th></tr></thead><tbody id="ptPresB"></tbody></table></div>
+<h3>Milestones</h3>
+<div class="scroll"><table><thead><tr><th>Milestone</th><th>Needs</th><th>Reward</th><th>Status</th></tr></thead><tbody id="ptMileB"></tbody></table></div>
+<h3>Epsilon, epsilon tree and sparks</h3>
+<p id="ptEpsInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Node</th><th>Level</th><th>Open</th><th>Does</th><th>Effect</th></tr></thead><tbody id="ptEtB"></tbody></table></div>
+<p id="ptSparkInfo"></p>
+<div class="scroll"><table class="num"><thead><tr><th>Spark</th><th>Rarity</th><th>Base mastery</th><th>Effect (save)</th><th>Epsilon effect (save)</th><th>Where</th><th>Mastery if destroyed</th></tr></thead><tbody id="ptSparkB"></tbody></table></div>
+<p><small>Particles follow the game code for the unlock (refine node 137), production of Alpha to Delta with every upgrade base term (Rank, Tier, Tetr and Pent milestones, refine nodes 139-150, 155, 161, 171 and 173, relic 72, Singularity milestones 11 and atoms milestone 10, the reticulum level at Rank 80, the softcaps of empowerers and tetrators), upgrade prices with all level scalings, free first generator levels, upgrades that cost nothing (refine nodes 158, 164, 165, 191), prestige requirements, resets and bonuses (refine node 187, relic 74), automatic prestiges every frame (refine nodes 170, 176, 179, 193), Rank, Tier, Tetr and Pent requirements (refine nodes 152, 153, 159, 160, 183, relic 73) and what they reset, bulk Rank and Tier with achievements 700 and 710, epsilon generation and capacity (refine nodes 186 and 192), ETP prices with the spark count reduction, spark costs, spark slots and mastery gain (refine nodes 178, 184, 196, relic 75, Rank 150, Singularity milestone 12). Local speed is game speed, × the Singularity local speed bonus ^0.1 with refine node 166. Used on the other tabs: the attack exponent (Rank 8 and 50, Orange spark, refine node 188 with a hard cap at ×10), attack gold ^ (refine node 144, Tetr 2, Yellow spark), refine points ^ (Tier 3, Pent 25, Black spark, refine node 138), golden resources (Rank 20 ×, Pent 1 ^), relics 60, 70, 71 and 73, zodiac luck (Rank 14, Tetr 1, Green spark, and relic 70 itself), Plague rewards ^ (Purple spark), Singularity local speed (White spark), the 1e10000 atom penalty (Blue spark) and the Singularity tree. Not modelled: spark effects and epsilon effects are read from your equipped sparks in the save (their formulas, Spark.GetEffects, are not decompiled); epsilon tree node costs, efficiency and effects (not decompiled, so every node counts as ×1 unless the save stores an effect); spark rarity chances (spark luck); the Sun challenge and card on spark mastery; Singularity mult factors from grades and sparks; sacrifice dust; shop boosts and the spark inventory size (×1, not known); refine node 200 (not known). Refine node effects are the wiki's texts. Nothing here is checked against a save with Particles yet.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -574,6 +608,7 @@ function render() {
  if (typeof renderTarot === 'function') renderTarot();
  if (typeof renderPlague === 'function') renderPlague();
  if (typeof renderSing === 'function') renderSing();
+ if (typeof renderPt === 'function') renderPt();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -1667,6 +1702,102 @@ el('sgRun').onclick = () => withBusy(async () => {
  (data[key] ||= emptyCase()).sing = r;
  persist();
 });
+const ptKey = () => 'pt/' + imported.at + '/' + el('ptGrades').value + '/' + el('ptLen').value;
+const ptNum = v => format(Number(v.toPrecision(4)));
+const ptNames = RISim.PT_NAMES, gradeKeys = ['rank', 'tier', 'tetr', 'pent'];
+function renderPt() {
+ const on = !!imported && !!imported.profile?.particles;
+ el('ptRun').disabled = !on || simBusy;
+ const ids = ['ptNow', 'ptOut', 'ptProdB', 'ptUpgB', 'ptSimB', 'ptPlanB', 'ptGradeB', 'ptPresB', 'ptMileB', 'ptEtB', 'ptSparkB'];
+ if (!on) { setText('ptInfo', imported ? 'This save was imported before Particles support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('ptStatus', '');
+  for (const id of ['ptGradeInfo', 'ptEpsInfo', 'ptSparkInfo']) setText(id, ''); for (const id of ids) el(id).replaceChildren(); return; }
+ const p = imported.profile, k = RISim.ptCore(p), P = k.P, s = RISim.ptState(P), lsL = k.lsL, RN = k.RN;
+ setText('ptStatus', k.unlocked ? 'Unlocked' : 'Locked');
+ setText('ptInfo', k.unlocked ? 'Your Particles from the save.' : 'Particles unlock with refine node 137. It is not unlocked in this save yet, so everything below starts from zero. You can still preview it.');
+ const inc = [0, 1, 2, 3].map(t => k.incL(s, t)), eL = k.epsL(s), rq = k.req(0, s);
+ const names = (arr, nodes) => arr.map((x, t) => x ? ptNames[t] + ' (refine node ' + (nodes[t] + 1) + ')' : '').filter(Boolean).join(', ');
+ const lines = [
+  'Rank ' + format(P.rank) + ' · Tier ' + format(P.tier) + ' · Tetr ' + format(P.tetr) + ' · Pent ' + format(P.pent) + '. Particles local speed ×' + numText(lsL) + ' (game speed' + (RN(165) ? ', × Singularity local speed bonus ^0.1' : '') + ').',
+  P.rank < 1 ? 'At Rank 0 the Alpha generator makes nothing: Rank up now (Rank 1 needs no Alpha), then buy the first Alpha generator level (free).' :
+   'Next Rank needs ' + numText(rq) + ' Alpha (you have ' + numText(s.amtL[0]) + (s.amtL[0] >= rq ? ', ready' : '') + ').' + (inc[0] > -Infinity && s.amtL[0] < rq ? ' At the current rate: ' + timeText(Math.max(0, 10 ** (rq - inc[0] - lsL) - 10 ** (s.amtL[0] - inc[0] - lsL))) + ' without buying anything.' : ''),
+  k.epsOpen ? 'Epsilon: ' + numText(P.amtL[4]) + ' of ' + numText(P.capL) + ' capacity, +' + numText(eL + lsL) + ' per second (Delta prestige bonus × equipped sparks\' epsilon effects' + (RN(191) ? ' × refine node 192' : '') + ')' +
+   (P.amtL[4] < P.capL && eL > -Infinity ? ', full in ' + timeText(Math.max(0, 10 ** P.capL - 10 ** P.amtL[4]) / 10 ** (eL + lsL)) : P.amtL[4] >= P.capL ? ', full: raise the capacity' : '') + '.' :
+   'Epsilon opens with refine node 137 and more than 1e50 Delta prestiged (you have ' + numText(P.presL[3]) + ').',
+  k.auto.some(Boolean) ? 'Prestiged every frame without a reset: ' + names(k.auto, [169, 175, 178, 192]) + '.' : '',
+  k.free.some(Boolean) ? 'Upgrades that cost nothing: ' + names(k.free, [157, 163, 164, 190]) + '.' : ''
+ ].filter(Boolean);
+ el('ptNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ // production
+ const pb = t => t < 3 ? RISim.ptPBL(t, P.presL[t]) : RISim.ptPBL(3, P.presL[3]);
+ tRows('ptProdB', [0, 1, 2, 3].map(t => { const f = k.effs(s, t);
+  return { v: [ptNames[t], numText(s.amtL[t]), inc[t] > -Infinity ? numText(inc[t] + lsL) : 'nothing', numText(f.gL), '×' + numText(f.mL), '^' + ptNum(f.E), '^' + ptNum(f.T) + ' (on the logarithm)', numText(P.presL[t]),
+   t < 3 ? '×' + numText(pb(t)) + ' on the ' + ptNames[t + 1] + ' generator' : numText(pb(3)) + ' epsilon base'] }; }).concat([{ v: ['Epsilon', numText(P.amtL[4]), eL > -Infinity ? numText(eL + lsL) : 'nothing', '—', '—', '—', '—', '—', '—'] }]));
+ // upgrades
+ const up = [];
+ for (let t = 0; t < 4; t++) for (let u = 0; u < 4; u++) { const f = k.effs(s, t), lv = s.lv[t][u], c = k.costL(s, t, u);
+  up.push({ v: [ptNames[t] + ' ' + RISim.PT_UPG[u].toLowerCase(), format(lv), u === 0 ? numText(f.gL) + ' per second' : u === 1 ? '×' + numText(f.mL) : '^' + ptNum(u === 2 ? f.E : f.T),
+   c === -Infinity ? 'free' : numText(c) + ' ' + ptNames[t], c <= s.amtL[t] ? 'Affordable' + (k.free[t] ? ' (costs nothing)' : '') : 'Needs ' + numText(c)] }); }
+ tRows('ptUpgB', up);
+ // worker result
+ const r0 = data[ptKey()]?.pt, nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ // stored results have null where a log10 value was -Infinity
+ const ni = v => v ?? -Infinity, r = r0 && { ...r0, sim: { ...r0.sim, marks: r0.sim.marks.map(m => ({ ...m, amtL: m.amtL.map(ni) })) }, plan: { ...r0.plan, best: r0.plan.best && { ...r0.plan.best, costL: ni(r0.plan.best.costL) },
+  options: r0.plan.options.map(o => ({ ...o, costL: ni(o.costL) })) } };
+ const optName = o => o.kind === 'upg' ? 'Buy ' + format(o.n) + ' ' + ptNames[o.t] + ' ' + RISim.PT_UPG[o.u].toLowerCase() + ' level' + (o.n > 1 ? 's' : '') : o.kind === 'grade' ? RISim.PT_GRADES[o.g] + ' up' : 'Prestige ' + ptNames[o.t];
+ if (simBusy) {} else if (!r) line('Press "Plan my Particles" for the projection, the next purchase, grade times and prestige timing.');
+ else {
+  const b = r.plan.best;
+  if (r.plan.freeGen.length) line('First take the free first level of the ' + r.plan.freeGen.map(t => ptNames[t]).join(', ') + ' generator' + (r.plan.freeGen.length > 1 ? 's' : '') + ' (the plan assumes you do).');
+  line(b ? 'Do next: ' + optName(b) + (b.kind === 'upg' ? ' for ' + (b.costL === -Infinity ? 'nothing' : numText(b.costL) + ' ' + ptNames[b.t]) : '') + '. After ' + timeText(r.len) + ' your particles are ' + ptNum(b.gain) + ' dex ahead (sum over Alpha to Delta) of doing nothing.' :
+   'Nothing you can do now beats waiting ' + timeText(r.len) + ': every affordable option leaves your particles behind after that time. Let them grow and plan again.', 'best');
+  const last = r.sim.marks[r.sim.marks.length - 1];
+  if (last) line('Projection (buying upgrades as they become affordable' + (r.grades >= 0 ? ', taking ' + ['Rank', 'Rank and Tier', '', 'every grade'][r.grades] + ' when ready' : '') + '): after ' + timeText(last.time) + ' Rank ' + format(last.rank) + ', Tier ' + format(last.tier) +
+   ', Alpha ' + numText(last.amtL[0]) + '.' + (r.sim.capped ? ' The projection stopped early (step limit).' : ''));
+ }
+ el('ptOut').replaceChildren(...nodes);
+ tRows('ptSimB', r ? r.sim.marks.map(m => ({ v: [timeText(m.time), ...m.amtL.map(numText), format(m.rank), format(m.tier), format(m.tetr), format(m.pent)] })) : []);
+ tRows('ptPlanB', r ? r.plan.options.map((o, i) => ({ cls: r.plan.best && i === 0 && o.gain > 0 ? 'active' : '', v: [optName(o), o.kind === 'upg' ? (o.costL === -Infinity ? 'free' : numText(o.costL) + ' ' + ptNames[o.t]) : '—', (o.gain >= 0 ? '+' : '') + ptNum(o.gain)] })) : []);
+ // grades
+ setText('ptGradeInfo', 'Rank needs Alpha, Tier needs Rank, Tetr needs Tier and Pent needs Tetr. Rank up resets Alpha' + (RN(152) ? ' (not with refine node 153)' : '') + '; Tier up resets Rank, Alpha and Beta' + (RN(158) ? ' (not with refine node 159)' : '') +
+  '; Tetr resets Rank, Tier and Alpha to Gamma; Pent resets Rank, Tier, Tetr and every particle. Prestiged totals, epsilon, ETP and sparks are never reset. Times buy upgrades as they become affordable and take the lower grades as soon as they are ready' + (r ? '' : ' (plan to see them)') + '.');
+ tRows('ptGradeB', [0, 1, 2, 3].map(g => { const cur = P[gradeKeys[g]], need = k.req(g, s), tm = r && r.times[g], ms = RISim.PT_MS[g], j = ms.findIndex(q => q > cur);
+  const what = ['Alpha', 'Rank', 'Tier', 'Tetr'][g];
+  return { v: [RISim.PT_GRADES[g], format(cur), (g === 0 ? numText(need) : format(need)) + ' ' + what + (k.ready(g, s) ? ' (ready)' : ''), !tm ? '—' : tm.time === 0 ? 'now' : tm.time === null ? 'not within 30 days' : timeText(tm.time),
+   j < 0 ? 'all reached' : RISim.PT_GRADES[g] + ' ' + format(ms[j]) + ': ' + RISim.PT_MS_INFO[g][j]] }; }));
+ // prestige
+ tRows('ptPresB', [0, 1, 2, 3].map(t => { const x = r && r.prestige.list[t], a = RISim.ptPBL(t, P.presL[t]), lAdd = (u, w) => u > w ? u + Math.log10(1 + 10 ** (w - u)) : w + Math.log10(1 + 10 ** (u - w));
+  const after = RISim.ptPBL(t, lAdd(P.presL[t], s.amtL[t])), unit = t < 3 ? '×' : '';
+  return { v: [ptNames[t], numText(s.amtL[t]), numText(RISim.PT_PREQ[t]), numText(P.presL[t]), unit + numText(a), s.amtL[t] >= RISim.PT_PREQ[t] ? unit + numText(after) : '—',
+   k.auto[t] ? 'automatic every frame' : s.amtL[t] < RISim.PT_PREQ[t] ? 'not possible yet' : !x ? 'plan to see' : x.payoff === null ? 'not within 1 day' : x.payoff <= 60 ? 'at once' : 'after ' + timeText(x.payoff)] }; }));
+ // milestones
+ const mr = [];
+ RISim.PT_MS.forEach((ms, g) => { const cur = P[gradeKeys[g]], j0 = ms.findIndex(q => q > cur); ms.forEach((q, i) => mr.push({ cls: i === j0 ? 'active' : '', v: [RISim.PT_GRADES[g] + ' ' + format(q), RISim.PT_GRADES[g] + ' ' + format(q), RISim.PT_MS_INFO[g][i], cur >= q ? 'Reached' : format(q - cur) + ' to go'] })); });
+ tRows('ptMileB', mr);
+ // epsilon and tree
+ const Q = k.Q, t0 = P.totalEtp, cap = 10 ** P.capL, eps = 10 ** P.amtL[4], gain = 10 * Math.max(eps, cap) ** .5 * (RN(185) ? 2 : 1);
+ setText('ptEpsInfo', (k.treeOpen ? 'The epsilon tree is open.' : 'The epsilon tree opens with more than 1e50 Delta prestiged and achievement 733.') + ' ETP: ' + format(P.etp) + ' to spend, ' + format(t0) + ' bought. The next ETP costs ' +
+  format(RISim.etpPrice(t0, Q)) + ' epsilon, the next 10 cost ' + format(RISim.sumETP(t0, 10, 1, Q)) + (Q > 0 ? ' (spark count reduction ' + format(Q) + ', from ' + format(P.spawnedTotal) + ' sparks with refine node 182, softcapped)' : '') +
+  '. Prices start at 1,000 and rise by 500 up to 9,500, then by 100, between 1,000 and 100,000. Capacity: raising it needs a full capacity, sets epsilon to 0 and adds 10 × √epsilon' + (RN(185) ? ' × 2 (refine node 186)' : '') + ' (+' + format(Math.round(gain)) + ' at your capacity now). Refund when you sell node levels: half the ETP price at their position × the node cost, in epsilon. Node costs are the wiki\'s (A 1, B 2, C 4, D 7, E 10 ETP per level); node efficiency and effects are not decompiled, so every node counts as ×1 here.');
+ tRows('ptEtB', P.et.map((n, i) => ({ v: [RISim.ET_NAME(i) + ' (' + RISim.ET_COST(i) + ' ETP)', format(n.level), n.unlocked ? 'yes' : 'no', i >= 15 ? RISim.ET_INFO[i - 15] : 'boosts the efficiency of ' + RISim.ET_NAME(2 * i + 1) + ' and ' + RISim.ET_NAME(2 * i + 2),
+  Number.isFinite(n.effect) ? ptNum(n.effect) + ' (save)' : 'not known (×1)'] })));
+ // sparks
+ const mg = k.masteryGainL(s), cost = RISim.sparkCost(P.spawned);
+ setText('ptSparkInfo', 'Spark mastery ' + numText(P.masteryL) + '; each spawn adds ' + numText(mg) + ' mastery (Pink spark' + (RN(177) ? ', refine node 178' : '') + (RN(183) ? ', refine node 184' : '') + (RN(195) ? ', refine node 196' : '') +
+  (P.rank >= 150 ? ', Rank 150' : '') + ', relic 75, Singularity milestone 12). Next spark costs ' + format(cost) + ' epsilon (' + format(P.spawned) + ' spawned). A new spark has a random type (1 in 10 each) and base mastery = your mastery × its epsilon tree node; its rarity depends on spark luck, which is not decompiled. Equipped: ' +
+  P.eq.length + ' of ' + k.slots + ' slots, at most one per type. ' + (RN(184) ? 'Destroying a spark gives mastery (refine node 185).' : 'Destroying a spark gives mastery only with refine node 185.') + ' Effects are the values stored in your save: equipped ones are used on the other tabs (' +
+  RISim.SPARK_TYPES.map((n, i) => n + ': ' + RISim.SPARK_USE[i]).join('; ') + ').');
+ const sp = [...P.eq.map(x => ({ ...x, where: 'equipped' })), ...P.inv.map(x => ({ ...x, where: 'inventory' + (x.locked ? ', locked' : '') }))];
+ tRows('ptSparkB', sp.map(x => ({ cls: x.where === 'equipped' ? 'active' : '', v: [RISim.SPARK_TYPES[x.type], RISim.SPARK_RAR[x.rarity] || String(x.rarity), numText(x.masteryL), Number.isFinite(x.effect) ? ptNum(x.effect) : 'not stored',
+  Number.isFinite(x.epsL) ? numText(x.epsL) : 'not stored', x.where, x.where === 'equipped' || !RN(184) ? '—' : numText(k.deleteL(x))] })));
+}
+for (const id of ['ptGrades', 'ptLen']) el(id).addEventListener('input', () => render());
+el('ptRun').onclick = () => withBusy(async () => {
+ const key = ptKey();
+ const r = await runJob({ kind: 'particles', profile: imported.profile, opts: { grades: Number(el('ptGrades').value), len: Number(el('ptLen').value) } },
+  q => setText('ptOut', (q.stage === 'plan' ? 'Simulating options · ' : q.stage === 'prestige' ? 'Timing prestiges · ' : 'Timing grades · ') + q.done + ' of ' + q.total));
+ (data[key] ||= emptyCase()).pt = r;
+ persist();
+});
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -1807,7 +1938,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1828,7 +1959,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {
