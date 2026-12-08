@@ -23,12 +23,12 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 </nav>
 <nav class="tabs sub" id="subtabs" role="tablist" aria-label="Sections">
 <button type="button" role="tab" id="tab-next" aria-controls="panel-next">Next step</button>
+<button type="button" role="tab" id="tab-ip" aria-controls="panel-ip">IP spending</button>
 <button type="button" role="tab" id="tab-challenges" aria-controls="panel-challenges">Challenges</button>
 <button type="button" role="tab" id="tab-supernova" aria-controls="panel-supernova">Supernova</button>
 <button type="button" role="tab" id="tab-farm" aria-controls="panel-farm">EP farming</button>
 <button type="button" role="tab" id="tab-animals" aria-controls="panel-animals">Animals</button>
 <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
-<button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
 <button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
 <button type="button" role="tab" id="tab-unity" aria-controls="panel-unity">Unity</button>
 <button type="button" role="tab" id="tab-atk" aria-controls="panel-atk">Attacks</button>
@@ -48,6 +48,15 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p id="nextInfo">Import your save on the Save tab first.</p>
 <div class="row"><button class="primary" type="button" id="findNext">Find my next step</button></div>
 <div id="nextOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-ip" aria-labelledby="tab-ip" hidden>
+<section aria-labelledby="ipTitle">
+<div class="row spread"><h2 id="ipTitle">Where to spend IP</h2><span id="ipStatus" class="status"></span></div>
+<p id="ipInfo">Import your save on the Save tab first.</p>
+<div class="row"><button class="primary" type="button" id="ipPlan">Plan IP purchases</button></div>
+<div id="ipOut" role="status"></div>
+<div class="scroll"><table class="num" id="ipTableWrap" hidden><thead><tr><th>Purchase</th><th>Cost (IP)</th><th>Result</th><th>Pays back in</th></tr></thead><tbody id="ipTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-challenges" aria-labelledby="tab-challenges" hidden>
@@ -99,6 +108,14 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 </div>
 <p>The base score multiplier includes the existing generator contribution. Enter its log before applying the common exponent. A value shown as 1e350 has log₁₀ 350. Leave fields blank if you cannot obtain them reliably.</p>
 </details>
+<section aria-labelledby="auto-ec-title">
+<div class="row spread"><h3 id="auto-ec-title">Automation settings for this goal</h3><span id="auto-ec-status" class="status"></span></div>
+<p id="auto-ec-info">Import your save on the Save tab first.</p>
+<div class="form"><label>Goal<select id="auto-ec-goal"></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="auto-ec-tune">Tune automation</button></div>
+<div id="auto-ec-out" role="status"></div>
+<div class="scroll"><table class="num" id="auto-ec-wrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="auto-ec-table"></tbody></table></div>
+</section>
 </div>
 <div role="tabpanel" id="panel-supernova" aria-labelledby="tab-supernova" hidden>
 <section aria-labelledby="snTitle">
@@ -106,6 +123,14 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p id="snInfo">Import your save to plan Supernovas.</p>
 <div class="row"><button class="primary" type="button" id="snPlan">Plan next Supernovas</button><button type="button" id="snCurrent">Next Supernova with my current build</button></div>
 <div id="snOut" role="status"></div>
+</section>
+<section aria-labelledby="auto-sn-title">
+<div class="row spread"><h3 id="auto-sn-title">Automation settings for this goal</h3><span id="auto-sn-status" class="status"></span></div>
+<p id="auto-sn-info">Import your save on the Save tab first.</p>
+<div class="form" hidden><label>Goal<select id="auto-sn-goal"></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="auto-sn-tune">Tune automation</button></div>
+<div id="auto-sn-out" role="status"></div>
+<div class="scroll"><table class="num" id="auto-sn-wrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="auto-sn-table"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-farm" aria-labelledby="tab-farm" hidden>
@@ -116,6 +141,14 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="farmBest">Find fastest EP build</button></div>
 <div id="farmOut" role="status"></div>
 <div class="scroll"><table class="num" id="farmTableWrap" hidden><thead><tr><th>Eternity length</th><th>EP per Eternity</th><th>EP per second</th><th>Your build, EP per second</th></tr></thead><tbody id="farmTable"></tbody></table></div>
+</section>
+<section aria-labelledby="auto-farm-title">
+<div class="row spread"><h3 id="auto-farm-title">Automation settings for this goal</h3><span id="auto-farm-status" class="status"></span></div>
+<p id="auto-farm-info">Import your save on the Save tab first.</p>
+<div class="form"><label>Goal<select id="auto-farm-goal"></select></label></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="auto-farm-tune">Tune automation</button></div>
+<div id="auto-farm-out" role="status"></div>
+<div class="scroll"><table class="num" id="auto-farm-wrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="auto-farm-table"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-animals" aria-labelledby="tab-animals" hidden>
@@ -143,16 +176,6 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div class="form" style="margin-top:12px"><label>EP income per second<input id="labEpRate" placeholder="e53.3" autocomplete="off"></label><label>EP to spend now<input id="labEp" placeholder="e53.16" autocomplete="off"></label></div>
 <p><small id="labEpHint"></small></p>
 <div class="scroll"><table class="num"><thead><tr><th>After</th><th>RP gained</th><th>Total RP</th><th>Base</th><th>Mult</th><th>Power</th><th>EP left</th></tr></thead><tbody id="labTable"></tbody></table></div>
-</section>
-</div>
-<div role="tabpanel" id="panel-auto" aria-labelledby="tab-auto" hidden>
-<section aria-labelledby="autoTitle">
-<div class="row spread"><h2 id="autoTitle">Automation settings</h2><span id="autoStatus" class="status"></span></div>
-<p id="autoInfo">Import your save on the Save tab first.</p>
-<div class="form"><label>Goal<select id="autoGoal"></select></label></div>
-<div class="row" style="margin-top:12px"><button class="primary" type="button" id="autoTune">Tune automation</button></div>
-<div id="autoOut" role="status"></div>
-<div class="scroll"><table class="num" id="autoTableWrap" hidden><thead><tr><th>Setting</th><th>Yours</th><th>Suggested</th></tr></thead><tbody id="autoTable"></tbody></table></div>
 </section>
 </div>
 <div role="tabpanel" id="panel-dil" aria-labelledby="tab-dil" hidden>
@@ -605,6 +628,7 @@ function render() {
  if (typeof renderAnimals === 'function') renderAnimals();
  if (typeof renderLab === 'function') renderLab();
  if (typeof renderAuto === 'function') renderAuto();
+ if (typeof renderIP === 'function') renderIP();
  if (typeof renderAP === 'function') renderAP();
  if (typeof renderSpeed === 'function') renderSpeed();
  if (typeof renderDil === 'function') renderDil();
@@ -1060,26 +1084,31 @@ const autoRows = [
  ['Auto-slowdown at laps per second', s => s.autoSlowdown ? format(s.slowdownAt) : 'off'],
  ['Auto-Infinity: IP gain ≥ current IP ×', s => format(s.infinityIPMult)]
 ];
-let autoSig = '';
-function renderAuto() {
- const on = !!imported;
- el('autoTune').disabled = !on || simBusy;
- if (!on) { setText('autoInfo', 'Import your save on the Save tab first.'); setText('autoStatus', ''); el('autoTableWrap').hidden = true; return; }
- setText('autoInfo', 'Searches the automation settings the simulator applies each frame (prestige, promotion, auto-slowdown and auto-Infinity), one setting at a time, keeping changes that help the goal, then re-optimizes RP. Circle buying and ascending stay as in your save. These settings act at the level of single frames, so treat large predicted changes as worth a quick test in game.');
- const opts = goalOptions(), sig = imported.at + '|' + opts.map(o => o.key).join(',');
- if (sig !== autoSig) {
-  const prev = el('autoGoal').value;
-  el('autoGoal').replaceChildren(...opts.map(o => new Option(o.label, o.key)));
-  el('autoGoal').value = opts.some(o => o.key === prev) ? prev : opts[0].key;
-  autoSig = sig;
+// one automation tuner per stage section: EC goals under Challenges, Supernova under Supernova, EP farming under EP farming
+const autoBlocks = { ec: k => k.startsWith('ec'), sn: k => k === 'sn', farm: k => k.startsWith('farm') };
+const autoSig = {};
+const autoKey = (g) => 'auto/' + imported.at + '/' + settings().rp + '/' + el('auto-' + g + '-goal').value;
+function renderAuto() { for (const g of Object.keys(autoBlocks)) renderAutoBlock(g); }
+function renderAutoBlock(g) {
+ const id = x => 'auto-' + g + '-' + x, on = !!imported;
+ el(id('tune')).disabled = !on || simBusy;
+ if (!on) { setText(id('info'), 'Import your save on the Save tab first.'); setText(id('status'), ''); el(id('wrap')).hidden = true; return; }
+ const opts = goalOptions().filter(o => autoBlocks[g](o.key)), sig = imported.at + '|' + opts.map(o => o.key).join(',');
+ if (!opts.length) { setText(id('info'), 'You have no open goal of this kind.'); el(id('tune')).disabled = true; el(id('wrap')).hidden = true; el(id('out')).replaceChildren(); return; }
+ setText(id('info'), 'Searches the automation settings the simulator applies each frame (prestige, promotion, auto-slowdown and auto-Infinity) for this goal, one setting at a time, keeping changes that help, then re-optimizes RP. Circle buying and ascending stay as in your save. These settings act at the level of single frames, so treat large predicted changes as worth a quick test in game.');
+ if (sig !== autoSig[g]) {
+  const prev = el(id('goal')).value;
+  el(id('goal')).replaceChildren(...opts.map(o => new Option(o.label, o.key)));
+  el(id('goal')).value = opts.some(o => o.key === prev) ? prev : opts[0].key;
+  autoSig[g] = sig;
  }
  if (simBusy) return;
- const r = data['auto/' + imported.at + '/' + settings().rp + '/' + el('autoGoal').value]?.tune;
- setText('autoStatus', r ? 'Simulated' : '');
- el('autoTableWrap').hidden = !r;
- if (!r) { el('autoOut').replaceChildren(); return; }
+ const r = data[autoKey(g)]?.tune;
+ setText(id('status'), r ? 'Simulated' : '');
+ el(id('wrap')).hidden = !r;
+ if (!r) { el(id('out')).replaceChildren(); return; }
  const mine = { ...RISim.DEFAULT_SETTINGS, ...imported.settings }, sug = { ...mine, ...r.changes };
- el('autoTable').replaceChildren(...autoRows.map(([label, f]) => {
+ el(id('table')).replaceChildren(...autoRows.map(([label, f]) => {
   const tr = document.createElement('tr');
   tr.insertCell().textContent = label; tr.insertCell().textContent = f(mine);
   const c = tr.insertCell(); c.textContent = f(sug); if (f(sug) !== f(mine)) c.className = 'best';
@@ -1089,14 +1118,52 @@ function renderAuto() {
  p1.textContent = 'With your settings: ' + goalText(r.before) + ' (RP ' + buildText(r.before.rp) + ').';
  p2.className = 'best';
  p2.textContent = Object.keys(r.changes).length ? 'With the suggested settings: ' + goalText(r.after) + ' (RP ' + buildText(r.after.rp) + ').' : 'Your settings are already the best the search found for this goal.';
- el('autoOut').replaceChildren(p1, p2);
+ el(id('out')).replaceChildren(p1, p2);
 }
-el('autoGoal').addEventListener('input', () => render());
-el('autoTune').onclick = () => withBusy(async () => {
- const key = el('autoGoal').value, opt = goalOptions().find(o => o.key === key);
- const r = await runJob({ kind: 'tune', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal },
-  p => setText('autoOut', 'Trying settings · ' + p.runs + ' runs'));
- (data['auto/' + imported.at + '/' + settings().rp + '/' + key] ||= emptyCase()).tune = r;
+for (const g of Object.keys(autoBlocks)) {
+ el('auto-' + g + '-goal').addEventListener('input', () => render());
+ el('auto-' + g + '-tune').onclick = () => withBusy(async () => {
+  const key = el('auto-' + g + '-goal').value, opt = goalOptions().find(o => o.key === key), dkey = autoKey(g);
+  const r = await runJob({ kind: 'tune', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings, goal: opt.goal },
+   p => setText('auto-' + g + '-out', 'Trying settings · ' + p.runs + ' runs'));
+  (data[dkey] ||= emptyCase()).tune = r;
+  persist();
+ });
+}
+
+// ---------------------------------------------------------------- IP planner (Infinity stage)
+const ipKey = () => 'ip/' + imported.at;
+function renderIP() {
+ const on = !!imported?.profile?.inf;
+ el('ipPlan').disabled = !on || simBusy;
+ if (!imported) { setText('ipInfo', 'Import your save on the Save tab first.'); setText('ipStatus', ''); el('ipTableWrap').hidden = true; el('ipOut').replaceChildren(); return; }
+ if (!on) { setText('ipInfo', 'This save was imported before Infinity tracking existed. Import it again on the Save tab.'); return; }
+ const p = imported.profile, q = p.inf, ics = (p.icList || []).filter(Boolean).length;
+ setText('ipInfo', 'You have ' + numText(q.IPL ?? -Infinity) + ' IP, ' + q.upg.length + ' of 42 Infinity upgrades, ' + ics + ' of 9 Infinity Challenges' + (p.infBroken || p.icKept ? ', Infinity broken' : '') + '. ' +
+  (p.eternities > 0 ? 'Everything bought with IP resets on Eternity and your Eternity automation buys it back within seconds, so this matters before your first Eternity. ' : '') +
+  'The plan simulates your next Infinity with each purchase you can make or nearly afford: each open upgrade (an upgrade opens once you own one in the column before it), the most of each generator, Stars and Star upgrades you can afford. Before Break Infinity it compares the IP per second of the next Infinity; after Break, IP per second over 10 minutes. It buys whatever pays for itself first. The early game is simulated with your automation settings and has not been checked against an Infinity-stage save.');
+ if (simBusy) return;
+ const r = data[ipKey()]?.ip;
+ setText('ipStatus', r ? 'Simulated' : '');
+ el('ipTableWrap').hidden = !r;
+ if (!r) { el('ipOut').replaceChildren(); return; }
+ const res = x => x.inf === false && !r.broken ? 'no Infinity within ' + timeText(r.horizon) + (x.peakL != null ? ', peak score ' + numText(x.peakL) : '') :
+  (!r.broken ? 'next Infinity in ' + timeText(x.time) + ', ' : '') + numText(x.rateL ?? -Infinity) + ' IP per second';
+ const lines = [['', 'Now: ' + res(r.start) + '.']];
+ r.steps.forEach((x, i) => lines.push([i === 0 ? 'best' : '', x.save ? 'Then save up for ' + x.label + ' (' + numText(x.costL) + ' IP, about ' + timeText(x.wait) + ' of income).' :
+  (i + 1) + '. Buy ' + x.label + ' for ' + numText(x.costL) + ' IP → ' + res(x) + '.']));
+ if (!r.steps.length) lines.push(['best', 'Nothing you can buy soon raises your IP income in the simulation.']);
+ el('ipOut').replaceChildren(...lines.map(([cls, t]) => { const n = document.createElement('p'); n.textContent = t; if (cls) n.className = cls; return n; }));
+ el('ipTable').replaceChildren(...r.ranked.slice(0, 12).map(x => {
+  const tr = document.createElement('tr');
+  for (const v of [x.label, numText(x.costL) + (x.wait > 0 ? ' (in ' + timeText(x.wait) + ')' : ''), x.rateL === undefined ? 'not simulated (too far off)' : res(x), x.payback === Infinity ? '—' : x.payback > 3.15e9 ? 'over 100 years' : timeText(x.payback)]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+}
+el('ipPlan').onclick = () => withBusy(async () => {
+ const key = ipKey();
+ const r = await runJob({ kind: 'ip', profile: imported.profile, settings: imported.settings }, p => setText('ipOut', 'Simulating purchases · ' + p.runs + ' runs'));
+ (data[key] ||= emptyCase()).ip = r;
  persist();
 });
 
@@ -1946,7 +2013,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ip', 'ap', 'dil', 'du', 'tree', 'planets', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1967,13 +2034,14 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt', 'miles', 'save', 'about'];
+const tabs = ['next', 'ip', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'dil', 'unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt', 'miles', 'save', 'about'];
 // stage groups: the top row picks a stage, the second row its sections (hidden for single-section groups)
-const groups = { next: ['next'], inf: ['auto'], etr: ['challenges', 'supernova', 'farm', 'animals', 'lab', 'dil', 'miles'],
+const groups = { next: ['next'], inf: ['ip'], etr: ['challenges', 'supernova', 'farm', 'animals', 'lab', 'dil', 'miles'],
  uni: ['unity', 'atk', 'min', 'elem', 'tarot', 'plague', 'sing', 'pt'], save: ['save'], about: ['about'] };
 const groupOf = t => Object.keys(groups).find(g => groups[g].includes(t));
 const lastInGroup = {};
 function showTab(name, push = true) {
+ if (name === 'auto') name = 'challenges';   // old link: automation now sits in each goal's section
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  const g = groupOf(name);
  lastInGroup[g] = name;

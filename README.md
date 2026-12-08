@@ -6,7 +6,7 @@ run simulator that estimates how long a challenge takes with your real progressi
 
 Live: https://rev.home.etma.dk
 
-The page groups its sections by stage: **Next step**; **Infinity** (Automation); **Eternity** (Challenges, Supernova,
+The page groups its sections by stage: **Next step**; **Infinity** (IP spending); **Eternity** (Challenges, Supernova,
 EP farming, Animals, Laboratory, Dilation, Milestones); **Unity** (Unity, Attacks, Minerals, Elements, Tarot, Plague,
 Singularity, Particles); **Save**; **About**. The sections: **Next step** (simulates every unlocked challenge at its next difficulty plus the next
 Supernova, and recommends the fastest one that clears), **Challenges** (RP builds per challenge), **Supernova**
@@ -14,7 +14,10 @@ Supernova, and recommends the fastest one that clears), **Challenges** (RP build
 Eternities, optionally capped in length, compared with your current setup), **Animals** (grid, AP status and prices, how many AP the best Score and IP peaks of a run buy, and which
 animals to buy for a chosen goal, by simulation),
 **Laboratory** (LP rate, time to next RP, best EP purchase and an RP projection from your EP income),
-**Automation** (searches prestige, promotion, auto-slowdown and auto-Infinity settings for a goal),
+**IP spending** (simulates your next Infinity with each Infinity upgrade, generator, Star and Star upgrade you can buy or
+nearly afford, and orders them by how fast they pay back in IP; the early game is not yet checked against an Infinity-stage
+save). Challenges, Supernova and EP farming each end with **automation settings for that goal** (searches prestige,
+promotion, auto-slowdown and auto-Infinity settings),
 **Dilation** (Dilation Upgrades, Dilation Tree, penalties, DP income and the best Dilated run; EC10 is simulated with the
 cubed penalties), **Save** (import, plus the game speed used by every simulation, with how long your stored Time Flux lasts at that
 speed) and **About**.

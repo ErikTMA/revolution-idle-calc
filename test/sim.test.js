@@ -560,4 +560,16 @@ assert.ok(ptA5.best.kind === 'upg' && ptA5.best.t === 0 && ptA5.best.u === 0 && 
 const ptR = S.particlesReport(ptP({ rank: '1', alphaProduction: ptLv(1) }), { len: 600 });
 assert.ok(ptR.times[0].time >= 100 && ptR.times[0].time < 104 && ptR.times[1].time > ptR.times[0].time && ptR.sim.marks.length === 2 && ptR.sim.marks[1].rank >= 2 && ptR.prestige.list.every(o => o.payoff === undefined));
 assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain));
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity and Particles checks.');
+{ // IP planner: a synthetic Infinity-stage player; purchases are held fixed and neutral defaults keep the Eternity sim unchanged
+  const base = S.profileFromSave({ infinity: {}, eternity: {} });
+  const p = { ...base, inf: { IPL: 12, infsL: 5, upg: [...Array(33).keys()], gens: [10, 5, 3, 2, 1, 0, 0, 0, 0, 0], stars: 0, starUpg: [0, 0], sdUpg: [0, 0, 0, 0] } };
+  const r = S.planIP(p, { prestigeMult: 1.5, prestigeMultAfter: 1.5 }, { steps: 3 });
+  assert.equal(r.broken, false);
+  assert.ok(r.start.inf && r.start.time > 0, 'reaches the next Infinity');
+  assert.ok(r.steps.length >= 1 && r.steps[0].payback < Infinity, 'buys something that pays back');
+  assert.ok(r.steps[0].time <= r.start.time + 1e-9, 'first purchase does not slow the Infinity');
+  assert.ok(S.ipOptions(p.inf, S.derive(p)).every(o => o.kind !== 'upg' || S.IU_COL[o.id] <= 19), 'only upgrades next to owned columns are open');
+  const fresh = S.simulate(base, { maxTime: 300 }), seeded = S.simulate({ ...base, inf: p.inf }, { maxTime: 300 });
+  assert.equal(fresh.scoreL, seeded.scoreL, 'Infinity state in the profile is ignored unless the planner seeds it');
+}
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles and IP planner checks.');

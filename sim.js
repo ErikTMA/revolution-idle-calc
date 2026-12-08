@@ -210,9 +210,11 @@ function derive(p) {
   // ICs: completions survive an Eternity only with the first EC milestone
   const icDone = ecMil[0] || p.icKept;
   const ctt = icDone ? 3600 / Math.max(p.icTimeTotal, 1e-9) : 0;
+  // single IC rewards before all nine are done (Infinity stage): p.icList holds the completion flags from the save
+  const ic = n => icDone || !!(p.startInf && p.icList && p.icList[n - 1]), icCount = icDone ? 9 : p.startInf ? (p.icList || []).filter(Boolean).length : 0;
   return {
     A, has, sigma, compChallenges, etrMil, aniMil, ecMil, etrMilAmo: count(etrMil), aniMilAmo: count(aniMil), SN, bonusL, free, rpE,
-    reward, ec, d, inEC, ach, achBonusL, icDone, ctt, ic9Best: p.ic9Best,
+    reward, ec, d, inEC, ach, achBonusL, icDone, ic, icCount, ctt, ic9Best: p.ic9Best,
     penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1,
     dil, inDil: !!p.dilated, U,
     goalL: p.target === 'supernova' ? supernovaReqL(sn, dil.snReqExp) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
@@ -233,17 +235,21 @@ function newPromotions(icDone) { return [0, 1, 2, 3].map(() => ({ xpL: icDone ? 
 function newRun(c, p) {
   return {
     t: 0, timeInf: 0, scoreL: NEG, spL: NEG, siL: NEG, pe: [1, 1], pmL: [0, 0], expon: 1, circles: newCircles(),
-    promos: newPromotions(c.icDone), activePromo: 0, lastPrestige: 0, lastPromote: 0, slowdown: 0,
+    promos: newPromotions(c.ic(4)), activePromo: 0, lastPrestige: 0, lastPromote: 0, slowdown: 0,
     IPL: NEG, infsL: NEG, upg: new Set(), gens: GEN_BASE.map((_, i) => ({ amount: i === 0 ? 1 : 0, fL: i === 0 ? 0 : NEG })),
     genPowerL: 0, genMultL: 0, genExp: .666, stars: 0, starUpg: [0, 0], sdUpg: [0, 0, 0, 0], stardustL: NEG, starExp: .4, sdEffL: 0,
     passiveInf: 0, fastestInf: c.ecMil[3] ? Math.max(p.fastestInf, .01) : 1e9, IPGainL: NEG, infGainL: 0, lastInfinityReal: -1,
-    infinities: 0, prestiges: 0, promotions: 0, broken: c.icDone
+    infinities: 0, prestiges: 0, promotions: 0, broken: c.icDone || !!p.infBroken, ...(p.startInf ? seedInf(p.startInf) : {})
   };
+}
+// Infinity-stage start: IP, Infinities and everything bought with IP, as kept by an Infinity (IP planner only)
+function seedInf(q) {
+  return { IPL: q.IPL, infsL: q.infsL, upg: new Set(q.upg), gens: q.gens.map(a => ({ amount: a, fL: a > 0 ? L(a) : NEG })), stars: q.stars, starUpg: [...q.starUpg], sdUpg: [...q.sdUpg] };
 }
 function clearPrestige(r) { r.circles = newCircles(); r.scoreL = NEG; }
 function clearPromote(r) { r.spL = NEG; r.pe = [1, 1]; r.pmL = [0, 0]; r.lastPrestige = 0; clearPrestige(r); }
 function clearInfinity(r, c) {
-  r.siL = NEG; r.timeInf = 0; r.lastPrestige = 0; r.lastPromote = 0; r.promos = newPromotions(c.icDone); r.activePromo = 0;
+  r.siL = NEG; r.timeInf = 0; r.lastPrestige = 0; r.lastPromote = 0; r.promos = newPromotions(c.ic(4)); r.activePromo = 0;
   r.slowdown = 0; r.genPowerL = 0; r.stardustL = NEG; r.gens.forEach(g => { g.fL = g.amount > 0 ? L(g.amount) : NEG; });
   clearPromote(r);
 }
@@ -258,7 +264,7 @@ function promoEffect(type, lv, p4, c, r) {
     if (A(43)) e = (e - 1) * 10 + 1;
   } else if (type === 1) {
     e = (1 + .5 * Math.sqrt(lv)) * p4;
-    if (c.icDone) e = e ** 1.1;
+    if (c.ic(1)) e = e ** 1.1;
   } else if (type === 2) {
     e = (10 + lv ** .8 / 2) * p4;
     if (has(37)) e *= 1 + r.genMultL / 40;
@@ -267,11 +273,11 @@ function promoEffect(type, lv, p4, c, r) {
     e = 1 + .05 * lv ** .48;
     if (c.ach(20)) e = (e - 1) * 1.15 + 1;
     if (c.ach(39)) e = (e - 1) * 1.25 + 1;
-    if (c.icDone) e = (e - 1) * 1.2 + 1;
+    if (c.ic(1)) e = (e - 1) * 1.2 + 1;
     if (A(33)) e = (e - 1) * 1.45 + 1;
-    if (has(29) && c.icDone) e *= 1 + Math.log2(3600 / Math.max(c.ic9Best, .01) + 1) / 5;
+    if (has(29) && c.ic(9)) e *= 1 + Math.log2(3600 / Math.max(c.ic9Best, .01) + 1) / 5;
   }
-  if (c.icDone && e > 0) e = e ** 1.05;   // IC5 reward
+  if (c.ic(5) && e > 0) e = e ** 1.05;   // IC5 reward
   // zodiac PromPower: Lap promotion multiplies, the others scale their bonus part
   const z1 = c.U.zs(1);
   if (z1 !== 1) e = type === 1 ? e * z1 : (e - 1) * z1 + 1;
@@ -323,13 +329,13 @@ function multipliers(r, c) {
   const infs1L = lAdd(r.infsL, 0);
   // mult gain base
   let base = L(.01) + L(r.promos[0].eff) + c.achBonusL + (c.ach(15) ? L(1.05) : 0) + (c.ach(29) ? L(1.1) : 0) + r.genMultL + c.bonusL[0];
-  if (c.icDone) base += .2 * L(r.timeInf + 1);
+  if (c.ic(7)) base += .2 * L(r.timeInf + 1);
   base += c.U.zsL(0);
   // ascension power
-  let asc = r.promos[2].eff + (has(20) ? 1 : 0) + (has(8) ? 2 : 0) + (c.icDone ? 2 : 0);
+  let asc = r.promos[2].eff + (has(20) ? 1 : 0) + (has(8) ? 2 : 0) + (c.ic(8) ? 2 : 0);
   let ascL = L(asc);
   if (has(9)) ascL += .016 * infs1L;
-  if (c.icDone) ascL += L(1.2);
+  if (c.ic(2)) ascL += L(1.2);
   if (has(28)) ascL += L(infs1L / L(8) / 10 + 1);
   ascL += c.bonusL[2] + L(c.rpE[1]) + L(c.reward[4]) + L(c.dil.du8);
   if (A(36)) ascL += LOG2;
@@ -358,7 +364,7 @@ function exponent(r, c) {
     if (x > .5) x = (2 * x) ** .2 * .5;
     e += x * c.tm.sdu2;   // H40: Nine of Cups
   }
-  if (c.icDone) e += .03;
+  if (c.ic(3)) e += .03;
   if (A(12)) e += .03;
   if (A(21)) e += .02;
   if (A(53)) e += .05;
@@ -491,7 +497,7 @@ function generators(r, c, dt) {
       if (has(35)) m += L(r.gens[1].amount + 1);
     }
     if (i === 3 && has(34)) m += L(r.gens[2].amount + 1);
-    if (c.icDone) m += LOG2;
+    if (c.ic(6)) m += LOG2;
     if (c.ach(51)) m += c.achBonusL;
     if (has(39)) m += L(1 + (10 / r.fastestInf) ** .5);
     m += r.sdEffL + c.bonusL[4];
@@ -559,7 +565,7 @@ function gains(r, c) {
   if (c.ach(44)) a += LOG2;
   if (has(24)) a += L(L(c.ctt + 1) / L(1.8) + 1);
   if (has(27)) a += L(.5 * lAdd(r.infsL, 0) / L(3) + 1);
-  a += c.icDone ? 1 : 0;  // 9 completed ICs + 1 = x10
+  a += L(c.icCount + 1);  // IP ×(completed ICs + 1)
   if (A(11)) a += L(c.sigma + 1);
   if (A(13)) a += L(c.has.size + 1);
   if (A(14)) a += L(c.compChallenges + 1);
@@ -592,7 +598,7 @@ function gains(r, c) {
   if (!c.eterBroken && ip > MAXL) ip = MAXL;
   r.IPGainL = ip;
   let g = 0;
-  if (c.icDone) g += LOG2;
+  if (c.ic(9)) g += LOG2;
   if (has(31)) g += L(Math.round(Math.log2(c.ctt + 1) + 1));
   if (c.ach(85)) g += LOG2;
   g += c.bonusL[3];
@@ -650,8 +656,10 @@ function buyCircles(r, c, s) {
 function automate(r, c, s, dt) {
   const frames = Math.max(1, Math.round(dt * 60));
   for (let k = 0, rounds = Math.min(400, 20 * frames); k < rounds; k++) if (!buyCircles(r, c, s)) break;
+  // before Break Infinity, no resets in the last 10 orders of magnitude before the score cap (IP planner only)
+  const nearCap = s.capHold && !r.broken && r.scoreL > MAXL - 10;
   // prestige
-  if (r.timeInf - r.lastPrestige >= s.prestigeMinTime) {
+  if (!nearCap && r.timeInf - r.lastPrestige >= s.prestigeMinTime) {
     const gainL = r.pmL[1] - r.pmL[0];
     const minL = c.noPrestigeReset ? L(s.prestigeMultAfter) : L(s.prestigeMult);
     if (gainL >= minL && gainL >= L(1.01) && r.pe[1] - r.pe[0] >= s.prestigeExp) {
@@ -661,7 +669,7 @@ function automate(r, c, s, dt) {
     }
   }
   // promotions: round robin over P1..P4, waiting on each until it gains levelGain levels
-  for (let f = 0; f < frames; f++) {
+  for (let f = 0; f < frames && !nearCap; f++) {
     const t = r.activePromo, pr = r.promos[t];
     if (r.timeInf - r.lastPromote < s.promoteTime) break;
     if (pr.next - pr.level < s.promoteLevels) break;
@@ -673,8 +681,8 @@ function automate(r, c, s, dt) {
     updatePromotions(r, c);
     if (!c.noPromoteReset) break;
   }
-  // generators (IP), index order, max buy each
-  for (let i = 0; i < 10; i++) {
+  // generators (IP), index order, max buy each (holdIP: the IP planner measures fixed purchases)
+  for (let i = 0; i < 10 && !s.holdIP; i++) {
     const g = r.gens[i];
     if (r.IPL === NEG) break;
     const totL = GEN_BASE[i] + GEN_INC[i] * g.amount, inc = 10 ** GEN_INC[i];
@@ -686,8 +694,8 @@ function automate(r, c, s, dt) {
   }
   // stars and star/stardust upgrades
   if (r.upg.has(41) && !c.inEC(2)) {
-    while (r.IPL >= starCostL(r.stars) * c.U.P[7]) { r.IPL = lSub(r.IPL, starCostL(r.stars) * c.U.P[7]); r.stars++; }
-    for (let j = 0; j < 2; j++) {
+    while (!s.holdIP && r.IPL >= starCostL(r.stars) * c.U.P[7]) { r.IPL = lSub(r.IPL, starCostL(r.stars) * c.U.P[7]); r.stars++; }
+    for (let j = 0; j < 2 && !s.holdIP; j++) {
       const bL = j ? 39 : 36, iL = j ? 21 : 12;
       const totL = bL + iL * r.starUpg[j];
       if (r.IPL < totL) continue;
@@ -706,7 +714,7 @@ function automate(r, c, s, dt) {
     }
   }
   // infinity upgrades, id order
-  for (let id = 0; id < 42; id++) {
+  for (let id = 0; id < 42 && !s.holdIP; id++) {
     if (r.upg.has(id) || r.IPL < IU_COST[id]) continue;
     r.IPL = lSub(r.IPL, IU_COST[id]); r.upg.add(id);
   }
@@ -771,6 +779,7 @@ function simulate(profile, settings = {}, onProgress) {
       if (!c.eterBroken && r.IPL > MAXL) r.IPL = MAXL;
     }
     automate(r, c, s, dt);
+    if (s.stopAtInf && r.infinities > 0) break;
     if (farming) {
       // best EP per second if the Eternity ended now; stop once the rate has clearly peaked
       const ep = epGainL(r, c);
@@ -799,7 +808,7 @@ function simulate(profile, settings = {}, onProgress) {
   trace.push([r.t, r.scoreL === NEG ? 0 : r.scoreL]);
   return {
     farm: farming ? farm : undefined, peak: profile.target === 'ip' ? 'ip' : undefined,
-    reached: r.scoreL >= c.goalL, stalled, time: r.t, scoreL: r.scoreL, goalL: c.goalL, trace, snapshots: snaps,
+    reached: r.scoreL >= c.goalL, stalled, time: r.t, scoreL: r.scoreL, peakL: bestL, goalL: c.goalL, trace, snapshots: snaps,
     stats: { infinities: r.infinities, prestiges: r.prestiges, promotions: r.promotions, slowdown: r.slowdown, expon: r.expon,
       genExp: r.genExp, IPL: r.IPL, stars: r.stars, upgrades: r.upg.size, freeRP: c.free, ascensions: r.circles.map(ci => ci.asc) }
   };
@@ -859,7 +868,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
     rp: (e.RsPUpgrades || []).map(x => Number(x.level) || 0).concat(Array(6).fill(0)).slice(0, 6),
     maximumRP: Number(e.maximumRP) || 0,
     achList: (save.unlockedAch || []).filter(id => id < 10000).map(id => id + 1),
-    icKept: ics.length === 9 && ics.every(x => x.complete),
+    icKept: ics.length === 9 && ics.every(x => x.complete), icList: ics.map(x => !!x.complete), infBroken: !!save.infBroken, inf: infinityFromSave(save),
     icTimeTotal: fast.reduce((a, b) => a + b, 0) || 9,
     ic9Best: fast[8] || 1,
     fastestInf: bigN(save.fastestInf) || 1,
@@ -1271,6 +1280,98 @@ function tuneAutomation(profile, settings = {}, goal, onProgress) {
     settings: { ...settings, ...cur } };
 }
 
+
+// ---------------------------------------------------------------- IP planner (Infinity stage)
+// Infinity upgrade tree: column;row of each upgrade, and what it does (own wording)
+const IU_COL = [1, 2, 2, 3, 4, 5, 5, 5, 6, 6, 7, 8, 8, 8, 9, 9, 10, 11, 11, 12, 13, 14, 14, 15, 15, 15, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19, 19, 19, 20, 20, 21];
+const IU_ROW = [1, 1, 2, 1, 1, 1, 2, 3, 1, 2, 1, 1, 2, 3, 1, 2, 1, 1, 2, 1, 1, 1, 2, 1, 2, 3, 4, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 1];
+const IU_INFO = ['Generator 1 works, generators × Infinities, automation tab', 'Common exponent +0.01', 'Auto-ascend', 'Lap speed ×1.1', 'Lap speed ×1.2',
+  'Prestige multiplier grows with time in Infinity', 'Prestige exponent grows with Infinities', 'Auto-prestige', 'Ascension power +2', 'Ascension power × Infinities^0.016',
+  'Infinity Challenges', 'Generator 1 × log8(time in Infinity)', 'Generator 1 × log16(Generator Power)', 'Generator 1 ×5', 'Generator 2 × log12(time in Infinity)',
+  'Generator 2 ×3', 'Auto-promote', 'Generator 1 × log5(IP)', 'Generator 2 × log16(IP)', 'Generator 2 × (Infinities/10 + 1)^0.5', 'Ascension power +1',
+  'Promotion 1 stronger with its level', 'Generator exponent base 0.75', 'Auto-Infinity', 'IP × challenge times', 'Generator 1 × challenge times',
+  'Generator 2 × challenge times', 'IP × log3(Infinities)', 'Ascension power × log8(Infinities)', 'Promotion 4 × IC9 time', 'Generator 3 × log3(Infinities)',
+  'Infinities per Infinity × challenge times', 'Generator 1 ×10', 'Passive Infinities', 'Generator 4 × Generator 3 bought', 'Generator 3 × Generator 2 bought',
+  'Generator exponent base 0.9', 'Promotion 3 × generator multiplier', 'Lap speed ×3', 'All generators × fastest Infinity', 'Generator exponent grows', 'Stars'];
+// Unlock rule (inferred): the first upgrade is always open, any other needs an owned upgrade in the column before it.
+const iuOpen = (upg, id) => id === 0 || upg.some(u => IU_COL[u] === IU_COL[id] - 1);
+function infinityFromSave(save) {
+  const i = save.infinity || {}, n = (a, k) => Number((a || [])[k]?.amount) || 0;
+  return { IPL: bigL(i.IP), infsL: bigL(i.infs), upg: (i.ownedInfUpgrades || []).map(Number), gens: GEN_BASE.map((_, k) => n(i.generators, k)),
+    stars: Number(i.stars) || 0, starUpg: [0, 1].map(k => n(i.starUpgrades, k)), sdUpg: [0, 1, 2, 3].map(k => n(i.stardustUpgrades, k)) };
+}
+// cost of n more of a geometric item whose next one costs 10^totL, each ×10^incL
+const geoCostL = (totL, incL, n) => totL + lSub(n * incL, 0) - L(10 ** incL - 1);
+const geoMax = (haveL, totL, incL) => haveL < totL ? 0 : Math.floor(lAdd(haveL - totL + L(10 ** incL - 1), 0) / incL);
+// Every IP purchase available now or soon: each open upgrade, and the max affordable amount (at least one) of each generator,
+// of Stars and of both Star upgrades.
+function ipOptions(q, c) {
+  const out = [];
+  for (let id = 0; id < 42; id++) if (!q.upg.includes(id) && iuOpen(q.upg, id))
+    out.push({ kind: 'upg', id, n: 1, costL: IU_COST[id], label: 'Infinity upgrade ' + IU_COL[id] + ';' + IU_ROW[id] + ' · ' + IU_INFO[id] });
+  if (q.upg.includes(0)) for (let i = 0; i < 10; i++) {
+    const totL = GEN_BASE[i] + GEN_INC[i] * q.gens[i], n = Math.max(1, geoMax(q.IPL, totL, GEN_INC[i]));
+    out.push({ kind: 'gen', id: i, n, costL: geoCostL(totL, GEN_INC[i], n), label: 'Generator ' + (i + 1) + ' ×' + n });
+  }
+  if (q.upg.includes(41)) {
+    let n = 0, costL = NEG;
+    do { const k = starCostL(q.stars + n) * c.U.P[7]; if (n && lAdd(costL, k) > q.IPL) break; costL = lAdd(costL, k); n++; } while (n < 200);
+    out.push({ kind: 'star', n, costL, label: (n === 1 ? '1 Star' : n + ' Stars') });
+    for (let j = 0; j < 2; j++) {
+      const bL = j ? 39 : 36, iL = j ? 21 : 12, totL = bL + iL * q.starUpg[j], m = Math.max(1, geoMax(q.IPL, totL, iL));
+      out.push({ kind: 'su', id: j, n: m, costL: geoCostL(totL, iL, m), label: 'Star upgrade ' + (j + 1) + ' ×' + m });
+    }
+  }
+  return out;
+}
+function ipBuy(q, o) {
+  const r = { ...q, upg: [...q.upg], gens: [...q.gens], starUpg: [...q.starUpg], IPL: q.IPL >= o.costL ? lSub(q.IPL, o.costL) : NEG };
+  if (o.kind === 'upg') r.upg.push(o.id); else if (o.kind === 'gen') r.gens[o.id] += o.n; else if (o.kind === 'star') r.stars += o.n; else r.starUpg[o.id] += o.n;
+  return r;
+}
+// Each candidate is simulated from the start of the next Infinity with the IP purchases held fixed. Before Break Infinity an
+// Infinity always ends at the score cap, so the measure is IP per second of the next Infinity (stop there); after Break, IP per
+// second over the horizon. Each step buys the option that pays back first: wait for the IP (if short) + cost / extra IP per
+// second. If no Infinity happens within the horizon, the option that raises the peak score most per IP is bought instead.
+// Stops at the first option that has to be saved for. Completed ICs come from the save; the rewards based on challenge times
+// count only with all nine done.
+function planIP(profile, settings = {}, opts = {}, onProgress) {
+  const p = { ...profile, ec: 0, target: undefined };
+  const c = derive({ ...p, startInf: profile.inf });
+  const broken = c.icDone || !!profile.infBroken;
+  const H = opts.horizon || (broken ? 600 : 3 * 3600), maxSteps = opts.steps || 8;
+  let q = { ...profile.inf, IPL: profile.inf.IPL ?? NEG, infsL: profile.inf.infsL ?? NEG }, runs = 0;
+  const rate = st => {
+    const r = simulate({ ...p, startInf: st }, { ...settings, holdIP: true, capHold: true, maxTime: H, stopOnStall: false, stopAtInf: !broken });
+    if (onProgress && ++runs % 4 === 0) onProgress({ runs });
+    const gain = r.stats.IPL > st.IPL ? lSub(r.stats.IPL, st.IPL) : NEG;
+    return { rateL: gain === NEG ? NEG : gain - L(Math.max(r.time, 1e-9)), time: r.time, inf: r.stats.infinities > 0, peakL: r.peakL };
+  };
+  let base = rate(q);
+  const start = base, steps = [];
+  let ranked = null;
+  for (let step = 0; step < maxSteps; step++) {
+    const scored = [];
+    for (const o of ipOptions(q, c)) {
+      const short = o.costL > q.IPL;
+      const wait = !short ? 0 : base.rateL === NEG ? Infinity : 10 ** (lSub(o.costL, q.IPL) - base.rateL);
+      if (!(wait <= 4 * H)) { scored.push({ ...o, wait, payback: Infinity, peakGain: 0 }); continue; }
+      const v = rate(ipBuy(q, o));
+      const dL = v.rateL > base.rateL ? (base.rateL === NEG ? v.rateL : lSub(v.rateL, base.rateL)) : NEG;
+      scored.push({ ...o, wait, rateL: v.rateL, time: v.time, inf: v.inf, peakGain: v.inf ? 0 : Math.max(0, v.peakL - base.peakL),
+        payback: dL === NEG ? Infinity : wait + 10 ** (o.costL - dL) });
+    }
+    scored.sort((a, b) => a.payback - b.payback || b.peakGain / Math.max(1, 10 ** a.costL) - a.peakGain / Math.max(1, 10 ** b.costL) || a.costL - b.costL);
+    if (!ranked) ranked = scored;
+    const pick = scored[0];
+    if (!pick || (pick.payback === Infinity && !(pick.peakGain > 0))) break;
+    if (pick.wait > 0) { steps.push({ ...pick, save: true }); break; }
+    q = ipBuy(q, pick);
+    base = rate(q);
+    steps.push({ ...pick, rateL: base.rateL, time: base.time, inf: base.inf, peakL: base.peakL });
+  }
+  return { horizon: H, broken, start, steps, ranked: ranked || [], owned: profile.inf.upg.length, ipL: q === null ? NEG : (profile.inf.IPL ?? NEG) };
+}
 // ---------------------------------------------------------------- AP planner
 // AP bought with Score or IP depends on how high they peak in a run. For each, find the RP build with the highest
 // peak inside an ordinary Eternity of at most `cap` seconds, and how many AP that peak buys at the save's AP prices.
@@ -3570,7 +3671,7 @@ function particlesReport(profile, opts = {}, onProgress) {
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
+const api = { planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, IU_INFO, particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
   spawnedSC, etpPrice, sumETP, sparkCost, PT_NAMES, PT_UPG, PT_GRADES, PT_MS, PT_MS_INFO, PT_PREQ, PT0, SPARK_TYPES, SPARK_RAR, SPARK_USE, ET_NAME, ET_INFO, ET_COST, singularityFromSave, singCore, singMods, singLocal, singGrow, singReqL, singularityReport, singZodiacStat, singZodiacScore, singZodiacStats, rfpMaxAtomsPow, elemCostL,
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
@@ -3604,6 +3705,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
       root.postMessage({ id, result: planTree(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'du') {
       root.postMessage({ id, result: planDU(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'ip') {
+      root.postMessage({ id, result: planIP(profile, settings, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'ap') {
       root.postMessage({ id, result: planAP(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tune') {
