@@ -1042,7 +1042,7 @@ function nextSteps(profile, settings = {}, onProgress) {
 // Greedy DP spend for one challenge or Supernova: buy one Dilation Upgrade level at a time, the one that cuts the simulated
 // time (or raises the score when it does not clear) most per DP, until the DP runs out or nothing helps. Returns the profile
 // with the levels bought, or null when no level is affordable or none helps.
-function spendDPFor(profile, settings, target, onProgress) {
+function spendDPFor(profile, settings, target, onProgress, maxSteps = 400) {
   const dil = dilationState(profile);
   if (!dil.unlocked || !target || !(dil.dpL > NEG)) return null;
   if (![0, 1, 2, 3, 4, 5, 6, 7, 8].some(i => duCostL(i, dil.du[i] + 1) <= dil.dpL)) return null;
@@ -1055,7 +1055,7 @@ function spendDPFor(profile, settings, target, onProgress) {
   };
   let du = [...dil.du], dpL = dil.dpL, cur = value(du), spent = NEG;
   const bought = Array(9).fill(0);
-  for (let step = 0; step < 400; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     let best = null;
     for (let i = 0; i < 9; i++) {
       const c = duCostL(i, du[i] + 1);
@@ -1071,6 +1071,162 @@ function spendDPFor(profile, settings, target, onProgress) {
   return { profile: { ...profile, dil: { ...profile.dil, du, dpL } }, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
 }
 
+
+// ---------------------------------------------------------------- path planner
+// Chains steps toward the end of the Eternity stage (Unity needs 1.08e2466 EP, which only a strong enough Eternity can
+// give, so progress is measured as the best EP per second of a 10-minute Eternity). Every step compares the next
+// difficulty of each unlocked Eternity Challenge, the next Supernova and a Dilated run. Each candidate gets its fastest
+// RP build and the Dilation Upgrades that speed it up most; then the step's time passes (DP income, Lab Points into RP,
+// EP from the runs into Lab levels) and the candidate is scored by EP-per-second gain per second spent. The best one is
+// applied and the next step starts from the new state.
+const UNITY_EPL = L(1.08) + 2466;
+function epPower(q, settings, budget = 40) {
+  // warm start from the current build (new RP go to Common), so the measure only moves when the state changes
+  const rp = (q.rp || [0, 0, 0, 0, 0, 0]).slice(), extra = q.maximumRP - rp.reduce((a, b) => a + b, 0);
+  if (extra > 0) rp[5] += extra;
+  const p = { ...q, ec: 0, target: 'ep', rp: extra >= 0 ? rp : q.rp }, s = { ...settings, maxTime: 600 };
+  const o = optimizeRP(p, s, budget);
+  const r = simulate({ ...p, rp: o.rp }, s);
+  return { rateL: r.farm && r.farm.best ? r.farm.best.rateL : NEG, epL: r.farm && r.farm.best ? r.farm.best.epL : NEG, rp: o.rp };
+}
+// time passing: DP income from the banked Dilated Score, Lab Points into RP, EP into the best Lab levels, passive Eternities
+function passTime(q, secs, epRateL) {
+  const d = dilationState(q);
+  const dil = { ...q.dil };
+  const inc = dpIncomeL(d, d.maxScoreL);
+  if (d.unlocked && inc > NEG) dil.dpL = lAdd(dil.dpL ?? NEG, inc + L(Math.max(secs, 1e-9)));
+  let lab = q.lab, rp = q.maximumRP, labBuy = null;
+  if (lab && lab.levels[0] > 0) {
+    let epL = lab.epL ?? NEG;
+    if (epRateL > NEG) epL = lAdd(epL, epRateL + L(Math.max(secs, 1e-9)));
+    const b = bestLabPurchase(lab.levels, epL, q.supernova || 0, d);
+    const levels = lab.levels.map((v, i) => v + b.add[i]);
+    if (b.add.some(Boolean)) { epL = lSub(epL, b.costL); labBuy = b.add; }
+    let ptsL = lAdd(lab.ptsL ?? NEG, lpRateL(levels, q.supernova || 0, d) + L(Math.max(secs, 1e-9)));
+    while (ptsL >= rpCostL(rp)) { ptsL = lSub(ptsL, rpCostL(rp)); rp++; }
+    lab = { ...lab, levels, ptsL, maxRP: rp, epL };
+  }
+  const eternities = (q.eternities || 0) + Math.floor(d.etersPerSec * secs);
+  return { q: { ...q, dil, lab, maximumRP: rp, eternities }, rpGained: rp - q.maximumRP, labBuy };
+}
+function pathCandidates(q) {
+  const out = [], done = q.ecDone;
+  for (let k = 0; k < 10; k++) if ((k === 0 || done[k - 1] >= 2) && done[k] < 5) out.push({ kind: 'ec', ec: k + 1, difficulty: done[k] + 1 });
+  out.push({ kind: 'supernova', level: q.supernova + 1 });
+  if (dilationState(q).unlocked) out.push({ kind: 'dilation' });
+  return out;
+}
+// One path step: candidate c from state q (EP-per-second measure pow): its time, the state after it and the gain.
+function pathEval(q, c, pow, settings, budget) {
+  let time, after, rp, dpBuy = null, without = null;
+  if (c.kind === 'dilation') {
+    const d = planDilation(q, settings, 600);
+    // only when it at least doubles DP income (the DP pays off later, when it is spent)
+    if (!d.improves || (d.dpNowL > NEG && (d.exit ? d.exit.dpL : d.dpAfterL) - d.dpNowL < LOG2)) return null;
+    time = d.exit ? d.exit.time : d.time; rp = d.rp; dpBuy = { dpFrom: d.dpNowL, dpTo: d.exit ? d.exit.dpL : d.dpAfterL };
+    after = { ...q, dil: { ...q.dil, maxScoreL: d.exit ? d.exit.scoreL : d.peakL } };
+  } else {
+    const gp = c.kind === 'ec' ? { ...q, ec: c.ec, difficulty: c.difficulty } : { ...q, ec: 0, target: 'supernova' };
+    let o = optimizeRP(gp, settings, budget);
+    let base = q;
+    const dp = spendDPFor(q, settings, { ...c, rp: o.rp }, null, o.reached || o.scoreL > .5 * (c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(q.supernova)) ? 60 : 0);
+    if (dp) {
+      const gp2 = c.kind === 'ec' ? { ...dp.profile, ec: c.ec, difficulty: c.difficulty } : { ...dp.profile, ec: 0, target: 'supernova' };
+      const o2 = optimizeRP(gp2, settings, budget);
+      if (o2.reached && (!o.reached || o2.time < o.time)) { without = { reached: o.reached, time: o.time }; o = o2; base = dp.profile; dpBuy = { buys: dp.buys, costL: dp.costL, leftL: dp.leftL }; }
+    }
+    if (!o.reached) return { ...c, reached: false, scoreL: o.scoreL, goalL: c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(q.supernova, dilationState(q).snReqExp) };
+    time = o.time; rp = o.rp;
+    after = c.kind === 'ec' ? { ...base, ecDone: base.ecDone.map((v, k) => k === c.ec - 1 ? c.difficulty : v), eternities: base.eternities + 1 }
+      : { ...base, supernova: base.supernova + 1, eternities: base.eternities + 1 };
+  }
+  const pt = passTime(after, time, pow.rateL);
+  const pw = epPower(pt.q, settings);
+  const gain = pw.rateL - pow.rateL;
+  return { ...c, reached: true, time, rp, dpBuy, without, gain, perHour: gain / time * 3600, q: pt.q, pow: pw, rpGained: pt.rpGained, labBuy: pt.labBuy };
+}
+function planPath(profile, settings = {}, opts = {}, onProgress) {
+  const maxSteps = opts.maxSteps || 8, horizon = opts.horizon || 6 * 3600, budget = opts.budget || 120;
+  let q = { ...profile, ec: 0, rp: profile.rp.slice() }, total = 0;
+  let pow = epPower(q, settings);
+  const start = pow, steps = [];
+  const tell = x => onProgress && onProgress({ steps, total, ...x });
+  for (let n = 0; n < maxSteps && total < horizon; n++) {
+    const cands = pathCandidates(q), evals = [];
+    cands.forEach((c, i) => {
+      tell({ current: c, done: i, of: cands.length });
+      const e = pathEval(q, c, pow, settings, budget);
+      if (e) evals.push(e);
+    });
+    // order check: when two completions both gain, try both orders (DP spent on the first changes the second)
+    const two = evals.filter(e => e.reached && e.gain > 1e-6 && e.kind !== 'dilation').sort((a, b) => b.perHour - a.perHour).slice(0, 2);
+    if (two.length === 2) {
+      tell({ current: { kind: 'order' } });
+      const [a, b] = two;
+      const ba = pathEval(a.q, pathCandidates(a.q).find(c => c.kind === b.kind && c.ec === b.ec) || b, a.pow, settings, budget);
+      const ab = pathEval(b.q, pathCandidates(b.q).find(c => c.kind === a.kind && c.ec === a.ec) || a, b.pow, settings, budget);
+      const tA = ba && ba.reached ? a.time + ba.time : Infinity, tB = ab && ab.reached ? b.time + ab.time : Infinity;
+      if (tB < tA) { b.perHour = Infinity; b.order = { first: b.time + ab.time, other: tA }; }
+      else if (tA < Infinity) a.order = { first: tA, other: tB };
+    }
+    const ok = evals.filter(e => e.reached && e.gain > 1e-6);
+    if (!ok.length) {
+      // nothing clears with a gain: a Dilated run first when it raises DP income (cheap, and the DP is spent while farming)
+      const dl = evals.find(e => e.kind === 'dilation' && e.reached);
+      if (dl && !steps.some(st => st.kind === 'dilation' && st.total === total)) {
+        total += dl.time;
+        steps.push({ ...strip(dl), total, rateL: pow.rateL, others: evals.filter(e => e !== dl).map(strip) });
+        q = dl.q; tell({}); continue;
+      }
+      // otherwise farm EP: spend DP on the upgrades that raise EP per second, then farm until the next RP (at least
+      // 30 minutes), and look again
+      const d = dilationState(q);
+      const dp = spendDPForPower(q, settings, pow.rp);
+      if (dp) q = dp.profile;
+      const wait = q.lab && q.lab.levels[0] > 0 ? Math.min(Math.max(timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)), 1800), 24 * 3600) : 3600;
+      const pt = passTime(q, wait, pow.rateL);
+      const pw = epPower(pt.q, settings);
+      steps.push({ kind: 'farm', time: wait, total: total + wait, rp: pow.rp, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
+        dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null, others: evals.map(strip) });
+      total += wait; q = { ...pt.q, rp: pw.rp }; pow = pw;
+      tell({});
+      if (pt.rpGained === 0 && !pt.labBuy && !dp) break;
+      continue;
+    }
+    ok.sort((a, b) => b.perHour - a.perHour);
+    const pick = ok[0];
+    total += pick.time;
+    steps.push({ ...strip(pick), total, rateL: pick.pow.rateL, others: evals.filter(e => e !== pick).map(strip) });
+    q = { ...pick.q, rp: pick.pow.rp }; pow = pick.pow;
+    tell({});
+    if (pow.epL >= UNITY_EPL) break;
+  }
+  return { steps, total, startRateL: start.rateL, endRateL: pow.rateL, goalL: UNITY_EPL, done: pow.epL >= UNITY_EPL };
+}
+const strip = e => { const { q, pow, ...rest } = e; return rest; };
+// Greedy DP spend for EP per second while farming (one simulated 10-minute Eternity per try, fixed RP build).
+function spendDPForPower(q, settings, rp) {
+  const dil = dilationState(q);
+  if (!dil.unlocked || !(dil.dpL > NEG)) return null;
+  const s = { ...settings, maxTime: 600 };
+  const value = du => { const r = simulate({ ...q, ec: 0, target: 'ep', rp, dil: { ...q.dil, du } }, s); return r.farm && r.farm.best ? r.farm.best.rateL : NEG; };
+  let du = [...dil.du], dpL = dil.dpL, cur = value(du), spent = NEG;
+  const bought = Array(9).fill(0);
+  for (let step = 0; step < 60; step++) {
+    let best = null;
+    for (let i = 0; i < 9; i++) {
+      const c = duCostL(i, du[i] + 1);
+      if (c > dpL) continue;
+      const d = [...du]; d[i]++;
+      const v = value(d), score = (v - cur) / 10 ** (c - dil.dpL);
+      if (v > cur + 1e-9 && (!best || score > best.score)) best = { i, c, v, score };
+    }
+    if (!best) break;
+    du[best.i]++; bought[best.i]++; dpL = lSub(dpL, best.c); spent = lAdd(spent, best.c); cur = best.v;
+  }
+  if (!bought.some(Boolean)) return null;
+  return { profile: { ...q, dil: { ...q.dil, du, dpL } }, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
+}
 // EP farming: the RP build and Eternity length with the most EP per second in ordinary Eternities, compared with the
 // player's current build ended at their auto-Eternity wait (or at its own best length when auto-Eternity is off).
 function farmEP(profile, settings = {}, onProgress) {
@@ -3736,7 +3892,7 @@ const api = { spendDPFor, planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, I
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
   SUITS, SUIT_RES, SUIT_ELEM, CARD_NAMES, ARCANA, CARD_E2, CARD_USE, ARC_USE, REG_REWARD, ARCAN_REWARD, CHAL_GOAL, CHAL_METRIC, CHAL_RARITY, ART_MAX, ART_TH, ART_NAMES, ART_USE, UPG_N, UPG_INFO, DEVIL_DEBUFFS, TM0,
-  elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+  elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, planPath, passTime, epPower, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -3777,6 +3933,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
       root.postMessage({ id, result: farmEP(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'next') {
       root.postMessage({ id, result: nextSteps(profile, settings, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'path') {
+      root.postMessage({ id, result: planPath(profile, settings, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'supernovas') {
       root.postMessage({ id, result: planSupernovas(profile, settings, budget || 5, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'optimize') {

@@ -25,6 +25,12 @@ await page.waitForFunction(() => /Do next|Nothing clears/.test(document.getEleme
 console.log('   ', (await text('#nextOut p.best')));
 check(/Do next: EC6 D3/.test(await text('#nextOut')), 'recommends EC6 D3 for this save');
 check(/Challenges and Supernova/.test(await text('#nextOut')) && /Lab: /.test(await text('#nextOut')), 'next step lists Lab and the challenge list');
+await page.evaluate(() => { const o = document.createElement('option'); o.value = '1'; o.textContent = '1'; document.getElementById('pathSteps').append(o); });
+await page.selectOption('#pathSteps', '1');
+await page.click('#planPath');
+await page.waitForFunction(() => /After 1 step/.test(document.getElementById('pathOut').textContent), null, { timeout: 600000 });
+console.log('   ', (await text('#pathOut')).slice(0, 300));
+check(/EP per second afterwards/.test(await text('#pathOut')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step');
 await page.click('#nextOut li button');
 check(await page.locator('#panel-challenges').isVisible() && (await page.inputValue('#ec')) === '6', 'Open jumps to the challenge');
 check(/Simulated/.test(await text('#status')), 'recommended build shown as Simulated');

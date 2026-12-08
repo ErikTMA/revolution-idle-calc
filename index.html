@@ -43,10 +43,16 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
 </nav>
 <div role="tabpanel" id="panel-next" aria-labelledby="tab-next">
+<section aria-labelledby="pathTitle">
+<div class="row spread"><h2 id="pathTitle">Fastest path</h2><span id="pathStatus" class="status"></span></div>
+<p id="pathInfo">Import your save on the Save tab first.</p>
+<div class="row"><label>Steps <select id="pathSteps"><option value="3">3</option><option value="6" selected>6</option><option value="10">10</option></select></label><button class="primary" type="button" id="planPath">Plan my path</button></div>
+<div id="pathOut" role="status"></div>
+</section>
 <section aria-labelledby="nextTitle">
-<div class="row spread"><h2 id="nextTitle">What should I do next?</h2><span id="nextStatus" class="status"></span></div>
+<div class="row spread"><h2 id="nextTitle">Compare the next step only</h2><span id="nextStatus" class="status"></span></div>
 <p id="nextInfo">Import your save on the Save tab first.</p>
-<div class="row"><button class="primary" type="button" id="findNext">Find my next step</button></div>
+<div class="row"><button type="button" id="findNext">Compare next steps</button></div>
 <div id="nextOut" role="status"></div>
 </section>
 </div>
@@ -2070,7 +2076,7 @@ function buildText(rp) {
  const short = ['IP', 'Asc', 'Star', 'EP', 'Gen', 'Common'];
  return rp.some(Boolean) ? rp.map((v, i) => v ? short[i] + ' ' + format(v) : '').filter(Boolean).join(', ') : 'no RP needed';
 }
-const candName = c => c.kind === 'dilation' ? 'a Dilated run' : c.kind === 'dp' ? 'Dilation Point spending' : c.kind === 'ec' ? 'EC' + c.ec + ' D' + c.difficulty + ' · ' + challenges[c.ec - 1][0] : 'Supernova ' + c.level;
+const candName = c => c.kind === 'order' ? 'both orders' : c.kind === 'dilation' ? 'a Dilated run' : c.kind === 'dp' ? 'Dilation Point spending' : c.kind === 'ec' ? 'EC' + c.ec + ' D' + c.difficulty + ' · ' + challenges[c.ec - 1][0] : 'Supernova ' + c.level;
 function candText(c) {
  if (c.unsupported) return candName(c) + ': not simulated (needs Dilation).';
  const verb = c.kind === 'supernova' ? 'reached in ' : 'clears in ';
@@ -2122,7 +2128,73 @@ function duGainText(o) {
  if (Math.abs(o.dLP) > 1e-4) parts.push('Lab Points per second ' + factor(o.dLP));
  return parts.length ? parts.join(', ') : 'no measurable effect';
 }
+// ---------------------------------------------------------------- fastest path
+const pathKey = 'revolution-idle-path-v1';
+let pathResult = null;
+try { pathResult = JSON.parse(localStorage.getItem(pathKey)); } catch {}
+const rateText = l => scoreFmt(Math.floor(l * 100) / 100);
+function labBuyText(a) {
+ const names = ['Base', 'Mult', 'Power'];
+ return a.map((n, i) => n ? names[i] + ' +' + format(n) : '').filter(Boolean).join(', ');
+}
+function pathStepText(st) {
+ const parts = [];
+ if (st.dpBuy && st.dpBuy.buys) parts.push('Spend Dilation Points: ' + dpBuyText(st.dpBuy) + '.');
+ if (st.kind === 'dilation') parts.push('Do a Dilated run with ' + buildText(st.rp) + ' and leave after about ' + timeText(st.time) + '. DP income goes from ' +
+  (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' to ' + dpText(st.dpBuy.dpTo) + ' per second; the DP is spent in the following steps.');
+ else if (st.kind === 'farm') {
+  const near = (st.others || []).filter(o => !o.reached && o.goalL).sort((a, b) => b.scoreL / b.goalL - a.scoreL / a.goalL)[0];
+  parts.push('Farm EP for ' + timeText(st.time) + ' with ' + buildText(st.rp) + '. Nothing else clears within an hour yet' +
+   (near ? ' (closest: ' + candName(near) + ', ' + Math.round(100 * Math.min(1, near.scoreL / near.goalL)) + '% of its goal in log terms)' : '') + '.');
+ } else {
+  parts.push(candName(st) + ' with ' + buildText(st.rp) + ': about ' + timeText(st.time) + '.');
+  if (st.without) parts.push('Without the DP purchases: ' + (st.without.reached ? 'about ' + timeText(st.without.time) : 'it does not clear') + '.');
+  if (st.order && st.order.other < Infinity && st.order.other > st.order.first + 1) parts.push('Doing it in this order saves about ' + timeText(st.order.other - st.order.first) + ' over the other order.');
+ }
+ const after = [];
+ if (st.labBuy) after.push('Lab levels ' + labBuyText(st.labBuy));
+ if (st.rpGained) after.push('+' + format(st.rpGained) + ' RP');
+ if (after.length) parts.push('Meanwhile: ' + after.join(', ') + '.');
+ parts.push('EP per second afterwards: ' + rateText(st.rateL) + '.');
+ return parts.join(' ');
+}
+function renderPath() {
+ const on = !!imported;
+ el('planPath').disabled = !on || simBusy;
+ if (!on) { setText('pathInfo', 'Import your save on the Save tab first.'); setText('pathStatus', ''); el('pathOut').replaceChildren(); return; }
+ setText('pathInfo', 'Plans several steps in a row toward Unity, which needs 1.08e2,466 EP and so a far stronger Eternity. Every step simulates each unlocked Eternity Challenge at its next difficulty, the next Supernova and a Dilated run. Each one gets its fastest RP build and the Dilation Upgrades that speed it up most. Time then passes: DP income, Lab Points into RP and the EP from the runs into Lab levels. The step that raises your EP per second most for the time it takes comes next. When two completions are both possible, both orders are simulated and the faster one is kept. When nothing clears, farming spends DP on the upgrades that raise EP per second. Takes about one to two minutes per step. Import a fresh save after each step or two; the real game drifts from the simulation.');
+ if (simBusy) return;
+ const valid = pathResult && pathResult.importedAt === imported.at && pathResult.rp === settings().rp && pathResult.steps;
+ setText('pathStatus', valid ? 'Simulated' : '');
+ if (!valid) { el('pathOut').replaceChildren(); return; }
+ showPath(pathResult);
+}
+function showPath(r, busyText) {
+ const wrap = document.createElement('div');
+ const list = document.createElement('ol');
+ for (const st of r.steps) {
+  const li = document.createElement('li');
+  const b = document.createElement('strong'); b.textContent = timeText(st.total) + ' in: ';
+  li.append(b, pathStepText(st));
+  list.append(li);
+ }
+ wrap.append(list);
+ const sum = document.createElement('p');
+ if (busyText) sum.textContent = busyText;
+ else if (r.steps.length) sum.textContent = 'After ' + r.steps.length + ' step' + (r.steps.length > 1 ? 's' : '') + ' (' + timeText(r.total) + '): EP per second ' + rateText(r.startRateL) + ' → ' + rateText(r.endRateL) +
+  '. Unity needs ' + scoreFmt(Math.floor(r.goalL * 100) / 100) + ' EP' + (r.done ? ', reached.' : '. Plan again from a fresh save to continue.');
+ wrap.append(sum);
+ el('pathOut').replaceChildren(wrap);
+}
+el('planPath').onclick = () => withBusy(async () => {
+ const rp = settings().rp, maxSteps = Number(el('pathSteps').value) || 6;
+ const r = await runJob({ kind: 'path', profile: { ...imported.profile, maximumRP: rp }, settings: imported.settings, opts: { maxSteps } },
+  p => showPath({ steps: p.steps, total: p.total }, 'Planning step ' + (p.steps.length + 1) + ' of ' + maxSteps + (p.current ? ': simulating ' + (p.current.kind === 'order' ? 'both orders' : candName(p.current)) : '') + '…'));
+ pathResult = { ...r, importedAt: imported.at, rp };
+ try { localStorage.setItem(pathKey, JSON.stringify(pathResult)); } catch {}
+});
 function renderNext() {
+ renderPath();
  const on = !!imported;
  el('findNext').disabled = !on || simBusy;
  if (!on) { setText('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }

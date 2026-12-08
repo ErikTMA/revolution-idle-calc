@@ -581,4 +581,15 @@ assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain
   const b0 = S.profileFromSave({ infinity: {}, eternity: {} });
   assert.equal(S.spendDPFor(b0, {}, { kind: 'supernova', rp: [0, 0, 0, 0, 0, 0] }), null);
 }
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles and IP planner checks.');
+{ // path planner: time passing banks DP, turns Lab Points into RP and spends EP on Lab levels; steps add up
+  const b0 = S.profileFromSave({ infinity: {}, eternity: {} });
+  const q = { ...b0, maxAnimals: 81, maximumRP: 10, lab: { levels: [10, 5, 1], ptsL: S.rpCostL(10) - 1e-9, maxRP: 10, epL: 5 },
+    dil: { ...b0.dil, maxScoreL: 5000, dpL: -Infinity } };
+  const t = S.passTime(q, 3600, 2);
+  assert.ok(t.q.maximumRP > 10 && t.rpGained === t.q.maximumRP - 10, 'Lab Points became RP');
+  assert.ok(t.q.dil.dpL > 0, 'DP income was banked');
+  assert.ok(t.labBuy && t.labBuy.some(Boolean), 'EP bought Lab levels');
+  const r = S.planPath(b0, {}, { maxSteps: 2, budget: 10 });
+  assert.ok(r.steps.length >= 1 && r.steps.every((st, i) => st.time > 0 && Math.abs(st.total - (i ? r.steps[i - 1].total : 0) - st.time) < 1e-6), 'step times add up');
+}
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles, IP planner and path planner checks.');
