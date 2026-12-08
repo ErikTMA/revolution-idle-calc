@@ -96,6 +96,11 @@ check(/does not buy any Dilation Upgrade/.test(await text('#duOut')), 'DP spendi
 await page.click('#treePlan');
 await page.waitForFunction(() => /tree point/.test(document.getElementById('treeOut').textContent), null, { timeout: 120000 });
 check(/still locked/.test(await text('#treeOut')) && /does not buy another tree point/.test(await text('#treeOut')), 'tree plan for a save without the tree');
+await page.click('#tab-unity');
+check(/not reached Unity yet/.test(await text('#unityInfo')) && await page.locator('#unityTrialsB tr').count() === 25 && await page.locator('#unityTotalsB tr').count() === 24, 'Unity tab: status, 25 trials, 24 stat totals');
+await page.click('#planetPlan');
+await page.waitForFunction(() => /simulated runs/.test(document.getElementById('planetOut').textContent), null, { timeout: 120000 });
+check(/already the best/.test(await text('#planetOut')), 'placement plan without zodiacs');
 await page.click('#tab-miles');
 check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.locator('#milesEc tbody tr').count() === 8, 'milestone tables listed');
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));

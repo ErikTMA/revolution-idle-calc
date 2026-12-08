@@ -164,4 +164,27 @@ assert.equal(lvAll.reduce((a, b) => a + b, 0), tp.steps.length);
 assert.ok(lvAll.every(x => x <= 5));
 // passive Eternities: Middle-2 gives Eternities per second from the fastest Eternity
 assert.equal(S.dilationState({ ...pt, fastestEter: 2, dil: { ...pt.dil, tree: { ...tz, c: 1, m: [1, 1, 0, 0] } } }).etersPerSec, 5);
+// Unity layer: neutral without Unity; zodiacs on planets, planet season bonuses, sacrifice stats, Unity bonuses, trials
+const U0 = S.unityLayer(base);
+assert.ok(U0.ZL.every(x => x === 0) && U0.SL.every(x => x === 0) && U0.P.every(x => x === 1) && U0.UB.IP === 0);
+const zMult = { planet: 0, sign: 0, level: 1, stats: [{ stat: 0, valueL: 50, value: 1e50 }, { stat: 5, value: 3, valueL: Math.log10(3) }] };
+const pu = { ...base, unity: { unities: 9, equipped: [zMult], sacriL: [], trials: {} } };
+const U1 = S.unityLayer(pu);
+assert.equal(U1.ZL[0], 50); assert.equal(U1.add(5), 3);
+assert.equal(U1.P[0], 1.5);   // Sun with a Spring sign (Aries): ZodiacQualityMult 1.5
+assert.ok(Math.abs(U1.UB.IP - (2 + Math.log10(9))) < 1e-9 && Math.abs(U1.UB.eter - 1) < 1e-9);   // u=9: IP (1+u)^(2+log10 u), Σ 1+u
+const runU0 = S.simulate({ ...base, ec: 0 }, { maxTime: 20, stopOnStall: false }), runU1 = S.simulate({ ...pu, ec: 0 }, { maxTime: 20, stopOnStall: false });
+assert.ok(runU1.scoreL > runU0.scoreL + 10);
+// stat formulas: neutral at score 1, documented examples
+assert.equal(S.statValueL(2, 0), 0); assert.ok(Math.abs(S.statValueL(2, 10) - Math.log10(1.16)) < 1e-9);
+assert.ok(Math.abs(S.statValueL(15, 10) - Math.log10(1 / 1.2)) < 1e-9);
+assert.equal(S.statValueL(5, 0), Math.round(Math.log10(10) ** 1.5));
+// sacrifice score > 1 turns on the sacrifice stat
+const ps = { ...base, unity: { sacriL: [0, 0, 10], trials: {} } };
+assert.ok(Math.abs(S.unityLayer(ps).SL[2] - Math.log10(1.16)) < 1e-9);
+// Easy Trial 3 running lowers the common exponent (×0.6); completed raises it (×1.05)
+const tr = st => ({ ...base, unity: { trials: { Easy: [{}, {}, st] } } });
+const e0 = S.simulate({ ...base, ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon;
+assert.ok(Math.abs(S.simulate({ ...tr({ locked: true }), ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon - e0 * .6) < 1e-9);
+assert.ok(Math.abs(S.simulate({ ...tr({ completed: true }), ec: 0 }, { maxTime: .02, stopOnStall: false }).stats.expon - e0 * 1.05) < 1e-9);
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed and Dilation checks.');

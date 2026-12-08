@@ -16,7 +16,10 @@ const PICK = {
   version: true, score: true, expon: true, pMult: true, fastestInf: true, fastestEter: true, unlockedAch: true,
   slowdownPower: true, buyAmmoBuyable: true, gameSpeedBonus: true, infBroken: true, eterBroken: true,
   revolutions: true, promotions: true, prestigeExp: true, prestigeMult: true,
-  timeFlux: true, tfCustomSpeed: true, tfCapacityLevel: true, tfGainLevel: true, fastestEter: true,
+  timeFlux: true, tfCustomSpeed: true, tfCapacityLevel: true, tfGainLevel: true,
+  // later stages: whole game-state subtrees (no account or device data in them)
+  unityBroken: true, fastestUnity: true, scoreUnity: true, scoreEquality: true, timeUnity: true, timeEquality: true, timeInf: true, timeEtr: true,
+  unity: true, attacks: true, minerals: true, elements: true, tarot: true, plague: true, singularity: true, particles: true,
   automation: {
     autoAll: true, autoPrestige: true, autoInfinity: true, autoInfinityIP: true, autoEternity: true, autoInfTree: true, autoSlowdown: true,
     autoPromote: true, buyables: true, ascends: true, promotions: true, generators: true, stars: true, prestigeMinExpGain: true,

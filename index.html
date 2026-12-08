@@ -22,6 +22,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab">Laboratory</button>
 <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto">Automation</button>
 <button type="button" role="tab" id="tab-dil" aria-controls="panel-dil">Dilation</button>
+<button type="button" role="tab" id="tab-unity" aria-controls="panel-unity">Unity</button>
 <button type="button" role="tab" id="tab-miles" aria-controls="panel-miles">Milestones</button>
 <button type="button" role="tab" id="tab-save" aria-controls="panel-save">Save</button>
 <button type="button" role="tab" id="tab-about" aria-controls="panel-about">About</button>
@@ -159,6 +160,27 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <p>Tree points cost DP (the first e27 DP, then much more). This counts how many more points your DP buys, then places every free point, one at a time, on the node with the largest simulated gain: DP income after your next Dilated run, EP per second and Lab Points per second, after one hour of passive Eternities from Middle-2. A node opens once the node before it on its branch (the Center for the first ones) has a level; each goes to level 5. A tree respec refunds every point but also resets your DP and banked Score, so this plan only adds points.</p>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="treePlan">Plan tree points</button></div>
 <div id="treeOut" role="status"></div>
+</section>
+</div>
+<div role="tabpanel" id="panel-unity" aria-labelledby="tab-unity" hidden>
+<section aria-labelledby="unityTitle">
+<div class="row spread"><h2 id="unityTitle">Unity</h2><span id="unityStatus" class="status"></span></div>
+<p id="unityInfo">Import your save on the Save tab first.</p>
+<div id="unityNow"></div>
+<h3>Zodiacs on planets</h3>
+<p>Only zodiacs placed on planets count. Each planet also gives a bonus that depends only on the season of the zodiac's sign. Stats 5 (slowdown power), 17 (free Lab levels) and 22 (luck) add up; all others multiply.</p>
+<div class="scroll"><table id="unityZodiacs"><thead><tr><th>Planet</th><th>Zodiac</th><th>Stats</th><th>Planet bonus</th></tr></thead><tbody id="unityZodiacsB"></tbody></table></div>
+<h3>Totals the simulator uses</h3>
+<div class="scroll"><table class="num"><thead><tr><th>Stat</th><th>Zodiacs</th><th>Sacrifice</th><th>What it changes</th></tr></thead><tbody id="unityTotalsB"></tbody></table></div>
+<p id="unityPlanetTotals"></p>
+<h3>Best placement</h3>
+<p>Tries every zodiac you own (on planets and in the inventory) on every open planet, including swaps, and keeps a change when the simulated gain improves: best EP per second in an ordinary Eternity, DP income after a 1-minute Dilated run, and Lab Points per second. Moving zodiacs costs a Unity reset in the game.</p>
+<div class="row" style="margin-top:12px"><button class="primary" type="button" id="planetPlan">Plan zodiac placement</button></div>
+<div id="planetOut" role="status"></div>
+<h3>Trials</h3>
+<p>Lock a trial, then reset your Unity, to run it. Easy trials finish with an Infinity before any Infinity or Eternity, Medium trials with an Eternity before any Eternity, Hard and Insane trials at Unite unless a goal is listed. Each completed trial also saves 2 Eternity Challenge completions through a Unity (50 at most).</p>
+<div class="scroll"><table id="unityTrials"><thead><tr><th>Trial</th><th>Status</th><th>Restriction</th><th>Reward</th></tr></thead><tbody id="unityTrialsB"></tbody></table></div>
+<p><small>Unity formulas are taken from the game code. They are not checked against a save that has Unity yet, and the exp factors behind zodiac levels are not decoded, so zodiac levels and stat values are read from your save rather than predicted.</small></p>
 </section>
 </div>
 <div role="tabpanel" id="panel-miles" aria-labelledby="tab-miles" hidden>
@@ -404,6 +426,7 @@ function render() {
  if (typeof renderSpeed === 'function') renderSpeed();
  if (typeof renderDil === 'function') renderDil();
  if (typeof renderMiles === 'function') renderMiles();
+ if (typeof renderUnity === 'function') renderUnity();
  setText('handicap',handicap(ec,d) + ' · Score goal ' + scoreFmt(target));
  el('allocation').replaceChildren(...build.map((points,i) => {
   const tile = document.createElement('div');
@@ -923,6 +946,90 @@ function duEffectText(i, d) {
   'DP ×' + dpText(d.du2L), '+' + x(d.du3) + ' free RP levels', 'common exponent ×' + x(d.du4), 'Supernova bonuses ^' + x(d.du5),
   'generator exponent ×' + x(d.du6), 'EP ×' + dpText(d.du7L), 'ascension power ×' + x(d.du8), 'Lab Power ×' + x(d.du9) ][i];
 }
+const STAT_USE = ['Mult gain', 'Promotion strength', 'Common exponent', 'Ascension power', 'Lap speed', 'Slowdown power (+)', 'IP gain (power)', 'Infinities gained',
+ 'Generator exponent', 'Generator multiplier per purchase', 'Star base', 'Stardust exponent', 'Eternities gained', 'EP gain (power)', 'Lab Power strength',
+ 'Supernova requirement (power)', 'DP gain (power)', 'Free Lab RP levels (+)', 'Tree point cost (power)', 'Dilation Tree Center', 'Dilation Tree branch boost',
+ 'Game speed', 'Zodiac luck (+)', 'Zodiac quality'];
+const PLANET_USE = ['Zodiac quality', 'Zodiac luck', 'Unity bonuses (power)', 'Eternity bonuses (power)', 'Eternities gained', 'Infinities gained', 'DP gain',
+ 'Star cost (power)', 'Game speed', 'Lap speed', 'Supernova bonuses (power)', 'Dilation Upgrade strength'];
+const TRIALS = [
+ ['Easy 1', 'Circles 7 to 10 cannot be bought', 'Base zodiac quality ×1.4'], ['Easy 2', 'No promotions', 'Trials exp factor'],
+ ['Easy 3', 'Common exponent ×0.6', 'Common exponent ×1.05'], ['Easy 4', 'No prestige or promotions', 'Unlocks Mars'],
+ ['Easy 5', 'Common exponent at most 0.7', 'Max Score exp factor'], ['Easy 6', 'No ascending, prestige or promotions', 'Planet shop'],
+ ['Medium 1', 'Only generators 1 and 2', 'Zodiac luck ×1.337'], ['Medium 2', 'No stars', 'Infinity Challenges stay complete'],
+ ['Medium 3', 'No prestige', 'Supernova without an Eternity reset; auto tree points and Dilation Upgrades'],
+ ['Medium 4', 'At most 2 Infinities after breaking Infinity', 'Auto Unity'], ['Medium 5', 'At most 1 Infinity after breaking Infinity', 'Tree-point exp factor'],
+ ['Medium 6', 'Circles 6 to 10 cannot be bought; no prestige or promotions', 'Fastest Eternity set to 0.005 s'],
+ ['Hard 1', 'Fewer than 21 tree points', 'DP exp factor'], ['Hard 2', 'No RP, Lab or RP upgrades', 'Lab-level exp factor'],
+ ['Hard 3', 'No Supernova', 'Zodiac auto-sell'], ['Hard 4', 'Supernova 10 at most, 1,500 AP at most', 'AP exp factor'],
+ ['Hard 5', 'Fewer than 3 tree points; Dilation Upgrades at most 50', 'Cheaper relics'], ['Hard 6', 'No Dilation, no Eternity Challenges', 'EP exp factor'],
+ ['Insane 1', 'Dilation Upgrade 1 off, Dilation Upgrades squared; goal: all 65 tree points', '+10 saved challenge completions'],
+ ['Insane 2', 'Common exponent ÷1,000,000; goal: Unite with Score e5,800,000', 'Eternity Challenges kept through a Unity'],
+ ['Insane 3', 'IP gain crushed, EP ÷1000, DP tied to Eternities', 'Passive IP and EP'],
+ ['Insane 4', 'Eternity Challenge reward penalties; goal: e2,025.9 IP and e705.3 EP', 'Eternity Challenge difficulty 6'],
+ ['Insane 5', 'Dilation Upgrade 1 off, Dilation Upgrades ^1.5, DP ^0.000075; goal: all 65 tree points', 'Dilation Score counts live'],
+ ['Insane 6', 'Attacks handicapped; goal: attack level 100', 'Passive Unities'],
+ ['Bonus', 'Plague stage with a Decay reticulum at half level or less', 'Refine node costs ÷e6750']];
+function renderUnity() {
+ const on = !!imported && !!imported.profile?.unity;
+ el('planetPlan').disabled = !on || simBusy;
+ const clear = () => { for (const id of ['unityNow', 'unityZodiacsB', 'unityTotalsB', 'unityTrialsB', 'planetOut']) el(id).replaceChildren(); setText('unityPlanetTotals', ''); };
+ if (!on) { setText('unityInfo', imported ? 'This save was imported before Unity support. Import it again on the Save tab.' : 'Import your save on the Save tab first.'); setText('unityStatus', ''); clear(); return; }
+ const p = imported.profile, u = p.unity, U = RISim.unityLayer(p);
+ const epL = p.lab ? p.lab.epL : -Infinity, needL = Math.log10(1.08) + 2466;
+ setText('unityStatus', u.unities > 0 ? 'Unity reached' : 'Not reached yet');
+ setText('unityInfo', u.unities > 0 ? 'Unity totals from your save. Every simulation on this page includes them.' :
+  'You have not reached Unity yet. Unity needs ' + numText(needL) + ' EP; you have ' + numText(epL) + ' EP. The numbers below are what the simulator assumes, all neutral until then.');
+ const f = l => l > 3 ? '×e' + format(Math.round(l * 100) / 100) : '×' + format(Math.round(10 ** l * 1000) / 1000);
+ const lines = [
+  'Unities: ' + format(u.unities) + (u.passive > 0 ? ' (+' + format(u.passive) + ' passive)' : '') + '. Each Unite gives exactly one, so Unite whenever you can: at ' + numText(needL) + ' EP, with a 1-second cooldown.',
+  'Unity bonuses: IP ' + f(U.UB.IP) + ', EP ' + f(U.UB.EP) + ', Eternities gained ' + f(U.UB.eter) + ', DP ' + f(U.UB.DP) + '. One more Unity: ' +
+   (() => { const n = RISim.unityBonusesL(u.unities + 1, U.P[2]); return 'IP ' + f(n.IP) + ', EP ' + f(n.EP) + ', Eternities ' + f(n.eter) + ', DP ' + f(n.DP); })() + '.',
+  'Trials completed: ' + Object.values(U.trials).flat().filter(t => t.completed).length + ' of 25' + (U.broken ? ' · Unity is broken (the EP cap is gone)' : '') + '.'
+ ];
+ el('unityNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ const zText = z => RISim.SIGNS[z.sign] + ' · ' + (RISim.RARITIES[z.rarity] || '?') + (z.rarityPlus ? '+' + z.rarityPlus : '') + ' · level ' + format(z.level);
+ const statText = st => RISim.ZODIAC_STATS[st.stat] + ' ' + ([5, 17, 22].includes(st.stat) ? '+' + format(Math.round(st.value * 1000) / 1000) : f(st.valueL));
+ el('unityZodiacsB').replaceChildren(...u.equipped.slice().sort((a, b) => a.planet - b.planet).map(z => {
+  const tr = document.createElement('tr'), se = RISim.signSeason(z.sign), pb = se >= 0 && z.planet >= 0 ? RISim.PLANET_BONUS[z.planet][se] : null;
+  for (const v of [RISim.PLANETS[z.planet] || '?', zText(z), z.stats.map(statText).join(', '), pb ? RISim.PLANET_STATS[pb[0]] + ' ×' + pb[1] : '–']) tr.insertCell().textContent = v;
+  return tr;
+ }));
+ if (!u.equipped.length) { const tr = document.createElement('tr'); tr.insertCell().textContent = 'No zodiacs on planets.'; el('unityZodiacsB').append(tr); }
+ el('unityTotalsB').replaceChildren(...RISim.ZODIAC_STATS.map((n, k) => {
+  const add = [5, 17, 22].includes(k), z = U.ZL[k], sa = U.SL[k];
+  const tr = document.createElement('tr');
+  for (const v of [n, add ? '+' + format(Math.round(z * 1000) / 1000) : f(z), add ? '+' + format(Math.round(sa * 1000) / 1000) : f(sa), STAT_USE[k]]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+ setText('unityPlanetTotals', 'Planet totals: ' + RISim.PLANET_STATS.map((n, k) => U.P[k] !== 1 ? PLANET_USE[k] + ' ×' + format(Math.round(U.P[k] * 1000) / 1000) : null).filter(Boolean).join(', ') + (U.P.every(x => x === 1) ? 'none yet.' : '.'));
+ const flat = [...U.trials.ET, ...U.trials.MT, ...U.trials.HT, ...U.trials.IT, ...U.trials.B];
+ el('unityTrialsB').replaceChildren(...TRIALS.map(([n, r, w], i) => {
+  const t = flat[i] || {}, tr = document.createElement('tr');
+  if (t.locked) tr.className = 'active';
+  for (const v of [n, t.completed ? 'Done' : t.locked ? 'Running' : 'Open', r, w]) tr.insertCell().textContent = v;
+  return tr;
+ }));
+ if (simBusy) return;
+ const r = data['planets/' + imported.at + '/' + settings().rp]?.planets;
+ if (!r) { el('planetOut').replaceChildren(); return; }
+ const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
+ if (!r.changed) line('Your current placement is already the best the search found (' + r.runs + ' simulated runs).', 'best');
+ else {
+  line('Move zodiacs: ' + duGainText(r.gain) + ' (' + r.runs + ' simulated runs).', 'best');
+  const ol = document.createElement('ol');
+  for (const x of r.place) { const li = document.createElement('li'); li.textContent = RISim.PLANETS[x.planet] + ': ' + zText(x.zodiac) + ' (' + x.zodiac.stats.map(statText).join(', ') + ')'; ol.append(li); }
+  nodes.push(ol);
+ }
+ el('planetOut').replaceChildren(...nodes);
+}
+el('planetPlan').onclick = () => withBusy(async () => {
+ const key = 'planets/' + imported.at + '/' + settings().rp;
+ const r = await runJob({ kind: 'planets', profile: { ...imported.profile, maximumRP: settings().rp }, settings: imported.settings },
+  q => setText('planetOut', 'Simulating placements · ' + q.runs + ' runs'));
+ (data[key] ||= emptyCase()).planets = r;
+ persist();
+});
 const MILES_ETR = ['Macros', 'Keep automations', 'Animals', 'Buying in Revolution no longer costs Score', 'Automatic IP adjuster', 'Eternity Challenges',
  'Autobuy the Infinity tree', 'Autobuy generators', 'Autobuy stars and auto-Eternity', 'Break Eternity', 'IP ×1.05 per Eternity (up to 1,000 Eternities)'];
 const MILES_ANI = ['Slowdown', 'Auto slowdown', 'Laboratory', 'Promotions no longer reset anything', 'Passive IP', '+10 free levels for every RP upgrade', 'Dilation'];
@@ -973,7 +1080,7 @@ function renderDil() {
   'While Dilated, the common exponent, generator and star exponents, ascension power, lap speed and IP gain are penalized; EC10 applies the same penalties cubed without Dilating you. Dilation Upgrade 1 weakens all of them.');
  const lines = [
   'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? numText(d.maxScoreL) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
-  (d.etersPerSec > 0 ? 'Passive Eternities (Middle-2): ' + format(Math.round(d.etersPerSec * 3600)) + ' per hour. ' : '') + 'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
+  (d.etersPerSec > 0 ? 'Passive Eternities (Middle-2): ' + format(Math.round(d.etersPerSec * 3600)) + ' per hour. ' : '') + 'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought, d.dtpExp)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
  ];
  el('dilNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
  el('duTableWrap').hidden = false;
@@ -1063,7 +1170,7 @@ el('dilPlan').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- game speed (Time Flux)
-const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree'];
+const simCacheFields = ['sim', 'plan', 'farm', 'animals', 'tune', 'ap', 'dil', 'du', 'tree', 'planets'];
 function renderSpeed() {
  const on = !!imported;
  el('gameSpeed').disabled = !on || simBusy;
@@ -1084,7 +1191,7 @@ el('gameSpeed').addEventListener('input', () => {
 });
 
 // ---------------------------------------------------------------- tabs
-const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'miles', 'save', 'about'];
+const tabs = ['next', 'challenges', 'supernova', 'farm', 'animals', 'lab', 'auto', 'dil', 'unity', 'miles', 'save', 'about'];
 function showTab(name, push = true) {
  if (!tabs.includes(name)) name = imported ? 'next' : 'save';
  for (const t of tabs) {

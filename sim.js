@@ -59,6 +59,105 @@ function starCostL(n) {
   return L(1.001) + 200 + 15 * (n - 32);
 }
 
+// ---------------------------------------------------------------- Unity layer (neutral before Unity)
+// Z[k] zodiac stat totals (planet-equipped zodiacs), S[k] sacrifice stats, P[k] planet stats, UB Unity bonuses (log10),
+// trial flags. Stats 5 (slowdown power), 17 (free lab levels) and 22 (luck add) are additive with neutral 0.
+const ZODIAC_STATS = ['MultsGain', 'PromPower', 'CommonExponent', 'AscensionPower', 'LapsSpeed', 'SlowdownPower', 'IPGain', 'InfinityGain',
+  'GenExponent', 'MultPerBoughtGen', 'StarBase', 'StardustExponent', 'EternityGain', 'EPGain', 'LabMultPower', 'SupernovaReq', 'DPGain',
+  'FreeLabLevels', 'DTPCost', 'CenterDTUEff', 'Ach29Reward', 'GameSpeed', 'LuckAdd', 'ZodiacQualityMult'];
+const PLANET_STATS = ['ZodiacQualityMult', 'LuckMult', 'UnityRewards', 'EternityRewards', 'EternityGain', 'InfinityGain', 'DPMult', 'StarCost',
+  'GameSpeed', 'LapSpeed', 'SupernovaRewards', 'DilationUpgradesPower'];
+const ADD_STATS = new Set([5, 17, 22]);
+const TRIAL_TIERS = ['Easy', 'Medium', 'Hard', 'Insane', 'Bonus'];
+const PLANETS = ['Sun', 'Mercury', 'Venus', 'Moon', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron', 'Fortune'];
+const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+const RARITIES = ['Garbage', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Godly', 'Divine', 'Immortal', 'Ethereal', 'Amazing', 'Prime', 'Rainbow', 'Galactic', 'Ultima'];
+// season of a sign: 0 Spring {Aries, Taurus, Pisces}, 1 Summer {Gemini, Cancer, Leo}, 2 Autumn {Virgo, Libra, Scorpio}, 3 Winter {Sagittarius, Capricorn, Aquarius}
+const signSeason = sg => sg === 11 ? 0 : sg >= 0 && sg < 11 ? Math.floor((sg + 1) / 3) % 4 : -1;
+// candidate stats of a sign: element base (Fire 0, Earth 6, Wind 12, Water 18) + range offset (0/1/2), four in a row
+const signStats = sg => { const b = [0, 6, 12, 18][sg % 4] + Math.floor(sg / 4); return [b, b + 1, b + 2, b + 3]; };
+// planet bonus by the season of the zodiac on it: [PlanetStatType, value] for Spring, Summer, Autumn, Winter
+const PLANET_BONUS = [
+  [[0, 1.5], [1, 1.15], [2, 1.1], [3, 1.2]], [[4, 2], [5, 10], [6, 2], [7, .9]], [[8, 1.2], [9, 3], [10, 1.02], [11, 1.05]],
+  [[1, 1.2], [2, 1.15], [3, 1.15], [0, 1.3]], [[5, 5], [6, 1.8], [7, .85], [4, 2]], [[9, 2], [10, 1.03], [11, 1.03], [8, 1.1]],
+  [[2, 1.1], [3, 1.2], [0, 1.2], [1, 1.1]], [[6, 5], [7, .93], [4, 3], [5, 3]], [[10, 1.04], [11, 1.06], [8, 1.4], [9, 10]],
+  [[3, 1.15], [0, 1.25], [1, 1.25], [2, 1.15]], [[7, .9], [4, 2], [5, 100], [6, 2.5]], [[1, 1.5], [1, 1.5], [1, 1.5], [1, 1.5]]];
+// Zodiac / sacrifice stat value from a stat score, as log10 (multiplicative stats) or the plain value (stats 5, 17, 22).
+// xL = log10(score). Formulas and softcaps from UnityData.GetStatValue.
+const sc = (v, T, q) => v > T ? T * (v / T) ** q : v;
+const scLo = (v, T, q) => v < T ? T * (v / T) ** q : v;
+function statValueL(k, xL) {
+  const lg = Math.max(0, xL);   // x = max(1, score)
+  const x = 10 ** Math.min(lg, 300);
+  let v;
+  switch (k) {
+    case 0: {   // MultsGain: 10^e with softcaps on e (e = log10(1.35)·x); returned as log10 = e
+      let le = L(L(1.35)) + lg;   // log10(e)
+      const lin = (T, f) => { if (le > L(T)) le = L(T + f * (10 ** le - T)); };
+      if (le < 300) { lin(1000, .1); lin(1e6, .01); } else le += L(.001);
+      if (le > 6) le = 6 + .25 * (le - 6);
+      if (le > L(6e6)) le = L(6e6) + .01 * (le - L(6e6));
+      if (le > 8) le = 8 + .001 * (le - 8);
+      if (le > 9) le = 9 * ((le) / 9) ** .01;   // e = 10^(9·(lg(e+1)/9)^0.01)
+      return 10 ** le;
+    }
+    case 1: v = 1.2 ** lg; v = sc(v, 2, .3); v = Math.round(sc(v, 1e8, .05)); v = Math.round(sc(v, 1e50, .025)); return L(v);
+    case 2: v = 1 + .016 * lg; v = sc(v, 1.2, .115); v = sc(v, 1.4, .05); return L(v);
+    case 3: v = 1.5 ** lg; v = sc(v, 5, .25); v = Math.round(sc(v, 1e15, .06)); v = Math.round(sc(v, 1e100, .03)); return L(v);
+    case 4: { let l = lg * L(2); if (l > 100) l = 100 + .03 * (l - 100); return l; }
+    case 5: v = Math.round(L(x + 9) ** 1.5); return Math.round(sc(v, 1e6, .015));
+    case 6: return L(sc(1 + .025 * lg, 4, .1));
+    case 7: { let l = lg * L(3); if (l > 108) l = 108 + .02 * (l - 108); return l; }
+    case 8: v = 1 + .024 * lg; v = sc(v, 4, .03); return L(sc(v, 5, .02));
+    case 9: return L(sc(1 + .007 * lg, 2, .07));
+    case 10: { let l = lg * L(1.8); if (l > 25) l = 25 + .05 * (l - 25); if (l > 250) l = 250 + .01 * (l - 250); return l; }
+    case 11: return L(sc(1 + .02 * lg, 3, .075));
+    case 12: { let l = lg * L(2); if (l > 64) l = 64 + .02 * (l - 64); return l; }
+    case 13: return L(sc(1 + .011 * lg, 1.5, .08));
+    case 14: v = 1 + .012 * lg; v = sc(v, 2.5, .15); return L(sc(v, 5, .05));
+    case 15: v = 1 / (1 + .02 * lg); v = scLo(v, .8, .1); return L(scLo(v, .5, .05));
+    case 16: v = 1 + .05 * lg; for (const [T, q] of [[1.5, .4], [1.6, .15], [1.8, .08], [2, .04]]) v = sc(v, T, q); return L(v);
+    case 17: v = Math.round(5 * L(x + 9) ** 3); v = Math.round(sc(v, 1e5, .04)); return Math.round(sc(v, 5e5, .02));
+    case 18: v = 1 / (1 + .015 * lg); for (const [T, q] of [[.99, .5], [.95, .1], [.9, .1]]) v = scLo(v, T, q); return L(v);
+    case 19: return L(sc(1 + .02 * lg, 500, .05));
+    case 20: v = 1 + .005 * lg; for (const [T, q] of [[1.02, .05], [1.03, .1], [1.04, .025]]) v = sc(v, T, q); return L(v);
+    case 21: return L(sc(1 + .1 * lg, 2, .03));
+    case 22: return .07 * (L(20) + .45 * (lg - L(20)));
+    case 23: return L(1 + .04 * lg);
+  }
+  return 0;
+}
+// Unity bonuses (log10) from unities u and the planet UnityRewards exponent bp
+function unityBonusesL(u, bp = 1) {
+  const l = L(Math.max(1, u));
+  return { IP: (2 + l) * L(1 + u) * bp, EP: (1 + .25 * l) * L(1 + u) * bp, eter: L(1 + u) * bp, DP: (.5 + .125 * l) * L(1 + 3 * u) * bp };
+}
+// The Unity layer as the core formulas see it. ZL/SL: log10 of each multiplicative zodiac/sacrifice stat total (additive stats
+// 5, 17, 22 hold plain values). P: planet stats. Everything is neutral without Unity.
+function unityLayer(p) {
+  const u = p.unity || {};
+  const ZL = ZODIAC_STATS.map(() => 0);
+  for (const z of u.equipped || []) for (const st of z.stats || []) {
+    if (!(st.stat >= 0 && st.stat < 24)) continue;
+    if (ADD_STATS.has(st.stat)) ZL[st.stat] += st.value; else ZL[st.stat] += st.valueL;
+  }
+  const SL = ZODIAC_STATS.map((_, k) => u.sacriL && u.sacriL[k] > 0 ? statValueL(k, u.sacriL[k]) : 0);
+  const P = PLANET_STATS.map(() => 1);
+  for (const z of u.equipped || []) {
+    const pi = z.planet, se = signSeason(z.sign);
+    if (pi >= 0 && pi < 12 && se >= 0) { const [t, val] = PLANET_BONUS[pi][se]; P[t] *= val; }
+  }
+  const unities = u.unities || 0;
+  const UB = unityBonusesL(unities, P[2]);
+  const t = u.trials || {};
+  const tier = n => (t[n] || []).concat(Array(6).fill(null)).slice(0, n === 'Bonus' ? 1 : 6).map(x => ({ locked: !!(x && x.locked), completed: !!(x && x.completed) }));
+  const trials = { ET: tier('Easy'), MT: tier('Medium'), HT: tier('Hard'), IT: tier('Insane'), B: tier('Bonus') };
+  const group = k => trials[k].every(x => x.completed);
+  const zsL = k => ZL[k] + SL[k];
+  return { unities, ZL, SL, P, UB, trials, group, broken: !!u.broken || group('HT'), zsL, zs: k => 10 ** zsL(k),
+    add: k => ZL[k] + SL[k], count: (u.equipped || []).length };
+}
+
 // ---------------------------------------------------------------- profile -> constants
 function derive(p) {
   const has = new Set(p.animals);
@@ -74,9 +173,11 @@ function derive(p) {
   const reward = p.ecDone.map((c, k) => EC_REWARD[k][Math.min(c, 5)]);   // indexed by completed difficulty
   const inEC = k => k === ec;
   const sn = p.supernova;
+  const U = unityLayer(p);
   const dil = dilationState(p);
-  // Supernova bonuses are raised to Dilation Upgrade 5 × Dilation Tree Middle-3
-  const SN = [(1 + .5 * sn) ** dil.snPow, (1 + .4 * sn) ** dil.snPow, 2 ** (sn * dil.snPow), 3 ** (sn * dil.snPow), Math.round((2 * sn) ** dil.snPow)];
+  // Supernova bonuses are raised to Dilation Upgrade 5 × Dilation Tree Middle-3, then to the planet SupernovaRewards stat
+  const snP = dil.snPow, pSN = U.P[10];
+  const SN = [((1 + .5 * sn) ** snP) ** pSN, ((1 + .4 * sn) ** snP) ** pSN, (2 ** (sn * snP)) ** pSN, (3 ** (sn * snP)) ** pSN, Math.round((2 * sn) ** snP) ** pSN];
   // Eternity bonuses (log10)
   const s = sigma;
   let b = [s + 1, s + 1, s / 10 + 1, Math.floor((s + 1) ** 1.2), (s + 1) ** 1.1];
@@ -85,8 +186,9 @@ function derive(p) {
     b = b.map((v, i) => (v / T[i]) ** .1 * T[i]);
     b[3] = Math.floor(b[3]);
   }
-  const bonusL = b.map(v => L(v) + L(SN[0]));
-  bonusL[5] = (s >= 10 ? 10 * L(s) : s) + L(SN[0]);
+  // planet EternityRewards raises every Eternity bonus
+  const bonusL = b.map(v => (L(v) + L(SN[0])) * U.P[3]);
+  bonusL[5] = ((s >= 10 ? 10 * L(s) : s) + L(SN[0])) * U.P[3];
   // free RP levels
   let free = p.ecDone[6] > 0 ? EC_REWARD[6][Math.min(p.ecDone[6], 5)] : 0;
   if (aniMil[5]) free += 10;
@@ -94,7 +196,7 @@ function derive(p) {
   if (ecMil[4]) k = Math.floor(sn * .25);
   if (ecMil[5]) k = Math.floor(sn * .5);
   if (ecMil[6]) k = sn;
-  if (!aniMil[2]) free = 0; else free += k + dil.freeRP;
+  if (!aniMil[2]) free = 0; else free += k + dil.freeRP + Math.floor(U.add(17));
   const N = p.rp.map(v => v + free);
   let rpE = [N[0] * L(4), 1 + .25 * N[1], 1 + .15 * N[2], 1 + .5 * N[3], .02 * N[4], .01 * N[5]];
   if (rpE[5] > 5) rpE[5] = 5 * (rpE[5] / 5) ** .5;
@@ -112,10 +214,12 @@ function derive(p) {
     A, has, sigma, compChallenges, etrMil, aniMil, ecMil, etrMilAmo: count(etrMil), aniMilAmo: count(aniMil), SN, bonusL, free, rpE,
     reward, ec, d, inEC, ach, achBonusL, icDone, ctt, ic9Best: p.ic9Best,
     penalty: ec >= 0 ? EC_PENALTY[ec][d - 1] : 1,
-    dil, inDil: !!p.dilated,
+    dil, inDil: !!p.dilated, U,
     goalL: p.target === 'supernova' ? supernovaReqL(sn, dil.snReqExp) : ec >= 0 ? EC_GOAL[ec][d - 1] : Infinity,
     spendable: !etrMil[3], noPrestigeReset: ecMil[1], noPromoteReset: aniMil[3], passiveIP: aniMil[4],
-    sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1]
+    sn, eterBroken: etrMil[9], slowdownUnlocked: aniMil[0] && aniMil[1],
+    // Unity: slowdown power (1 + zodiac + sacrifice), generator multiplier base 2·Z9·max(1,S9)
+    slowdownPower: 1 + U.add(5), genBaseL: L(2) + U.ZL[9] + Math.max(0, U.SL[9])
   };
 }
 
@@ -166,6 +270,9 @@ function promoEffect(type, lv, p4, c, r) {
     if (has(29) && c.icDone) e *= 1 + Math.log2(3600 / Math.max(c.ic9Best, .01) + 1) / 5;
   }
   if (c.icDone && e > 0) e = e ** 1.05;   // IC5 reward
+  // zodiac PromPower: Lap promotion multiplies, the others scale their bonus part
+  const z1 = c.U.zs(1);
+  if (z1 !== 1) e = type === 1 ? e * z1 : (e - 1) * z1 + 1;
   return Number.isFinite(e) ? e : 1;
 }
 
@@ -215,6 +322,7 @@ function multipliers(r, c) {
   // mult gain base
   let base = L(.01) + L(r.promos[0].eff) + c.achBonusL + (c.ach(15) ? L(1.05) : 0) + (c.ach(29) ? L(1.1) : 0) + r.genMultL + c.bonusL[0];
   if (c.icDone) base += .2 * L(r.timeInf + 1);
+  base += c.U.zsL(0);
   // ascension power
   let asc = r.promos[2].eff + (has(20) ? 1 : 0) + (has(8) ? 2 : 0) + (c.icDone ? 2 : 0);
   let ascL = L(asc);
@@ -223,6 +331,7 @@ function multipliers(r, c) {
   if (has(28)) ascL += L(infs1L / L(8) / 10 + 1);
   ascL += c.bonusL[2] + L(c.rpE[1]) + L(c.reward[4]) + L(c.dil.du8);
   if (A(36)) ascL += LOG2;
+  ascL += c.U.zsL(3);
   if (c.inEC(4)) ascL *= c.penalty;
   if (c.inDil) ascL *= c.dil.pen.asc;
   if (c.inEC(9)) ascL *= Math.max(0, c.dil.pen.asc ** 3);
@@ -233,6 +342,7 @@ function multipliers(r, c) {
   if (A(24)) lapL += L(3);
   if (A(25)) lapL += L(5);
   lapL += c.inEC(0) ? -L(c.penalty) : L(c.reward[0]);
+  lapL += c.U.zsL(4) + L(c.U.P[9]);
   if (c.inDil) { if (lapL >= 0) lapL *= c.dil.pen.lap1; lapL -= L(c.dil.pen.lap2); }
   if (c.inEC(9)) { if (lapL >= 0) lapL *= c.dil.pen.lap1 ** 3; lapL -= 3 * L(c.dil.pen.lap2); }
   r.baseL = base; r.ascL = ascL; r.lapL = lapL;
@@ -260,6 +370,13 @@ function exponent(r, c) {
   for (let id = 81; id <= 89; id++) if (A(id)) e *= 1.001;
   if (c.inEC(1)) e *= c.penalty;
   e *= c.dil.du4;
+  // Unity: zodiac/sacrifice Common Exponent, Easy Trial 3 (×0.6 while running, ×1.05 once done), Easy Trial 5 cap, Insane Trial 2
+  const T = c.U.trials;
+  e *= c.U.zs(2);
+  if (T.ET[2].locked) e *= .6;
+  if (T.ET[2].completed) e *= 1.05;
+  if (T.ET[4].locked) e = Math.min(e, .7);
+  if (T.IT[1].locked) e /= 1e6;
   if (c.inDil) e /= c.dil.pen.power;
   if (c.inEC(9)) e /= c.dil.pen.power ** 3;
   r.expon = e;
@@ -286,6 +403,7 @@ function genExponent(r, c) {
   if (c.inEC(3)) g /= c.penalty; else g *= c.reward[3];
   g *= c.reward[8];
   g *= c.dil.du6;
+  g *= c.U.zs(8);
   if (c.inDil) g /= c.dil.pen.genExp;
   if (c.inEC(9)) g /= c.dil.pen.genExp ** 3;
   r.genExp = g;
@@ -308,7 +426,7 @@ function revolutions(r, c, dt) {
     }
     ci.speedL = sp;
     ci.ppsL = sp - L(i + 1);
-    let multGainL = r.baseL + r.ascL * (ci.asc + r.slowdown);
+    let multGainL = r.baseL + r.ascL * (ci.asc + r.slowdown * c.slowdownPower);
     if (i < 3 && c.ach(27)) multGainL += L(1.6);
     // progress and laps
     let lapsL = NEG;
@@ -345,7 +463,7 @@ function generators(r, c, dt) {
   const incomes = [];
   for (let i = 0; i < 10; i++) {
     const g = r.gens[i];
-    let m = g.amount > 0 ? (g.amount - 1) * LOG2 : -LOG2;
+    let m = g.amount > 0 ? (g.amount - 1) * c.genBaseL : -c.genBaseL;
     if (has(0)) { if (i <= r.sdUpg[0]) m += infsL === NEG ? -Infinity : infsL; }
     else if (i === 0) m = NEG;
     if (has(0) && i === 0) {
@@ -396,6 +514,7 @@ function stars(r, c, dt) {
   if (A(45)) m *= 1.3;
   if (A(17)) m *= 1.3;
   if (A(55)) m *= 1.5;
+  m *= c.U.zs(10);
   base *= m;
   const total = base + .275 * r.starUpg[0] * m;
   let dustL = r.stars > 0 ? r.stars * L(total) + L(.25) + c.bonusL[5] : NEG;
@@ -404,6 +523,7 @@ function stars(r, c, dt) {
   if (A(46)) e += .05;
   for (const [id, f] of [[56, 1.05], [37, 1.03], [47, 1.02], [57, 1.01], [19, 1.01], [29, 1.01], [39, 1.01], [49, 1.01], [59, 1.01]]) if (A(id)) e *= f;
   for (let id = 91; id <= 98; id++) if (A(id)) e *= 1.01;
+  e *= c.U.zs(11);
   if (c.inDil) e /= c.dil.pen.starExp;
   if (c.inEC(9)) e /= c.dil.pen.starExp ** 3;
   r.starExp = e;
@@ -420,9 +540,12 @@ function epGainL(r, c) {
   if (c.A(51)) g += LOG2;
   if (r.IPL >= 330) g += LOG2 + LOG2 * (r.IPL - 330) / 3;
   g += L(c.rpE[3]) + L(c.SN[3]) + c.dil.du7L;
+  g += c.U.UB.EP;
+  g *= c.U.zs(13);
   for (const [T, q] of EP_SOFT) if (g > T) g = T + (g - T) * q;
   if (g > 10000) g = 10000 * (g / 10000) ** .2;
-  if (g > L(1.084) + 2466) g = L(1.084) + 2466;
+  if (!c.U.broken && g > L(1.084) + 2466) g = L(1.084) + 2466;
+  if (c.U.trials.IT[2].locked) g -= 3;
   return lFloor(g);
 }
 
@@ -443,6 +566,7 @@ function gains(r, c) {
   if (A(63)) a += 7;
   for (let id = 64; id <= 69; id++) if (A(id)) a += 6;
   a += c.rpE[0];
+  a += c.U.UB.IP;
   if (c.etrMil[10]) {
     let E = c.sigma;
     if (E > 1000) E = 1000 * (E / 1000) ** .1;
@@ -456,6 +580,8 @@ function gains(r, c) {
     else brk = 1 + (35000 - (L(1.79) + 3080)) / 100 + (S - 35000) / 1500;
   }
   let ip = lFloor(a + brk);
+  if (c.U.zsL(6) !== 0) ip = lFloor(lFloor(ip * 10 ** c.U.ZL[6]) * 10 ** c.U.SL[6]);
+  if (c.U.trials.IT[2].locked) ip = (Math.max(0, lAdd(ip, 0))) ** .268;
   if (c.inEC(7)) ip = lFloor(ip * c.penalty);
   ip = lFloor(ip * c.reward[7]);
   if (c.inDil) ip = lFloor(ip * c.dil.pen.ip);
@@ -468,6 +594,7 @@ function gains(r, c) {
   if (c.ach(85)) g += LOG2;
   g += c.bonusL[3];
   if (A(32)) g += L(c.aniMilAmo + 1);
+  g += c.U.zsL(7) + L(c.U.P[5]);
   r.infGainL = g;
 }
 
@@ -556,7 +683,7 @@ function automate(r, c, s, dt) {
   }
   // stars and star/stardust upgrades
   if (r.upg.has(41) && !c.inEC(2)) {
-    while (r.IPL >= starCostL(r.stars)) { r.IPL = lSub(r.IPL, starCostL(r.stars)); r.stars++; }
+    while (r.IPL >= starCostL(r.stars) * c.U.P[7]) { r.IPL = lSub(r.IPL, starCostL(r.stars) * c.U.P[7]); r.stars++; }
     for (let j = 0; j < 2; j++) {
       const bL = j ? 39 : 36, iL = j ? 21 : 12;
       const totL = bL + iL * r.starUpg[j];
@@ -602,7 +729,8 @@ const DEFAULT_SETTINGS = {
 function simulate(profile, settings = {}, onProgress) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   const c = derive(profile);
-  c.gameSpeed = profile.gameSpeed || 1;
+  // game speed: Time Flux × Unity game speed bonus (zodiac/sacrifice GameSpeed × planet GameSpeed)
+  c.gameSpeed = (profile.gameSpeed || 1) * c.U.zs(21) * c.U.P[8];
   const r = newRun(c, profile);
   const trace = [];
   let nextTrace = 0, steps = 0, bestL = 0, bestT = 0, stalled = false;
@@ -694,6 +822,26 @@ function bigL(v) {
 const bigN = v => 10 ** bigL(v);
 // Animal list indices are row-major over the 9x9 grid: index i -> id (row+1)*10 + col+1
 const animalId = i => (Math.floor(i / 9) + 1) * 10 + (i % 9) + 1;
+// enum value from the save: a name ("Aries") or a number
+const enumIdx = (v, names) => typeof v === 'number' ? v : typeof v === 'string' ? (names.indexOf(v) >= 0 ? names.indexOf(v) : Number.isFinite(+v) ? +v : -1) : -1;
+// Unity part of a save: unities, the zodiacs on planets, sacrifice scores, trials
+function unityFromSave(save) {
+  const u = save.unity || {};
+  const zodiac = (z, planet) => z && {
+    planet, sign: enumIdx(z.sign, SIGNS), level: Number(z.level) || 0, quality: bigN(z.quality), rarity: enumIdx(z.rarity, RARITIES),
+    rarityPlus: Number(z.rarityPlus) || 0, scoreL: bigL(z.score),
+    stats: (z.stats || []).map(st => { const k = enumIdx(st.type ?? st.stat, ZODIAC_STATS); return { stat: k, value: bigN(st.value), valueL: bigL(st.value) }; }).filter(st => st.stat >= 0)
+  };
+  const equipped = Object.entries(u.planetsInventory || {}).map(([pl, z]) => zodiac(z, enumIdx(pl, PLANETS))).filter(Boolean);
+  const inventory = Object.values(u.inventory || {}).map(z => zodiac(z, -1)).filter(Boolean);
+  const sacriL = ZODIAC_STATS.map(n => { const x = (u.sacriStats || {})[n]; return x ? bigL(x.score) : 0; });
+  const trials = {};
+  for (const n of TRIAL_TIERS) trials[n] = ((u.trial || {})[n] || []).map(x => ({ locked: !!x.locked, completed: !!x.completed }));
+  const planetsOpen = PLANETS.map(n => !!((u.planets || {})[n] || {}).unlocked);
+  return { unities: bigN(u.unities), passive: bigN(u.passiveUnities), equipped, inventory, sacriL, trials, broken: !!save.unityBroken, planetsOpen,
+    astrodust: bigL(u.astrodust), donuts: (u.donuts || []).map(d => Number(d.level) || 0), spaceship: (u.spaceship || []).map(x => !!(x.ownded ?? x.owned)),
+    fastestUnity: Number(save.fastestUnity) || 0, timeUnity: Number(save.timeUnity) || 0, infiniteTimes: Number(u.infiniteTimes) || 0 };
+}
 function profileFromSave(save, ec = 0, difficulty = 1) {
   const e = save.eternity || {}, inf = save.infinity || {};
   const ics = inf.challenges || [];
@@ -721,6 +869,7 @@ function profileFromSave(save, ec = 0, difficulty = 1) {
       maxScoreL: bigL(e.dilationMaxScore), dpL: bigL(e.DP), dtpBought: Number(e.dtpBought) || 0, dtpSpent: Number(e.dtpSpent) || 0
     },
     maxAnimals: Number(e.maxOwnedAnimalsCount) || 0, fastestEter: bigN(save.fastestEter) || 1,
+    unity: unityFromSave(save),
     lab: { levels: (e.laboratoryUpgrades || []).map(x => Number(x.level) || 0).concat([0, 0, 0]).slice(0, 3), ptsL: bigL(e.labPtsNow), maxRP: Number(e.maximumRP) || 0, epL: bigL(e.EP) },
     gameSpeed: 1,
     timeFlux: Number(save.timeFlux) || 0, tfSpeed: Number(save.tfCustomSpeed) || 1
@@ -1025,7 +1174,7 @@ const LAB_SCALING = [[200, 1.02], [500, 1.1], [1000, 1.2], [2500, 1.5], [5000, 2
 function lpRateL(levels, sn, mods = {}) {
   const [b, m, p] = levels;
   if (b <= 0) return NEG;
-  return (1 + .01 * (mods.du9 || 1) * p) * (L(.2 * b) + sn * (mods.snPow || 1) * LOG2 + L(1 + .6 * m));
+  return (1 + .01 * (mods.du9 || 1) * (mods.labPow || 1) * p) * (L(.2 * b) + sn * (mods.snPow || 1) * LOG2 + L(1 + .6 * m));
 }
 // EP price (log10) of the next level of Lab upgrade i from level lv
 function labCostL(i, lv) {
@@ -1153,28 +1302,30 @@ function duCostL(i, n) {
   return c;
 }
 const DTP_SCALING = [[0, 27, 6, 1], [5, 75, 9, 1], [10, 130, 14, 1], [16, 240, 25, 1], [33, 650, 15, 1], [40, 880, 40, 1], [48, 1200, 160, 1], [55, 2320, 80, 2]];
-function dtpCostL(n) {
-  if (n >= 65) return 10320 * 1.125 ** (n - 65) * L(n - 55);
+// e: zodiac/sacrifice DTPCost exponent on log10 of the price (1 without Unity)
+function dtpCostL(n, e = 1) {
+  if (n >= 65) return (10320 * 1.125 ** (n - 65) * L(n - 55)) ** e;
   let sc = DTP_SCALING[0];
   for (const x of DTP_SCALING) if (x[0] <= n) sc = x;
-  return sc[1] + sc[2] * (n - sc[0]) ** sc[3];
+  return (sc[1] + sc[2] * (n - sc[0]) ** sc[3]) ** e;
 }
 function dilationState(p) {
   const d = p.dil || {};
   const du = (d.du || []).concat(Array(9).fill(0)).slice(0, 9);
   const tr = d.tree || { c: 0, t: [0, 0, 0, 0], m: [0, 0, 0, 0], b: [0, 0, 0, 0] };
   const achHas = n => p.achList ? p.achList.includes(n) : p.achievements >= n;
+  const U = unityLayer(p);
   // unspent AP, softcapped, drives Center and Bottom-2
   let ap = p.apFrom && typeof apStatus === 'function' ? Math.max(0, apStatus(p).free) : 0;
   if (ap > 5e5) ap = (ap / 5e5) ** .45 * 5e5;
   if (ap > 1e6) ap = 10 ** ((L(ap) / 6) ** .2 * 6);
   // index-4 upgrades boost each other; steady state of the per-frame update
-  const a = .1 * (achHas(29) && achHas(140) ? 1.3 : 1);
+  const a = .1 * (achHas(29) && achHas(140) ? 1 + .3 * U.zs(20) : 1);
   const LT = tr.t[3], LM = tr.m[3], LB = tr.b[3];
   const M4 = 1 / (1 - a * LM), T4 = (1 + a * LT) / (1 - a * a * LT * LB), B4 = 1 + a * LB * T4;
   const lv = (x, f, zero) => x > 0 ? f(x) : zero;
   const tree = {
-    center: lv(tr.c, l => (1 + .0005 * (l + 1)) ** ap, 1),
+    center: lv(tr.c, l => (1 + .0005 * U.zs(19) * (l + 1)) ** ap, 1),
     top1: lv(tr.t[0], l => 1 + .15 + .15 * B4 * l, 1), mid1: lv(tr.m[0], l => 1 + .1 * M4 + .1 * M4 * l, 1), bot1: lv(tr.b[0], l => 1 + .2 * T4 + .2 * T4 * l, 1),
     top2L: lv(tr.t[1], l => (1.75 + .25 * B4 * l) * L((p.eternities || 0) + 1), 0),
     mid2: lv(tr.m[1], l => 5 * (2 * M4) ** l / Math.max(.01, p.fastestEter || 1), 0),
@@ -1182,7 +1333,7 @@ function dilationState(p) {
     top3: lv(tr.t[2], l => .9 ** B4 * (.95 ** B4) ** (l - 1), 1), mid3: lv(tr.m[2], l => 1 + .075 * M4 * l, 1),
     bot3L: lv(tr.b[2], l => (p.supernova || 0) * L(1.75 * T4 + .25 * T4 * l), 0), T4, M4, B4
   };
-  const M = achHas(129) ? 1.1 : 1;
+  const M = (achHas(129) ? 1.1 : 1) * U.P[11];   // planet DilationUpgradesPower
   const cap = (e, t, q) => e > t ? (e / t) ** q * t : e;
   let du4 = (1 + .001 * M) ** du[3];
   if (du4 > 1.2) { du4 = (du4 / 1.2) ** .3 * 1.2; if (du4 > 40) du4 = (du4 / 40) ** .001 * 40; }
@@ -1193,8 +1344,8 @@ function dilationState(p) {
   const q = eff.du1;
   const pen = { power: 24 / q + 1, genExp: 999 / q + 1, starExp: 99 / q + 1, asc: 1 - .9 ** q, lap1: 1 - .9 ** q, lap2: 9 / q + 1, ip: 1 - .99 ** q };
   const ec10 = EC_REWARD[9][Math.min((p.ecDone || [])[9] || 0, 5)];
-  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3, etersPerSec: tree.mid2, freeRP: Math.floor(eff.du3 + tree.bot2),
-    dpMultL: eff.du2L + L(ec10) + L(tree.center) + tree.top2L + tree.bot3L, unlocked: (p.maxAnimals || (p.animals || []).length) >= 81,
+  return { du, tree, levels: tr, ...eff, pen, snPow: eff.du5 * tree.mid3, snReqExp: tree.top3 * U.zs(15), etersPerSec: tree.mid2 * 10 ** U.UB.eter * U.zs(12) * U.P[4], labPow: U.zs(14), dtpExp: U.zs(18), dpExp: U.zs(16), freeRP: Math.floor(eff.du3 + tree.bot2),
+    dpMultL: eff.du2L + L(ec10) + L(tree.center) + tree.top2L + tree.bot3L + U.UB.DP + L(U.P[6]), unlocked: (p.maxAnimals || (p.animals || []).length) >= 81,
     treeUnlocked: (p.ecDone || []).reduce((x, y) => x + y, 0) >= 50, maxScoreL: d.maxScoreL ?? NEG, dpL: d.dpL ?? NEG, dtpBought: d.dtpBought || 0, dtpSpent: d.dtpSpent || 0 };
 }
 // Dilation Points per second (log10) from the best Score banked in Dilation
@@ -1204,7 +1355,7 @@ function dpIncomeL(dil, maxScoreL) {
   let x = Ls / 5;
   if (x >= 3000) x = (x / 3000) ** .6 * 3000;
   if (x >= 20000) x = (x / 20000) ** .4 * 20000;
-  return 1.7 * L(Ls / 18) + x * L(1.0006) + L(12.5) + dil.dpMultL;
+  return (1.7 * L(Ls / 18) + x * L(1.0006) + L(12.5) + dil.dpMultL) * (dil.dpExp || 1);
 }
 // Dilated run: the RP build with the highest Score inside Dilation within `cap` seconds, and the DP income it banks.
 function planDilation(profile, settings = {}, cap = 60, onProgress) {
@@ -1271,7 +1422,7 @@ const treeOpen = (tr, [k, i]) => treeLevel(tr, [k, i]) < 5 && (k === 'c' || (i =
 function planTree(profile, settings = {}, cap = 600, dilRP, onProgress, maxSteps = 12) {
   const dil = dilationState(profile);
   let tr = dil.levels, bought = dil.dtpBought, dp = dil.dpL, buy = 0, buyCostL = NEG;
-  while (bought + buy < 65) { const c = dtpCostL(bought + buy); const t = lAdd(buyCostL, c); if (t > dp) break; buyCostL = t; buy++; }
+  while (bought + buy < 65) { const c = dtpCostL(bought + buy, dil.dtpExp); const t = lAdd(buyCostL, c); if (t > dp) break; buyCostL = t; buy++; }
   const free = Math.max(0, dil.dtpBought - dil.dtpSpent) + buy;
   const rpD = dilRP || planDilation(profile, settings, cap).rp;
   const at = t => ({ ...profile, dil: { ...(profile.dil || {}), tree: t } });
@@ -1291,7 +1442,7 @@ function planTree(profile, settings = {}, cap = 600, dilRP, onProgress, maxSteps
     tr = best.t; cur = best.m;
     if (onProgress) onProgress({ done: n + 1, total: Math.min(free, maxSteps) });
   }
-  return { free, buy, buyCostL, nextCostL: bought + buy < 65 ? dtpCostL(bought + buy) : null, dpL: dp, steps, start, end: cur, levels: tr,
+  return { free, buy, buyCostL, nextCostL: bought + buy < 65 ? dtpCostL(bought + buy, dil.dtpExp) : null, dpL: dp, steps, start, end: cur, levels: tr,
     total: { dDP: delta(cur.dpL, start.dpL), dEP: delta(cur.epL, start.epL), dLP: delta(cur.lpL, start.lpL) }, unlocked: dil.treeUnlocked };
 }
 
@@ -1350,11 +1501,57 @@ function decideNext(profile, settings, results, onProgress) {
   else action = { kind: 'farm', farm, labNext };
   return { action, farm, labNext, dilation, spend, tree, dilGain };
 }
+// Zodiacs on planets: starting from the current placement, try every owned zodiac on every open planet (and swaps), keeping a
+// change when the combined simulated gain (EP per second × DP income after a Dilated run × Lab Points per second) improves.
+// Placing a zodiac costs a Unity reset in the game, so only changes that help are suggested.
+function planPlanets(profile, settings = {}, onProgress, budget = 400) {
+  const u = profile.unity || {};
+  const all = [...(u.equipped || []), ...(u.inventory || [])].map((z, i) => ({ ...z, id: i }));
+  const open = PLANETS.map((_, i) => (u.planetsOpen ? u.planetsOpen[i] : i === 0) || (u.equipped || []).some(z => z.planet === i));
+  // equipped zodiacs come first in `all`, so the index of an equipped zodiac is its id
+  let place = PLANETS.map((_, i) => (u.equipped || []).findIndex(z => z.planet === i));
+  const prof = pl => ({ ...profile, unity: { ...u, equipped: pl.map((id, i) => id >= 0 ? { ...all[id], planet: i } : null).filter(Boolean) } });
+  const cache = new Map(); let runs = 0;
+  const score = pl => {
+    const key = pl.join(',');
+    if (!cache.has(key)) {
+      // EP: the best EP per second over an ordinary Eternity (stable; an auto-Eternity cut-off makes single runs jumpy)
+      const q = prof(pl), d = dilationState(q);
+      const f = simulate({ ...q, ec: 0, target: 'ep' }, { ...settings, maxTime: 600 }).farm;
+      const dRun = d.unlocked ? simulate({ ...q, ec: 0, target: 'score', dilated: true }, { ...settings, maxTime: 60, stopOnStall: false }) : null;
+      const m = { epL: f && f.best ? f.best.rateL : NEG, dpL: dRun ? dpIncomeL(d, Math.max(d.maxScoreL, dRun.scoreL)) : NEG,
+        lpL: q.lab && q.lab.levels[0] ? lpRateL(q.lab.levels, q.supernova || 0, d) : NEG };
+      cache.set(key, m); runs++; if (onProgress && runs % 5 === 0) onProgress({ runs });
+    }
+    const m = cache.get(key);
+    return { m, v: (m.epL === NEG ? -1e6 : m.epL) + (m.dpL === NEG ? 0 : m.dpL) + (m.lpL === NEG ? 0 : m.lpL) };
+  };
+  const start = score(place);
+  let best = start, improved = true;
+  while (improved && runs < budget) {
+    improved = false;
+    for (let pi = 0; pi < 12 && runs < budget; pi++) {
+      if (!open[pi]) continue;
+      for (let id = -1; id < all.length && runs < budget; id++) {
+        if (place[pi] === id) continue;
+        const pl = place.slice(), other = pl.indexOf(id);
+        if (id >= 0 && other >= 0) pl[other] = pl[pi];   // swap with the planet that holds it
+        pl[pi] = id;
+        const sc2 = score(pl);
+        if (sc2.v > best.v + 1e-9) { best = sc2; place = pl; improved = true; }
+      }
+    }
+  }
+  return { runs, place: place.map((id, i) => id >= 0 ? { planet: i, zodiac: all[id] } : null).filter(Boolean),
+    start: start.m, end: best.m, gain: { dEP: delta(best.m.epL, start.m.epL), dDP: delta(best.m.dpL, start.m.dpL), dLP: delta(best.m.lpL, start.m.lpL) },
+    changed: best !== start };
+}
+
 // Objective for RP search: reaching the goal faster is better; otherwise a higher final score is better.
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+const api = { planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
@@ -1363,6 +1560,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     const { id, kind, profile, settings, budget } = e.data;
     if (kind === 'dilation') {
       root.postMessage({ id, result: planDilation(profile, settings, e.data.cap || 60, p => root.postMessage({ id, progress: p })) });
+    } else if (kind === 'planets') {
+      root.postMessage({ id, result: planPlanets(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'tree') {
       root.postMessage({ id, result: planTree(profile, settings, e.data.cap || 600, null, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'du') {
