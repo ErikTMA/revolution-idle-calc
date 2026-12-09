@@ -1042,9 +1042,9 @@ function nextSteps(profile, settings = {}, onProgress) {
 // Greedy DP spend for one challenge or Supernova: buy one Dilation Upgrade level at a time, the one that cuts the simulated
 // time (or raises the score when it does not clear) most per DP, until the DP runs out or nothing helps. Returns the profile
 // with the levels bought, or null when no level is affordable or none helps.
-function spendDPFor(profile, settings, target, onProgress, maxSteps = 400) {
+function spendDPFor(profile, settings, target, onProgress, maxSteps = 24) {
   const dil = dilationState(profile);
-  if (!dil.unlocked || !target || !(dil.dpL > NEG)) return null;
+  if (!dil.unlocked || !target || !(dil.dpL > NEG) || !maxSteps) return null;
   if (![0, 1, 2, 3, 4, 5, 6, 7, 8].some(i => duCostL(i, dil.du[i] + 1) <= dil.dpL)) return null;
   const gp = target.kind === 'ec' ? { ...profile, ec: target.ec, difficulty: target.difficulty } : { ...profile, ec: 0, target: 'supernova' };
   let runs = 0;
@@ -1053,23 +1053,44 @@ function spendDPFor(profile, settings, target, onProgress, maxSteps = 400) {
     if (onProgress && ++runs % 10 === 0) onProgress({ runs });
     return r.reached ? -r.time : r.scoreL - 1e12;   // any clear beats any non-clear; faster is better
   };
+  // levels of upgrade i that `budgetL` of DP buys from level lv, and their price
+  const batch = (i, lv, budgetL) => { let n = 0, tot = NEG; while (n < 5000) { const t = lAdd(tot, duCostL(i, lv + n + 1)); if (t > budgetL) break; tot = t; n++; } return { n, costL: tot }; };
   let du = [...dil.du], dpL = dil.dpL, cur = value(du), spent = NEG;
   const bought = Array(9).fill(0);
+  // each step tries, per upgrade, a single level and a batch that doubles each time the upgrade is picked again (capped at
+  // what half the remaining DP buys); the best gain per DP wins. Without a clear the search stops after a few steps:
+  // those runs last the full hour and only the ones that clear get cheap.
+  const mom = Array(9).fill(2);
+  if (cur < -1e11) {
+    // no clear yet: probe all the DP in each single upgrade; when none of those clears, give up (runs without a clear
+    // last the full hour, so a long search is too slow)
+    let clears = false;
+    for (let i = 0; i < 9 && !clears; i++) { const b = batch(i, du[i], dpL); if (b.n) { const d = [...du]; d[i] += b.n; clears = value(d) > -1e11; } }
+    if (!clears) return null;
+  }
   for (let step = 0; step < maxSteps; step++) {
     let best = null;
     for (let i = 0; i < 9; i++) {
-      const c = duCostL(i, du[i] + 1);
-      if (c > dpL) continue;
-      const d = [...du]; d[i]++;
-      const v = value(d), score = (v - cur) / 10 ** (c - dil.dpL);
-      if (v > cur + 1e-9 && (!best || score > best.score)) best = { i, c, v, score };
+      const one = duCostL(i, du[i] + 1);
+      if (one > dpL) continue;
+      const half = batch(i, du[i], dpL - LOG2), big = half.n > mom[i] ? batch(i, du[i], lAdd(NEG, levelsCostL(i, du[i], mom[i]))) : half;
+      const tries = big.n > 1 ? [big, { n: 1, costL: one }] : [{ n: 1, costL: one }];
+      for (const t of tries) {
+        const d = [...du]; d[i] += t.n;
+        // a batch counts as 1.5× its gain per DP: the DP gets spent anyway, and single levels alone take too many steps
+        const v = value(d), score = (v - cur) / 10 ** (t.costL - dil.dpL) * (t.n > 1 ? 1.5 : 1);
+        if (v > cur + 1e-9 && (!best || score > best.score)) best = { i, n: t.n, c: t.costL, v, score };
+      }
     }
     if (!best) break;
-    du[best.i]++; bought[best.i]++; dpL = lSub(dpL, best.c); spent = lAdd(spent, best.c); cur = best.v;
+    du[best.i] += best.n; bought[best.i] += best.n; dpL = lSub(dpL, best.c); spent = lAdd(spent, best.c); cur = best.v;
+    mom[best.i] = Math.max(2, best.n * 2);
   }
   if (!bought.some(Boolean)) return null;
   return { profile: { ...profile, dil: { ...profile.dil, du, dpL } }, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
 }
+// price (log10) of the next n levels of Dilation Upgrade i from level lv
+function levelsCostL(i, lv, n) { let t = NEG; for (let k = 1; k <= n; k++) t = lAdd(t, duCostL(i, lv + k)); return t; }
 
 
 // ---------------------------------------------------------------- path planner
@@ -1129,7 +1150,7 @@ function pathEval(q, c, pow, settings, budget) {
     const gp = c.kind === 'ec' ? { ...q, ec: c.ec, difficulty: c.difficulty } : { ...q, ec: 0, target: 'supernova' };
     let o = optimizeRP(gp, settings, budget);
     let base = q;
-    const dp = spendDPFor(q, settings, { ...c, rp: o.rp }, null, o.reached || o.scoreL > .5 * (c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(q.supernova)) ? 60 : 0);
+    const dp = spendDPFor(q, settings, { ...c, rp: o.rp }, null, o.reached || o.scoreL > .5 * (c.kind === 'ec' ? EC_GOAL[c.ec - 1][c.difficulty - 1] : supernovaReqL(q.supernova)) ? 24 : 0);
     if (dp) {
       const gp2 = c.kind === 'ec' ? { ...dp.profile, ec: c.ec, difficulty: c.difficulty } : { ...dp.profile, ec: 0, target: 'supernova' };
       const o2 = optimizeRP(gp2, settings, budget);
@@ -1145,26 +1166,41 @@ function pathEval(q, c, pow, settings, budget) {
   const gain = pw.rateL - pow.rateL;
   return { ...c, reached: true, time, rp, dpBuy, without, gain, perHour: gain / time * 3600, q: pt.q, pow: pw, rpGained: pt.rpGained, labBuy: pt.labBuy };
 }
-function planPath(profile, settings = {}, opts = {}, onProgress) {
+// Farm step: spend DP on the upgrades that raise EP per second, farm until the next RP (at least 30 minutes).
+function pathFarm(q, pow, settings) {
+  const d = dilationState(q);
+  const dp = spendDPForPower(q, settings, pow.rp);
+  if (dp) q = dp.profile;
+  const wait = q.lab && q.lab.levels[0] > 0 ? Math.min(Math.max(timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)), 1800), 24 * 3600) : 3600;
+  const pt = passTime(q, wait, pow.rateL);
+  const pw = epPower(pt.q, settings);
+  return { q: { ...pt.q, rp: pw.rp }, pow: pw, step: { kind: 'farm', time: wait, rp: pow.rp, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
+    dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null }, idle: pt.rpGained === 0 && !pt.labBuy && !dp };
+}
+const PATH_CALLS = { pathEval, epPower, pathFarm };
+const syncCall = (fn, ...args) => Promise.resolve(PATH_CALLS[fn](...args));
+// `call(fn, ...args)` runs one of PATH_CALLS and returns a promise: the page passes a pool of workers so the options
+// of a step are simulated in parallel; Node and the single worker run them one after another.
+async function planPath(profile, settings = {}, opts = {}, onProgress, call = syncCall) {
   const maxSteps = opts.maxSteps || 8, horizon = opts.horizon || 6 * 3600, budget = opts.budget || 120;
   let q = { ...profile, ec: 0, rp: profile.rp.slice() }, total = 0;
-  let pow = epPower(q, settings);
-  const start = pow, steps = [];
   const tell = x => onProgress && onProgress({ steps, total, ...x });
+  const steps = [];
+  tell({ phase: 'start' });
+  let pow = await call('epPower', q, settings);
+  const start = pow;
   for (let n = 0; n < maxSteps && total < horizon; n++) {
-    const cands = pathCandidates(q), evals = [];
-    cands.forEach((c, i) => {
-      tell({ current: c, done: i, of: cands.length });
-      const e = pathEval(q, c, pow, settings, budget);
-      if (e) evals.push(e);
-    });
+    const cands = pathCandidates(q);
+    tell({ phase: 'options', of: cands.length });
+    const evals = (await Promise.all(cands.map(c => call('pathEval', q, c, pow, settings, budget)))).filter(Boolean);
     // order check: when two completions both gain, try both orders (DP spent on the first changes the second)
     const two = evals.filter(e => e.reached && e.gain > 1e-6 && e.kind !== 'dilation').sort((a, b) => b.perHour - a.perHour).slice(0, 2);
     if (two.length === 2) {
-      tell({ current: { kind: 'order' } });
+      tell({ phase: 'order' });
       const [a, b] = two;
-      const ba = pathEval(a.q, pathCandidates(a.q).find(c => c.kind === b.kind && c.ec === b.ec) || b, a.pow, settings, budget);
-      const ab = pathEval(b.q, pathCandidates(b.q).find(c => c.kind === a.kind && c.ec === a.ec) || a, b.pow, settings, budget);
+      const [ba, ab] = await Promise.all([
+        call('pathEval', a.q, pathCandidates(a.q).find(c => c.kind === b.kind && c.ec === b.ec) || b, a.pow, settings, budget),
+        call('pathEval', b.q, pathCandidates(b.q).find(c => c.kind === a.kind && c.ec === a.ec) || a, b.pow, settings, budget)]);
       const tA = ba && ba.reached ? a.time + ba.time : Infinity, tB = ab && ab.reached ? b.time + ab.time : Infinity;
       if (tB < tA) { b.perHour = Infinity; b.order = { first: b.time + ab.time, other: tA }; }
       else if (tA < Infinity) a.order = { first: tA, other: tB };
@@ -1178,19 +1214,13 @@ function planPath(profile, settings = {}, opts = {}, onProgress) {
         steps.push({ ...strip(dl), total, rateL: pow.rateL, others: evals.filter(e => e !== dl).map(strip) });
         q = dl.q; tell({}); continue;
       }
-      // otherwise farm EP: spend DP on the upgrades that raise EP per second, then farm until the next RP (at least
-      // 30 minutes), and look again
-      const d = dilationState(q);
-      const dp = spendDPForPower(q, settings, pow.rp);
-      if (dp) q = dp.profile;
-      const wait = q.lab && q.lab.levels[0] > 0 ? Math.min(Math.max(timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)), 1800), 24 * 3600) : 3600;
-      const pt = passTime(q, wait, pow.rateL);
-      const pw = epPower(pt.q, settings);
-      steps.push({ kind: 'farm', time: wait, total: total + wait, rp: pow.rp, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
-        dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null, others: evals.map(strip) });
-      total += wait; q = { ...pt.q, rp: pw.rp }; pow = pw;
+      tell({ phase: 'farm' });
+      const f = await call('pathFarm', q, pow, settings);
+      total += f.step.time;
+      steps.push({ ...f.step, total, others: evals.map(strip) });
+      q = f.q; pow = f.pow;
       tell({});
-      if (pt.rpGained === 0 && !pt.labBuy && !dp) break;
+      if (f.idle) break;
       continue;
     }
     ok.sort((a, b) => b.perHour - a.perHour);
@@ -3934,7 +3964,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScop
     } else if (kind === 'next') {
       root.postMessage({ id, result: nextSteps(profile, settings, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'path') {
-      root.postMessage({ id, result: planPath(profile, settings, e.data.opts || {}, p => root.postMessage({ id, progress: p })) });
+      planPath(profile, settings, e.data.opts || {}, p => root.postMessage({ id, progress: p })).then(result => root.postMessage({ id, result }));
+    } else if (kind === 'call') {
+      if (!PATH_CALLS[e.data.fn]) throw new Error('unknown call ' + e.data.fn);
+      root.postMessage({ id, result: PATH_CALLS[e.data.fn](...e.data.args) });
     } else if (kind === 'supernovas') {
       root.postMessage({ id, result: planSupernovas(profile, settings, budget || 5, p => root.postMessage({ id, progress: p })) });
     } else if (kind === 'optimize') {

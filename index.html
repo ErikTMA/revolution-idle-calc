@@ -8,6 +8,15 @@
 :root{color-scheme:dark;--bg:#101317;--panel:#191e24;--line:#313a45;--text:#f2f5f8;--sub:#abb8c6;--mint:#78e7bb;--amber:#f2c786;--mono:ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
 main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.num th,.num td{text-align:right!important;font-family:var(--mono)}.num th:first-child,.num td:first-child{text-align:left!important;font-family:inherit}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .drop{border:1px dashed #ffac98;color:#ffac98}.legend .drop{color:#ffac98}.agrid .plan{background:#1a2c3a;border-color:#7fb8ff;color:var(--text)}.legend .plan{color:#7fb8ff}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs.sub{margin-top:0;border-bottom:1px solid var(--line)}.tabs.sub button{font-size:.9rem;padding:7px 12px}.tabs.groups button{font-weight:600}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
+.inline{display:flex;align-items:center;gap:8px}.inline select{display:inline-block;width:auto;margin:0}
+.psum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.psum div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:10px 13px}.psum span{display:block;font-size:.78rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em}.psum strong{display:block;font:600 1.35rem var(--mono);color:var(--mint)}.psum small{font-family:var(--mono)}
+.pbar{height:6px;background:#12171c;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:14px 0 6px}.pbar i{display:block;height:100%;background:var(--mint);transition:width .3s}
+.ptl{list-style:none;margin:8px 0 0;padding:0;counter-reset:ps}.pstep{position:relative;padding:0 0 16px 44px}.pstep:before{counter-increment:ps;content:counter(ps);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;background:#12171c;border:1px solid var(--line);display:grid;place-items:center;font:600 .85rem var(--mono);color:var(--sub)}.pstep:not(:last-child):after{content:'';position:absolute;left:15px;top:36px;bottom:4px;width:1px;background:var(--line)}
+.pcard{background:#12171c;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.phead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ptitle{font-weight:650;font-size:1.02rem;color:var(--text)}.ptime{margin-left:auto;text-align:right;font:600 1.05rem var(--mono);color:var(--text)}.ptime small{display:block;font-size:.75rem;font-weight:400}
+.badge{font:600 .7rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;border:1px solid}.b-ec{color:#7fb8ff;border-color:#35506b}.b-supernova{color:var(--amber);border-color:#6b5535}.b-dilation{color:#d7a6ff;border-color:#5a4170}.b-farm{color:var(--mint);border-color:#2f5a4a}
+.pblock{margin-top:10px}.pblock>span{display:block;font-size:.75rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:.85rem var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 8px;color:var(--text)}.chip em{font:normal .78rem system-ui,sans-serif;color:var(--sub);margin-left:6px}
+.pfoot{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:.84rem;color:var(--sub)}.pfoot b{color:var(--text);font-weight:600}.good{color:var(--mint)!important}
+@media(max-width:720px){.psum{grid-template-columns:1fr}.pstep{padding-left:0}.pstep:before,.pstep:after{display:none}}
 </style>
 </head>
 <body>
@@ -46,7 +55,8 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <section aria-labelledby="pathTitle">
 <div class="row spread"><h2 id="pathTitle">Fastest path</h2><span id="pathStatus" class="status"></span></div>
 <p id="pathInfo">Import your save on the Save tab first.</p>
-<div class="row"><label>Steps <select id="pathSteps"><option value="3">3</option><option value="6" selected>6</option><option value="10">10</option></select></label><button class="primary" type="button" id="planPath">Plan my path</button></div>
+<details id="pathHow" hidden><summary>How the path is planned</summary><p>Every step simulates each unlocked Eternity Challenge at its next difficulty, the next Supernova and a Dilated run. Each gets its fastest RP build and the Dilation Upgrades that speed it up most. Then the step's time passes: DP income, Lab Points turn into RP, and the EP from the runs buys Lab levels. The option that raises your EP per second most for the time it takes comes next. When two completions are both possible, both orders are simulated and the faster one is kept. When nothing clears, farming spends DP on the upgrades that raise EP per second. Import a fresh save every step or two; the real game drifts from the simulation.</p></details>
+<div class="row"><label class="inline">Steps <select id="pathSteps"><option value="3">3</option><option value="6" selected>6</option><option value="10">10</option></select></label><button class="primary" type="button" id="planPath">Plan my path</button></div>
 <div id="pathOut" role="status"></div>
 </section>
 <section aria-labelledby="nextTitle">
@@ -2137,59 +2147,108 @@ function labBuyText(a) {
  const names = ['Base', 'Mult', 'Power'];
  return a.map((n, i) => n ? names[i] + ' +' + format(n) : '').filter(Boolean).join(', ');
 }
-function pathStepText(st) {
- const parts = [];
- if (st.dpBuy && st.dpBuy.buys) parts.push('Spend Dilation Points: ' + dpBuyText(st.dpBuy) + '.');
- if (st.kind === 'dilation') parts.push('Do a Dilated run with ' + buildText(st.rp) + ' and leave after about ' + timeText(st.time) + '. DP income goes from ' +
-  (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' to ' + dpText(st.dpBuy.dpTo) + ' per second; the DP is spent in the following steps.');
- else if (st.kind === 'farm') {
-  const near = (st.others || []).filter(o => !o.reached && o.goalL).sort((a, b) => b.scoreL / b.goalL - a.scoreL / a.goalL)[0];
-  parts.push('Farm EP for ' + timeText(st.time) + ' with ' + buildText(st.rp) + '. Nothing else clears within an hour yet' +
-   (near ? ' (closest: ' + candName(near) + ', ' + Math.round(100 * Math.min(1, near.scoreL / near.goalL)) + '% of its goal in log terms)' : '') + '.');
- } else {
-  parts.push(candName(st) + ' with ' + buildText(st.rp) + ': about ' + timeText(st.time) + '.');
-  if (st.without) parts.push('Without the DP purchases: ' + (st.without.reached ? 'about ' + timeText(st.without.time) : 'it does not clear') + '.');
-  if (st.order && st.order.other < Infinity && st.order.other > st.order.first + 1) parts.push('Doing it in this order saves about ' + timeText(st.order.other - st.order.first) + ' over the other order.');
+function h(tag, cls, ...kids) {
+ const e = document.createElement(tag);
+ if (cls) e.className = cls;
+ for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(k);
+ return e;
+}
+const KIND_LABEL = { ec: 'Challenge', supernova: 'Supernova', dilation: 'Dilated run', farm: 'Farm EP' };
+function rpChips(rp) {
+ const short = ['IP', 'Asc', 'Star', 'EP', 'Gen', 'Common'];
+ const parts = rp.map((v, i) => v ? h('span', 'chip', short[i] + ' ' + format(v)) : null).filter(Boolean);
+ return parts.length ? h('div', 'chips', ...parts) : h('div', 'chips', h('span', 'chip', 'no RP needed'));
+}
+function stepTitle(st) {
+ if (st.kind === 'farm') return 'Farm EP';
+ if (st.kind === 'dilation') return 'Dilated run';
+ if (st.kind === 'supernova') return 'Supernova ' + st.level;
+ return 'EC' + st.ec + ' D' + st.difficulty + ' · ' + challenges[st.ec - 1][0];
+}
+function pathStepCard(st, prevRateL) {
+ const head = h('div', 'phead', h('span', 'badge b-' + st.kind, KIND_LABEL[st.kind]), h('span', 'ptitle', stepTitle(st)),
+  h('span', 'ptime', timeText(st.time), h('small', null, 'done at ' + timeText(st.total))));
+ const card = h('div', 'pcard', head);
+ if (st.dpBuy && st.dpBuy.buys) {
+  const chips = st.dpBuy.buys.map(x => h('span', 'chip', 'DU' + x.du + ' ' + x.from + ' → ' + (x.from + x.n), h('em', null, RISim.DU_INFO[x.du - 1])));
+  card.append(h('div', 'pblock', h('span', null, 'First buy · ' + dpText(st.dpBuy.costL) + ' DP'), h('div', 'chips', ...chips)));
  }
- const after = [];
- if (st.labBuy) after.push('Lab levels ' + labBuyText(st.labBuy));
- if (st.rpGained) after.push('+' + format(st.rpGained) + ' RP');
- if (after.length) parts.push('Meanwhile: ' + after.join(', ') + '.');
- parts.push('EP per second afterwards: ' + rateText(st.rateL) + '.');
- return parts.join(' ');
+ if (st.kind === 'dilation') {
+  card.append(h('div', 'pblock', h('span', null, 'Build · leave after ' + timeText(st.time)), rpChips(st.rp)));
+  card.append(h('div', 'pfoot', h('span', null, 'DP income ', h('b', null, (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' → ' + dpText(st.dpBuy.dpTo)), ' per second, spent in the next steps')));
+ } else card.append(h('div', 'pblock', h('span', null, 'Build'), rpChips(st.rp)));
+ const foot = h('div', 'pfoot');
+ if (st.kind === 'farm') {
+  const near = (st.others || []).filter(o => !o.reached && o.goalL).sort((a, b) => b.scoreL / b.goalL - a.scoreL / a.goalL)[0];
+  foot.append(h('span', null, 'Nothing else clears within an hour' + (near ? ' · closest: ' + candName(near) + ' at ' + Math.round(100 * Math.min(1, near.scoreL / near.goalL)) + '%' : '')));
+ }
+ if (st.without) foot.append(h('span', null, 'Without those upgrades: ', h('b', null, st.without.reached ? timeText(st.without.time) : 'does not clear')));
+ if (st.order && st.order.other > st.order.first + 1) foot.append(h('span', 'good', 'This order saves ' + timeText(st.order.other - st.order.first)));
+ const meanwhile = [st.labBuy ? 'Lab ' + labBuyText(st.labBuy) : '', st.rpGained ? '+' + format(st.rpGained) + ' RP' : ''].filter(Boolean).join(' · ');
+ if (meanwhile) foot.append(h('span', null, 'Meanwhile: ', h('b', null, meanwhile)));
+ if (st.kind !== 'dilation') foot.append(h('span', null, 'EP/s ', h('b', null, rateText(st.rateL)), prevRateL > -Infinity && st.rateL > prevRateL ? h('span', 'good', ' ' + factor(st.rateL - prevRateL)) : null));
+ if (foot.childNodes.length) card.append(foot);
+ return h('li', 'pstep', card);
 }
 function renderPath() {
  const on = !!imported;
  el('planPath').disabled = !on || simBusy;
+ el('pathHow').hidden = !on;
  if (!on) { setText('pathInfo', 'Import your save on the Save tab first.'); setText('pathStatus', ''); el('pathOut').replaceChildren(); return; }
- setText('pathInfo', 'Plans several steps in a row toward Unity, which needs 1.08e2,466 EP and so a far stronger Eternity. Every step simulates each unlocked Eternity Challenge at its next difficulty, the next Supernova and a Dilated run. Each one gets its fastest RP build and the Dilation Upgrades that speed it up most. Time then passes: DP income, Lab Points into RP and the EP from the runs into Lab levels. The step that raises your EP per second most for the time it takes comes next. When two completions are both possible, both orders are simulated and the faster one is kept. When nothing clears, farming spends DP on the upgrades that raise EP per second. Takes about one to two minutes per step. Import a fresh save after each step or two; the real game drifts from the simulation.');
+ setText('pathInfo', 'A chain of steps toward Unity (1.08e2,466 EP): which challenge, Supernova or Dilated run to do in which order, what to buy first and which RP build to use.');
  if (simBusy) return;
  const valid = pathResult && pathResult.importedAt === imported.at && pathResult.rp === settings().rp && pathResult.steps;
  setText('pathStatus', valid ? 'Simulated' : '');
  if (!valid) { el('pathOut').replaceChildren(); return; }
  showPath(pathResult);
 }
-function showPath(r, busyText) {
- const wrap = document.createElement('div');
- const list = document.createElement('ol');
- for (const st of r.steps) {
-  const li = document.createElement('li');
-  const b = document.createElement('strong'); b.textContent = timeText(st.total) + ' in: ';
-  li.append(b, pathStepText(st));
-  list.append(li);
+function showPath(r, busy) {
+ const wrap = h('div');
+ const steps = r.steps || [];
+ if (busy) {
+  const bar = h('div', 'pbar', h('i')); bar.firstChild.style.width = Math.round(100 * busy.done / busy.of) + '%';
+  wrap.append(bar, h('small', null, busy.text));
+ } else if (steps.length) {
+  const tile = (label, value, sub) => h('div', null, h('span', null, label), h('strong', null, value), sub ? h('small', null, sub) : null);
+  wrap.append(h('div', 'psum', tile('Total time', timeText(r.total), steps.length + ' step' + (steps.length > 1 ? 's' : '')),
+   tile('EP per second', rateText(r.endRateL), 'from ' + rateText(r.startRateL) + (r.endRateL > r.startRateL ? ', ' + factor(r.endRateL - r.startRateL) : '')),
+   tile('Unity needs', scoreFmt(Math.floor(r.goalL * 100) / 100) + ' EP', r.done ? 'reached' : 'plan again from a fresh save to continue')));
  }
+ let prev = r.startRateL ?? -Infinity;
+ const list = h('ol', 'ptl');
+ for (const st of steps) { list.append(pathStepCard(st, st.kind === 'dilation' ? -Infinity : prev)); if (st.kind !== 'dilation') prev = st.rateL; }
  wrap.append(list);
- const sum = document.createElement('p');
- if (busyText) sum.textContent = busyText;
- else if (r.steps.length) sum.textContent = 'After ' + r.steps.length + ' step' + (r.steps.length > 1 ? 's' : '') + ' (' + timeText(r.total) + '): EP per second ' + rateText(r.startRateL) + ' → ' + rateText(r.endRateL) +
-  '. Unity needs ' + scoreFmt(Math.floor(r.goalL * 100) / 100) + ' EP' + (r.done ? ', reached.' : '. Plan again from a fresh save to continue.');
- wrap.append(sum);
  el('pathOut').replaceChildren(wrap);
+}
+// worker pool for the path planner: the options of a step are simulated in parallel
+const pool = [];
+let poolQueue = [], poolJobs = 0;
+function poolCall(fn, ...args) {
+ return new Promise((resolve, reject) => { poolQueue.push({ fn, args, resolve, reject }); poolPump(); });
+}
+function poolPump() {
+ const size = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
+ while (pool.length < size) {
+  const w = new Worker('sim.js');
+  w.busy = null;
+  w.onmessage = e => { if (e.data.progress) return; const j = w.busy; w.busy = null; j.resolve(e.data.result); poolPump(); };
+  w.onerror = e => { const j = w.busy; w.busy = null; if (j) j.reject(e); poolPump(); };
+  pool.push(w);
+ }
+ for (const w of pool) {
+  if (w.busy || !poolQueue.length) continue;
+  const j = poolQueue.shift();
+  w.busy = j;
+  w.postMessage({ id: ++poolJobs, kind: 'call', fn: j.fn, args: j.args });
+ }
 }
 el('planPath').onclick = () => withBusy(async () => {
  const rp = settings().rp, maxSteps = Number(el('pathSteps').value) || 6;
- const r = await runJob({ kind: 'path', profile: { ...imported.profile, maximumRP: rp }, settings: imported.settings, opts: { maxSteps } },
-  p => showPath({ steps: p.steps, total: p.total }, 'Planning step ' + (p.steps.length + 1) + ' of ' + maxSteps + (p.current ? ': simulating ' + (p.current.kind === 'order' ? 'both orders' : candName(p.current)) : '') + '…'));
+ const say = p => {
+  const n = p.steps.length, what = p.phase === 'start' ? 'measuring your EP per second' : p.phase === 'order' ? 'trying both orders' : p.phase === 'farm' ? 'planning EP farming' : 'simulating ' + (p.of || '') + ' options in parallel';
+  showPath({ steps: p.steps, total: p.total, startRateL: undefined }, { done: n, of: maxSteps, text: 'Step ' + Math.min(n + 1, maxSteps) + ' of ' + maxSteps + ': ' + what + '…' });
+ };
+ const r = await RISim.planPath({ ...imported.profile, maximumRP: rp }, imported.settings, { maxSteps }, say, poolCall);
  pathResult = { ...r, importedAt: imported.at, rp };
  try { localStorage.setItem(pathKey, JSON.stringify(pathResult)); } catch {}
 });

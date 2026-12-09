@@ -28,9 +28,9 @@ check(/Challenges and Supernova/.test(await text('#nextOut')) && /Lab: /.test(aw
 await page.evaluate(() => { const o = document.createElement('option'); o.value = '1'; o.textContent = '1'; document.getElementById('pathSteps').append(o); });
 await page.selectOption('#pathSteps', '1');
 await page.click('#planPath');
-await page.waitForFunction(() => /After 1 step/.test(document.getElementById('pathOut').textContent), null, { timeout: 600000 });
+await page.waitForFunction(() => document.querySelector('#pathOut .psum') && document.querySelectorAll('#pathOut .pstep').length === 1, null, { timeout: 600000 });
 console.log('   ', (await text('#pathOut')).slice(0, 300));
-check(/EP per second afterwards/.test(await text('#pathOut')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step');
+check(/Total time/.test(await text('#pathOut .psum')) && /Build/.test(await text('#pathOut .pstep')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step as a card');
 await page.click('#nextOut li button');
 check(await page.locator('#panel-challenges').isVisible() && (await page.inputValue('#ec')) === '6', 'Open jumps to the challenge');
 check(/Simulated/.test(await text('#status')), 'recommended build shown as Simulated');

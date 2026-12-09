@@ -589,7 +589,9 @@ assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain
   assert.ok(t.q.maximumRP > 10 && t.rpGained === t.q.maximumRP - 10, 'Lab Points became RP');
   assert.ok(t.q.dil.dpL > 0, 'DP income was banked');
   assert.ok(t.labBuy && t.labBuy.some(Boolean), 'EP bought Lab levels');
-  const r = S.planPath(b0, {}, { maxSteps: 2, budget: 10 });
-  assert.ok(r.steps.length >= 1 && r.steps.every((st, i) => st.time > 0 && Math.abs(st.total - (i ? r.steps[i - 1].total : 0) - st.time) < 1e-6), 'step times add up');
+  S.planPath(b0, {}, { maxSteps: 2, budget: 10 }).then(r => {
+    assert.ok(r.steps.length >= 1 && r.steps.every((st, i) => st.time > 0 && Math.abs(st.total - (i ? r.steps[i - 1].total : 0) - st.time) < 1e-6), 'step times add up');
+    console.log('Passed path planner run.');
+  });
 }
 console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles, IP planner and path planner checks.');
