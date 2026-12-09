@@ -28,6 +28,7 @@ check(/Challenges and Supernova/.test(await text('#nextOut')) && /Lab: /.test(aw
 await page.evaluate(() => { const o = document.createElement('option'); o.value = '1'; o.textContent = '1'; document.getElementById('pathSteps').append(o); });
 await page.selectOption('#pathSteps', '1');
 await page.click('#planPath');
+check(await page.locator('#planPath').isDisabled() && await page.locator('#findNext').isEnabled() && await page.locator('#simBest').isEnabled(), 'other simulations stay usable while the path is planned');
 await page.waitForFunction(() => document.querySelector('#pathOut .psum') && document.querySelectorAll('#pathOut .pstep').length === 1, null, { timeout: 600000 });
 console.log('   ', (await text('#pathOut')).slice(0, 300));
 check(/Total time/.test(await text('#pathOut .psum')) && /Build/.test(await text('#pathOut .pstep')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step as a card');

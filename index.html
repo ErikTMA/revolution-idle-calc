@@ -784,7 +784,8 @@ function renderProfile() {
   'Import your save to simulate challenge runs with your real progression and automation settings.');
  el('forgetBtn').hidden = !imported;
 }
-let worker = null, jobs = 0, simBusy = false;
+// the path planner runs in its own worker pool, so it has its own busy flag and the other simulations stay usable
+let worker = null, jobs = 0, simBusy = false, pathBusy = false;
 const pending = new Map();
 function runJob(msg, onProgress) {
  if (!worker) {
@@ -2192,11 +2193,11 @@ function pathStepCard(st, prevRateL) {
 }
 function renderPath() {
  const on = !!imported;
- el('planPath').disabled = !on || simBusy;
+ el('planPath').disabled = !on || pathBusy;
  el('pathHow').hidden = !on;
  if (!on) { setText('pathInfo', 'Import your save on the Save tab first.'); setText('pathStatus', ''); el('pathOut').replaceChildren(); return; }
  setText('pathInfo', 'A chain of steps toward Unity (1.08e2,466 EP): which challenge, Supernova or Dilated run to do in which order, what to buy first and which RP build to use.');
- if (simBusy) return;
+ if (pathBusy) return;
  const valid = pathResult && pathResult.importedAt === imported.at && pathResult.rp === settings().rp && pathResult.steps;
  setText('pathStatus', valid ? 'Simulated' : '');
  if (!valid) { el('pathOut').replaceChildren(); return; }
@@ -2242,7 +2243,13 @@ function poolPump() {
   w.postMessage({ id: ++poolJobs, kind: 'call', fn: j.fn, args: j.args });
  }
 }
-el('planPath').onclick = () => withBusy(async () => {
+el('planPath').onclick = async () => {
+ if (pathBusy || !imported) return;
+ pathBusy = true; renderPath();
+ try { await planMyPath(); } catch (e) { setText('pathOut', 'Planning failed: ' + (e.message || e)); pathBusy = false; return; }
+ pathBusy = false; renderPath();
+};
+async function planMyPath() {
  const rp = settings().rp, maxSteps = Number(el('pathSteps').value) || 6;
  const say = p => {
   const n = p.steps.length, what = p.phase === 'start' ? 'measuring your EP per second' : p.phase === 'order' ? 'trying both orders' : p.phase === 'farm' ? 'planning EP farming' : 'simulating ' + (p.of || '') + ' options in parallel';
@@ -2251,7 +2258,7 @@ el('planPath').onclick = () => withBusy(async () => {
  const r = await RISim.planPath({ ...imported.profile, maximumRP: rp }, imported.settings, { maxSteps }, say, poolCall);
  pathResult = { ...r, importedAt: imported.at, rp };
  try { localStorage.setItem(pathKey, JSON.stringify(pathResult)); } catch {}
-});
+}
 function renderNext() {
  renderPath();
  const on = !!imported;
