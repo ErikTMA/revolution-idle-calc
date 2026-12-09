@@ -22,9 +22,9 @@ check(/Eternities/.test(await text('#profileSummary')), 'profile summary shown: 
 check(await page.locator('#panel-next').isVisible(), 'switches to Next step after import');
 await page.click('#findNext');
 await page.waitForFunction(() => /Do next|Nothing clears/.test(document.getElementById('nextOut').textContent), null, { timeout: 180000 });
-console.log('   ', (await text('#nextOut p.best')));
-check(/Do next: EC6 D3/.test(await text('#nextOut')), 'recommends EC6 D3 for this save');
-check(/Challenges and Supernova/.test(await text('#nextOut')) && /Lab: /.test(await text('#nextOut')), 'next step lists Lab and the challenge list');
+console.log('   ', (await text('#nextOut .pcard.hl')));
+check(/Do next\s*EC6 D3/.test(await text('#nextOut')), 'recommends EC6 D3 for this save');
+check(/Challenges and Supernova/.test(await text('#nextOut')) && /Also worth knowing\s*Lab/.test(await text('#nextOut')), 'next step lists Lab and the challenge list');
 await page.evaluate(() => { const o = document.createElement('option'); o.value = '1'; o.textContent = '1'; document.getElementById('pathSteps').append(o); });
 await page.selectOption('#pathSteps', '1');
 await page.click('#planPath');
@@ -32,7 +32,7 @@ check(await page.locator('#planPath').isDisabled() && await page.locator('#findN
 await page.waitForFunction(() => document.querySelector('#pathOut .psum') && document.querySelectorAll('#pathOut .pstep').length === 1, null, { timeout: 600000 });
 console.log('   ', (await text('#pathOut')).slice(0, 300));
 check(/Total time/.test(await text('#pathOut .psum')) && /Build/.test(await text('#pathOut .pstep')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step as a card');
-await page.click('#nextOut li button');
+await page.click('#nextOut .pcard.hl button');
 check(await page.locator('#panel-challenges').isVisible() && (await page.inputValue('#ec')) === '6', 'Open jumps to the challenge');
 check(/Simulated/.test(await text('#status')), 'recommended build shown as Simulated');
 const rp = await page.inputValue('#rp');
@@ -57,7 +57,7 @@ await page.selectOption('#farmCap', '60');
 await page.click('#farmBest');
 await page.waitForFunction(() => /Best build/.test(document.getElementById('farmOut').textContent), null, { timeout: 300000 });
 console.log('   ', (await text('#farmOut')).slice(0, 260));
-check(/EP per second/.test(await text('#farmOut')) && /current setup/.test(await text('#farmOut')), 'EP farming result with current-setup comparison');
+check(/Best EP per second/.test(await text('#farmOut')) && /Your current setup/.test(await text('#farmOut')), 'EP farming result with current-setup comparison');
 check(await page.locator('#farmTable tr').count() >= 4, 'EP farming table by run length');
 await openTab('animals');
 check(await page.locator('#animalGrid .owned').count() === 33, 'animal grid shows 33 owned animals');
@@ -74,9 +74,9 @@ check(Number(await page.inputValue('#animalBudget')) === apTotal, 'AP plan fills
 await page.fill('#animalBudget', '19');
 await page.selectOption('#animalGoal', 'farm60');
 await page.click('#animalAdvise');
-await page.waitForFunction(() => /Now:/.test(document.getElementById('animalOut').textContent), null, { timeout: 420000 });
+await page.waitForFunction(() => !!document.querySelector('#animalOut .psum'), null, { timeout: 420000 });
 console.log('   ', (await text('#animalOut')).slice(0, 240));
-check(/buy Frog/.test(await text('#animalOut')), 'recommends Frog for EP farming without a respec');
+check(/Frog/.test(await text('#animalOut .pcard.hl')), 'recommends Frog for EP farming without a respec');
 const respecShown = /If you respec/.test(await text('#animalOut'));
 check(respecShown || /A respec (would not|cannot) help/.test(await text('#animalOut')), 'respec verdict shown');
 if (respecShown) {
@@ -86,7 +86,7 @@ if (respecShown) {
 }
 await page.selectOption('#animalView', 'own');
 await openTab('lab');
-check(/next RP in/.test(await text('#labNow')) && /Best use of/.test(await text('#labNow')), 'Lab status and best purchase');
+check(/Next RP in/.test(await text('#labNow')) && /Best use of/.test(await text('#labNow')), 'Lab status and best purchase');
 check(await page.locator('#labTable tr').count() === 3, 'Lab projection rows');
 console.log('   ', (await text('#labNow')).slice(0, 220));
 await openTab('supernova');
@@ -177,18 +177,18 @@ check(await page.locator('#milesEtr tbody tr').count() === 11 && await page.loca
 check(/to go/.test(await text('#milesAni tr.active')) && /Challenge completions: \d+ of 50/.test(await text('#milesNow')), 'next animal milestone and completion count: ' + await text('#milesAni tr.active'));
 await openTab('supernova');
 await page.click('#snPlan');
-await page.waitForFunction(() => document.querySelectorAll('#snOut li').length > 0, null, { timeout: 180000 });
+await page.waitForFunction(() => document.querySelectorAll('#snOut .pstep').length > 0, null, { timeout: 180000 });
 console.log('   ', (await text('#snOut')).slice(0, 200));
-check(/Supernova \d+ \(Score e/.test(await text('#snOut')), 'Supernova plan listed');
+check(/Needs Score e/.test(await text('#snOut')), 'Supernova plan listed');
 await page.reload();
 check(await page.locator('#panel-supernova').isVisible(), 'tab kept in the URL across reload');
-check(/Do next: EC6 D3/.test(await page.locator('#nextOut').textContent()), 'next-step result persists after reload');
+check(/Do next\s*EC6 D3/.test(await page.locator('#nextOut').textContent()), 'next-step result persists after reload');
 await openTab('challenges');
 await page.selectOption('#ec', '6');
 await page.selectOption('#difficulty', '3');
 check(/Simulated/.test(await text('#status')), 'simulated build persists after reload');
 await openTab('supernova');
-check(/Supernova \d+ \(Score e/.test(await text('#snOut')), 'Supernova plan persists after reload');
+check(/Needs Score e/.test(await text('#snOut')), 'Supernova plan persists after reload');
 await openTab('save');
 check(/Imported/.test(await text('#profileStatus')), 'import persists after reload');
 check(/Time Flux stored/.test(await text('#tfInfo')), 'Time Flux stock from save');

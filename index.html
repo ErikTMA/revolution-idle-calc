@@ -9,13 +9,14 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d342e 0,transparent 36rem),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
 main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,3.55rem);line-height:1.04;letter-spacing:-.055em;margin:8px 0 14px}h2{font-size:1.15rem;margin:0 0 12px}.num th,.num td{text-align:right!important;font-family:var(--mono)}.num th:first-child,.num td:first-child{text-align:left!important;font-family:inherit}.agrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:12px 0}.agrid div{border:1px solid var(--line);border-radius:7px;padding:5px 4px;font-size:.72rem;line-height:1.25;color:#6d7885;min-width:0;overflow:hidden}.agrid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrid .owned{background:#1c3a31;border-color:var(--mint);color:var(--text)}.agrid .avail{border-color:var(--amber);color:var(--text)}.agrid .drop{border:1px dashed #ffac98;color:#ffac98}.legend .drop{color:#ffac98}.agrid .plan{background:#1a2c3a;border-color:#7fb8ff;color:var(--text)}.legend .plan{color:#7fb8ff}.agrid .open{color:var(--sub);border-style:dashed;border-color:#495663}.legend span{margin-right:12px;font-size:.8rem;color:#6d7885}.legend .owned{color:var(--mint)}.legend .avail{color:var(--amber)}.legend .open{color:var(--sub)}#animalOut ol{padding-left:22px}.tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-top:22px;border-bottom:1px solid var(--line)}.tabs button{flex:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;background:transparent;color:var(--sub);padding:9px 14px;margin-bottom:-1px}.tabs.sub{margin-top:0;border-bottom:1px solid var(--line)}.tabs.sub button{font-size:.9rem;padding:7px 12px}.tabs.groups button{font-weight:600}.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:650}#nextOut ol{margin:10px 0;padding-left:22px}#nextOut li{margin:6px 0}#nextOut li button{margin-left:8px;padding:3px 8px}.best{color:var(--mint);font-weight:650}h3{font-size:1rem;margin:20px 0 6px}#snOut ol{margin:8px 0;padding-left:22px;font-family:var(--mono)}p{margin:8px 0;color:var(--sub)}small{color:var(--sub)}.eyebrow{font:12px var(--mono);letter-spacing:.1em;color:var(--mint);text-transform:uppercase}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}.form,.alloc,.columns{display:grid;gap:12px}.form{grid-template-columns:repeat(3,1fr)}.alloc{grid-template-columns:repeat(3,1fr);margin:14px 0}.columns{grid-template-columns:1fr 1fr}.columns>*{min-width:0}.alloc div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:11px 13px}.alloc strong{display:block;color:var(--mint);font:600 1.65rem var(--mono)}label{display:block;color:var(--sub);font-size:.87rem}input,select,button{font:inherit;color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px}label input,label select,label textarea{display:block;width:100%;margin-top:5px}textarea{font:12px var(--mono);color:var(--text);background:#12171c;border:1px solid #495663;border-radius:8px;padding:8px 10px;resize:vertical}pre{background:#12171c;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px var(--mono);white-space:pre}input[readonly]{width:min(100%,520px);font-family:var(--mono)}button{cursor:pointer}button.primary{color:#0f211a;background:var(--mint);border-color:var(--mint);font-weight:680}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.status{color:var(--amber);font-size:.83rem;font-weight:650}.verified,a{color:var(--mint)}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px}th:first-child,td:first-child,th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:left}td:not(:first-child):not(:nth-last-child(-n+2)){font-family:var(--mono)}tr.active{background:#20342e}td button{padding:3px 8px}summary{cursor:pointer;font-weight:650}code{font-family:var(--mono)}[hidden]{display:none!important}.probe{font:600 1.03rem var(--mono);color:var(--mint)}.error{color:#ffac98}footer{margin-top:24px}@media(max-width:720px){main{padding:28px 14px}.columns{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr 1fr}section,.panel{padding:14px}}
 .inline{display:flex;align-items:center;gap:8px}.inline select{display:inline-block;width:auto;margin:0}
-.psum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.psum div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:10px 13px}.psum span{display:block;font-size:.78rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em}.psum strong{display:block;font:600 1.35rem var(--mono);color:var(--mint)}.psum small{font-family:var(--mono)}
+.psum{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}.psum div{background:#12171c;border:1px solid var(--line);border-radius:10px;padding:10px 13px}.psum span{display:block;font-size:.78rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em}.psum strong{display:block;font:600 1.35rem var(--mono);color:var(--mint)}.psum small{font-family:var(--mono)}
 .pbar{height:6px;background:#12171c;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:14px 0 6px}.pbar i{display:block;height:100%;background:var(--mint);transition:width .3s}
 .ptl{list-style:none;margin:8px 0 0;padding:0;counter-reset:ps}.pstep{position:relative;padding:0 0 16px 44px}.pstep:before{counter-increment:ps;content:counter(ps);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;background:#12171c;border:1px solid var(--line);display:grid;place-items:center;font:600 .85rem var(--mono);color:var(--sub)}.pstep:not(:last-child):after{content:'';position:absolute;left:15px;top:36px;bottom:4px;width:1px;background:var(--line)}
 .pcard{background:#12171c;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.phead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ptitle{font-weight:650;font-size:1.02rem;color:var(--text)}.ptime{margin-left:auto;text-align:right;font:600 1.05rem var(--mono);color:var(--text)}.ptime small{display:block;font-size:.75rem;font-weight:400}
-.badge{font:600 .7rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;border:1px solid}.b-ec{color:#7fb8ff;border-color:#35506b}.b-supernova{color:var(--amber);border-color:#6b5535}.b-dilation{color:#d7a6ff;border-color:#5a4170}.b-farm{color:var(--mint);border-color:#2f5a4a}
+.badge{font:600 .7rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;border:1px solid}.b-ec{color:#7fb8ff;border-color:#35506b}.b-supernova{color:var(--amber);border-color:#6b5535}.b-dilation{color:#d7a6ff;border-color:#5a4170}.b-farm{color:var(--mint);border-color:#2f5a4a}.b-lab{color:#9fd3ff;border-color:#35506b}.b-dp{color:#d7a6ff;border-color:#5a4170}.b-tree{color:#b5e48c;border-color:#456b35}.b-animal{color:var(--amber);border-color:#6b5535}.b-no{color:var(--sub);border-color:var(--line)}
 .pblock{margin-top:10px}.pblock>span{display:block;font-size:.75rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:.85rem var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px 8px;color:var(--text)}.chip em{font:normal .78rem system-ui,sans-serif;color:var(--sub);margin-left:6px}
 .pfoot{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:.84rem;color:var(--sub)}.pfoot b{color:var(--text);font-weight:600}.good{color:var(--mint)!important}
+.cards{display:grid;gap:10px;margin:10px 0}.pcard.hl{border-color:#2f5a4a;background:#13201b}.pcard+.pcard,.psum+.pcard,p+.pcard{margin-top:10px}.pcard .pnote{margin:8px 0 0;font-size:.88rem}.phead button{margin-left:6px;padding:3px 10px}.ptime.muted{color:var(--sub)}.how{margin:6px 0 4px}#duTableWrap td:nth-child(3){white-space:normal;min-width:16rem}.how p{font-size:.9rem}
 @media(max-width:720px){.psum{grid-template-columns:1fr}.pstep{padding-left:0}.pstep:before,.pstep:after{display:none}}
 </style>
 </head>
@@ -201,17 +202,17 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <div id="dilNow"></div>
 <div class="scroll"><table class="num" id="duTableWrap" hidden><thead><tr><th>Upgrade</th><th>Level</th><th>Effect now</th><th>Next level costs</th></tr></thead><tbody id="duTable"></tbody></table></div>
 <h3>Dilated run</h3>
-<p>Dilation Points flow all the time, Dilated or not, at a rate set only by the best Score you have ever banked in a Dilated run. Entering and leaving both restart the Eternity: entering when your IP is at least e308 first does a normal Eternity with its EP, so enter at the moment you would Eternity anyway. Leaving, a manual Eternity or a Supernova ends Dilation and banks the Score. A Dilated run earns no EP, so it costs farming time; leave once the Score stops climbing. This finds the RP build with the highest Score in one Dilated run, the DP income it gives, and when to leave.</p>
+<details class="how"><summary>How it works</summary><p>Dilation Points flow all the time, Dilated or not, at a rate set only by the best Score you have ever banked in a Dilated run. Entering and leaving both restart the Eternity: entering when your IP is at least e308 first does a normal Eternity with its EP, so enter at the moment you would Eternity anyway. Leaving, a manual Eternity or a Supernova ends Dilation and banks the Score. A Dilated run earns no EP, so it costs farming time; leave once the Score stops climbing. This finds the RP build with the highest Score in one Dilated run, the DP income it gives, and when to leave.</p></details>
 <div class="form"><label>Run length<select id="dilCap"><option value="60">1 minute</option><option value="600" selected>10 minutes</option><option value="3600">1 hour</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="dilPlan">Plan Dilated run</button></div>
 <div id="dilOut" role="status"></div>
 <h3>Spending Dilation Points</h3>
-<p>For each Dilation Upgrade, this spends all your DP on it and simulates the result: DP income after your next Dilated run (with the build above), EP per second with your own farming setup, and Lab Points per second. The recommendation has the largest combined gain (DP × EP × Lab), so compare the columns if you care about one more than the others.</p>
+<details class="how"><summary>How it works</summary><p>For each Dilation Upgrade, this spends all your DP on it and simulates the result: DP income after your next Dilated run (with the build above), EP per second with your own farming setup, and Lab Points per second. The recommendation has the largest combined gain (DP × EP × Lab), so compare the columns if you care about one more than the others.</p></details>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="duPlan">Plan DP spending</button></div>
 <div id="duOut" role="status"></div>
 <div class="scroll"><table class="num" id="duPlanWrap" hidden><thead><tr><th>Upgrade</th><th>Levels</th><th>Cost (DP)</th><th>DP income</th><th>EP per second</th><th>Lab Points per second</th></tr></thead><tbody id="duPlanTable"></tbody></table></div>
 <h3>Dilation Tree</h3>
-<p>Tree points cost DP (the first e27 DP, then much more). This counts how many more points your DP buys, then places every free point, one at a time, on the node with the largest simulated gain: DP income after your next Dilated run, EP per second and Lab Points per second, after one hour of passive Eternities from Middle-2. A node opens once the node before it on its branch (the Center for the first ones) has a level; each goes to level 5. A tree respec refunds every point but also resets your DP and banked Score, so this plan only adds points.</p>
+<details class="how"><summary>How it works</summary><p>Tree points cost DP (the first e27 DP, then much more). This counts how many more points your DP buys, then places every free point, one at a time, on the node with the largest simulated gain: DP income after your next Dilated run, EP per second and Lab Points per second, after one hour of passive Eternities from Middle-2. A node opens once the node before it on its branch (the Center for the first ones) has a level; each goes to level 5. A tree respec refunds every point but also resets your DP and banked Score, so this plan only adds points.</p></details>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="treePlan">Plan tree points</button></div>
 <div id="treeOut" role="status"></div>
 </section>
@@ -876,18 +877,25 @@ function snLine(s) {
 function renderSupernova() {
  const on = !!imported;
  el('snPlan').disabled = el('snCurrent').disabled = !on || simBusy;
- if (!on) { setText('snInfo', 'Import your save to plan Supernovas.'); return; }
+ if (!on) { setInfo('snInfo', 'Import your save to plan Supernovas.'); return; }
  const lv = imported.profile.supernova;
- setText('snInfo', 'You are at Supernova ' + lv + '. Supernova ' + (lv + 1) + ' needs Score ' + scoreFmt(RISim.supernovaReqL(lv)) +
-  ' in an ordinary Eternity. Each run is simulated from a fresh Eternity with auto-Eternity off, at ' + format(settings().rp) +
-  ' RP, without spending the AP that Supernovas give.');
+ setInfo('snInfo', 'You are at Supernova ' + lv + '. Supernova ' + (lv + 1) + ' needs Score ' + scoreFmt(RISim.supernovaReqL(lv)) + ' in an ordinary Eternity.',
+  'Each run is simulated from a fresh Eternity with auto-Eternity off, at ' + format(settings().rp) + ' RP, without spending the AP that Supernovas give. Each level gets its own fastest RP build.');
  const plan = data[snKey()]?.plan;
  if (simBusy) return;
  if (!plan) { el('snOut').replaceChildren(); return; }
- const list = document.createElement('ol');
- list.start = plan.steps[0]?.level || 1;
- for (const s of plan.steps) { const li = document.createElement('li'); li.textContent = snLine(s); list.append(li); }
- el('snOut').replaceChildren(list);
+ el('snOut').replaceChildren(snView(plan.steps));
+}
+function snView(steps) {
+ const ok = steps.filter(x => x.reached), first = steps[0];
+ const wrap = h('div', null, tiles([
+  ['Next Supernova', first ? (first.reached ? timeText(first.time) : 'not yet') : '–', first ? 'Supernova ' + first.level : ''],
+  ['Planned', ok.length + ' level' + (ok.length === 1 ? '' : 's'), ok.length ? timeText(ok[ok.length - 1].total) + ' in total' : ''],
+  first ? ['First goal', scoreFmt(first.reqL), 'Score in one Eternity'] : null]));
+ wrap.append(timeline(steps.map(x => card({ badge: 'Supernova', kind: x.reached ? 'supernova' : 'no', title: 'Supernova ' + x.level, muted: !x.reached,
+  time: x.reached ? timeText(x.time) : 'not yet', timeSub: x.reached && x.level > imported.profile.supernova + 1 ? 'done at ' + timeText(x.total) : '',
+  blocks: [['Build', rpChips(x.rp)]], foot: [kv('Needs Score ', scoreFmt(x.reqL)), x.reached ? null : kv('Best ', scoreFmt(Math.floor(x.scoreL)))] }))));
+ return wrap;
 }
 el('snPlan').onclick = () => withBusy(async () => {
  const rp = settings().rp, key = snKey();
@@ -909,9 +917,9 @@ const perHour = sec => format(Math.round(3600 / sec * 10) / 10);
 function renderFarm() {
  const on = !!imported;
  el('farmBest').disabled = !on || simBusy;
- if (!on) { setText('farmInfo', 'Import your save on the Save tab first. This finds the RP build and Eternity length that earn the most EP per second in ordinary Eternities.'); setText('farmStatus', ''); return; }
- setText('farmInfo', 'Simulates ordinary Eternities with your progression and automation, at ' + format(settings().rp) +
-  ' RP, and finds the RP build and Eternity length with the most EP per second, within the length you choose. EP per Eternity grows with the IP you hold, mostly in the first minute or two.');
+ if (!on) { setInfo('farmInfo', 'Import your save on the Save tab first. This finds the RP build and Eternity length that earn the most EP per second in ordinary Eternities.'); setText('farmStatus', ''); return; }
+ setInfo('farmInfo', 'The RP build and Eternity length that earn the most EP per second.', 'Simulates ordinary Eternities with your progression and automation, at ' + format(settings().rp) +
+  ' RP, and finds the RP build and Eternity length with the most EP per second, within the length you choose. EP per Eternity grows with the IP you hold, mostly in the first minute or two. Ranges show how much a run of that length varies with Infinity timing; real runs vary just as much. Eternities longer than a few minutes are not yet confirmed: real run histories show EP levelling off after a few minutes, while the simulator keeps it growing slowly, so treat the long rows as optimistic.');
  if (simBusy) return;
  const r = data[farmKey()]?.farm;
  setText('farmStatus', r ? 'Simulated' : '');
@@ -919,11 +927,12 @@ function renderFarm() {
  const b = r.best, c = r.current;
  const rng = (lo, hi) => Math.abs(hi - lo) < .05 ? scoreFmt(Math.floor(lo * 10) / 10) : scoreFmt(Math.floor(lo * 10) / 10) + ' to ' + scoreFmt(Math.floor(hi * 10) / 10);
  const lenText = t => t >= 3600 ? t / 3600 + ' h' : t >= 60 ? t / 60 + ' min' : t + ' s';
- const lines = [];
+ const nodes = [], cur = null;
  if (r.bestCurve) {
   const pk = r.pick;
-  lines.push(['best', 'Best build: ' + buildText(b.rp) + '. Best length about ' + lenText(pk.time) + ': ' + rng(pk.rateLo, pk.rateHi) + ' EP per second (' + rng(pk.epLo, pk.epHi) + ' EP per Eternity).']);
-  lines.push(['', 'Ranges show how much a run of that length varies with Infinity timing; real runs vary just as much. Set auto-Eternity to wait about ' + pk.time + ' s.']);
+  nodes.push(tiles([['Best EP per second', rng(pk.rateLo, pk.rateHi), 'at about ' + lenText(pk.time) + ' per Eternity'], ['EP per Eternity', rng(pk.epLo, pk.epHi), 'at that length'], cur]));
+  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: lenText(pk.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)]],
+   foot: [kv('Set auto-Eternity to wait about ', pk.time + ' s')] }));
   el('farmTableWrap').hidden = false;
   el('farmTable').replaceChildren(...r.bestCurve.map(x => {
    const tr = document.createElement('tr'); const cc = r.curCurve?.find(y => y.time === x.time);
@@ -933,11 +942,13 @@ function renderFarm() {
   }));
  } else {
   el('farmTableWrap').hidden = true;
-  lines.push(['best', 'Fastest EP: ' + buildText(b.rp) + ', ending each Eternity after about ' + timeText(b.time) + ' (' + scoreFmt(Math.floor(b.epL * 100) / 100) + ' EP each). Run it again for the range by run length.']);
+  nodes.push(tiles([['Best EP per second', scoreFmt(Math.floor(b.rateL * 100) / 100), 'Eternities of about ' + timeText(b.time)], ['EP per Eternity', scoreFmt(Math.floor(b.epL * 100) / 100), ''], cur]));
+  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: timeText(b.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)]], notes: ['Run it again for the range by run length.'] }));
  }
- if (c) lines.push(['', 'Your current setup, ' + buildText(c.rp) + (c.atWait ? ', with auto-Eternity at ' + scoreFmt(Math.floor(c.minEPL)) + ' EP: Eternities of about ' + timeText(c.time) + ', ' : ': ') + 'about ' + scoreFmt(Math.floor(c.rateL * 100) / 100) + ' EP per second in one simulated run.']);
- lines.push(['', 'Not yet confirmed: Eternities longer than a few minutes. Real run histories show EP levelling off after a few minutes, while the simulator keeps it growing slowly, so treat the long rows as optimistic.']);
- el('farmOut').replaceChildren(...lines.map(([cls, t]) => { const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; return p; }));
+ if (c) nodes.push(card({ badge: 'Yours', title: 'Your current setup', time: scoreFmt(Math.floor(c.rateL * 100) / 100), timeSub: 'EP per second', muted: true, blocks: [['RP', rpChips(c.rp)]],
+  foot: [kv('Eternities of about ', timeText(c.time)), c.atWait ? kv('Auto-Eternity at ', scoreFmt(Math.floor(c.minEPL)) + ' EP') : kv('Ended at its own best length', ''),
+   c.time > Number(el('farmCap').value) + 1 ? 'longer than the limit above, so it can beat the best build found within the limit' : null] }));
+ el('farmOut').replaceChildren(...nodes);
 }
 el('farmCap').addEventListener('input', () => render());
 el('farmBest').onclick = () => withBusy(async () => {
@@ -1005,29 +1016,27 @@ function renderAnimals() {
  setText('animalsStatus', res ? 'Simulated' : '');
  if (!res) { el('animalOut').replaceChildren(); return; }
  const nodes = [];
- const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
- line('Now: ' + goalText(res.base) + ' with ' + buildText(res.base.rp) + '.');
- if (res.plan.length) {
-  line('Without a respec: buy ' + res.plan.map(x => x.name + ' (' + x.cost + ' AP)' + (x.opens ? ' to open ' + x.opens : '')).join(', then ') + ' → ' + goalText(res.planResult) + ' with RP ' + buildText(res.planRP) + '.', 'best');
- } else line(res.ownsAll ? 'You own every animal, so there is nothing left to buy.' : 'Without a respec, no animal within ' + res.budget + ' AP improves this goal.', 'best');
- if (res.respecNeedless) line(res.ownsAll ? 'A respec cannot help: every animal only adds a bonus, the order they were bought in does not matter, and you already own them all.' :
-  'A respec cannot help: every animal only adds a bonus and your AP already covers every animal you lack.');
- else if (res.respecWorse) line('A respec would not help: the best rebuild found (' + goalText(res.respecWorse.result) + ') is no better than keeping your animals.');
+ const optLabel = goalOptions().find(o => o.key === el('animalGoal').value)?.label || '';
+ nodes.push(h('p', null, 'Goal: ' + optLabel + '.'), tiles([['Now', goalText(res.base), 'with your animals'],
+  res.plan.length ? ['With the purchases', goalText(res.planResult), res.plan.reduce((t, x) => t + x.cost, 0) + ' AP'] : null,
+  res.respec ? ['With a respec', goalText(res.respec.result), format(res.respec.cost) + ' AP'] : null]));
+ const animalChip = x => [x.name + ' · ' + x.cost + ' AP', x.opens ? 'opens ' + x.opens : x.filler ? 'leftover AP' : ''];
+ if (res.plan.length) nodes.push(card({ hl: true, badge: 'Buy', kind: 'animal', title: 'Without a respec', time: goalText(res.planResult),
+  blocks: [['In this order', chipsOf(res.plan.map(animalChip))], ['RP build afterwards', rpChips(res.planRP)]], foot: [kv('Now: ', goalText(res.base))] }));
+ else nodes.push(card({ hl: true, badge: 'Buy', kind: 'no', title: res.ownsAll ? 'You own every animal' : 'Nothing to buy', muted: true, time: goalText(res.base),
+  notes: [res.ownsAll ? 'There is nothing left to buy.' : 'Without a respec, no animal within ' + res.budget + ' AP improves this goal.'], blocks: [['RP build', rpChips(res.base.rp)]] }));
+ if (res.respecNeedless) nodes.push(card({ badge: 'Respec', kind: 'no', title: 'A respec cannot help', notes: [res.ownsAll ? 'Every animal only adds a bonus, the order they were bought in does not matter, and you already own them all.' :
+  'Every animal only adds a bonus and your AP already covers every animal you lack.'] }));
+ else if (res.respecWorse) nodes.push(card({ badge: 'Respec', kind: 'no', title: 'A respec would not help', time: goalText(res.respecWorse.result), muted: true, notes: ['The best rebuild found is no better than keeping your animals.'] }));
  if (res.respec) {
   const r2 = res.respec;
   const kept = r2.steps.filter(x => p.animals.includes(x.id)).length, dropped = p.animals.filter(id => !r2.steps.some(x => x.id === id));
-  line('If you respec (refund all ' + format(r2.budget) + ' AP and rebuild): ' + goalText(r2.result) + ' with RP ' + buildText(r2.rp) + ', using ' + r2.cost + ' AP on ' + r2.steps.length +
-   ' animals (' + kept + ' of yours kept, ' + dropped.length + ' dropped). A respec costs one Eternity; animal milestones count the most animals you ever owned, so they stay.', 'best');
-  const ol = document.createElement('ol');
-  for (const x of r2.steps) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP)' + (x.opens ? ', opens ' + x.opens : '') + (x.filler ? ' (leftover AP)' : ' → ' + goalText(x)); ol.append(li); }
-  const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = 'Respec purchase order'; det.append(sm, ol); nodes.push(det);
+  nodes.push(card({ badge: 'Respec', kind: 'animal', title: 'If you respec', time: goalText(r2.result),
+   blocks: [['Rebuild with ' + format(r2.cost) + ' of ' + format(r2.budget) + ' AP, in this order', chipsOf(r2.steps.map(animalChip))], ['RP build afterwards', rpChips(r2.rp)]],
+   foot: [kv('Kept ', kept + ' of yours'), kv('Dropped ', String(dropped.length)), 'Costs one Eternity; animal milestones stay'] }));
  }
- if (res.singles.length) {
-  line('Each animal you can buy, on its own:');
-  const ol = document.createElement('ol');
-  for (const x of res.singles.slice(0, 8)) { const li = document.createElement('li'); li.textContent = x.name + ' (' + x.cost + ' AP, ' + x.effect + '): ' + goalText(x); ol.append(li); }
-  nodes.push(ol);
- }
+ if (res.singles.length) nodes.push(h('h3', null, 'Each animal you can buy, on its own'), cardList(res.singles.slice(0, 8).map(x =>
+  card({ badge: x.cost + ' AP', kind: 'animal', title: x.name, time: goalText(x), muted: true, foot: [x.effect] }))));
  el('animalOut').replaceChildren(...nodes);
 }
 for (const id of ['animalGoal', 'animalBudget', 'animalView']) el(id).addEventListener('input', () => render());
@@ -1053,7 +1062,7 @@ let labSig = '';
 function renderLab() {
  const on = !!imported && !!imported.profile?.lab;
  if (!on) {
-  setText('labInfo', imported ? 'This save was imported before Lab tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
+  setInfo('labInfo', imported ? 'This save was imported before Lab tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
   el('labNow').replaceChildren(); el('labTable').replaceChildren(); setText('labStatus', ''); return;
  }
  const p = imported.profile, lab = p.lab, sn = p.supernova;
@@ -1066,7 +1075,7 @@ function renderLab() {
   labSig = sig;
  }
  setText('labStatus', 'Calculated');
- setText('labInfo', 'Lab Points per second are (Base × Mult)^Power, with Base = 0.2 × 2^Supernova × level, Mult = 1 + 0.6 × level and Power = 1 + 0.01 × level. Each RP needs 40 × 1.1^RP Lab Points, growing faster past 200 RP. The projection spends incoming EP on the best mix of upgrades as it arrives and does not count the extra EP that more RP would earn, so it is conservative.');
+ setInfo('labInfo', 'How to spend EP on the Lab, and how fast it turns into RP.', 'Lab Points per second are (Base × Mult)^Power, with Base = 0.2 × 2^Supernova × level, Mult = 1 + 0.6 × level and Power = 1 + 0.01 × level. Each RP needs 40 × 1.1^RP Lab Points, growing faster past 200 RP. The projection spends incoming EP on the best mix of upgrades as it arrives and does not count the extra EP that more RP would earn, so it is conservative.');
  const hint = rates.length ? 'From your EP farming results: ' + rates.map(r => (r.current ? 'current setup ' + scoreFmt(Math.floor(r.current.rateL * 100) / 100) + ', ' : '') + 'best ' + (r.cap >= 3600 ? Math.round(r.cap / 3600) + ' h' : r.cap >= 60 ? r.cap / 60 + ' min' : r.cap + ' s') + ' build ' + scoreFmt(Math.floor(r.best.rateL * 100) / 100)).join(' · ') + ' EP per second.' :
   'Run EP farming to fill in your EP income, or type it (for example e53.3). Leave it empty for no income.';
  setText('labEpHint', hint);
@@ -1075,15 +1084,15 @@ function renderLab() {
  const epL = parseScore(el('labEp').value || '') ?? lab.epL;
  const buy = RISim.bestLabPurchase(lab.levels, epL, sn, mods);
  const names = ['Base', 'Mult', 'Power'];
- const nodes = [];
- const line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
- line('Now: Base ' + lab.levels[0] + ', Mult ' + lab.levels[1] + ', Power ' + lab.levels[2] + ' · ' + scoreFmt(Math.floor(rate * 100) / 100) + ' Lab Points per second · ' + format(lab.maxRP) +
-  ' RP earned · next RP in ' + timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, rate)) + '. Next levels cost ' + names.map((n, i) => n + ' ' + scoreFmt(Math.floor(RISim.labCostL(i, lab.levels[i]) * 100) / 100)).join(', ') + ' EP.');
+ const r2 = x => scoreFmt(Math.floor(x * 100) / 100);
+ const nodes = [tiles([['Lab Points per second', r2(rate), 'Base ' + lab.levels[0] + ' · Mult ' + lab.levels[1] + ' · Power ' + lab.levels[2]], ['RP earned', format(lab.maxRP), ''],
+  ['Next RP in', timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, rate)), 'without buying'], (() => { const c = names.map((n, i) => [n, RISim.labCostL(i, lab.levels[i])]).sort((x, y) => x[1] - y[1]);
+  return ['Cheapest next level', c[0][0] + ' ' + r2(c[0][1]), c.slice(1).map(x => x[0] + ' ' + r2(x[1])).join(' · ') + ' EP']; })()])];
  if (buy.add.some(Boolean)) {
-  const lv = lab.levels.map((v, i) => v + buy.add[i]);
-  line('Best use of ' + scoreFmt(Math.floor(epL * 100) / 100) + ' EP: buy ' + names.map((n, i) => buy.add[i] ? buy.add[i] + ' ' + n : '').filter(Boolean).join(', ') + ' (' + scoreFmt(Math.floor(buy.costL * 100) / 100) +
-   ' EP) → ' + scoreFmt(Math.floor(buy.rateL * 100) / 100) + ' Lab Points per second, next RP in ' + timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, buy.rateL)) + '.', 'best');
- } else line('Your EP does not buy any Lab level yet.', 'best');
+  nodes.push(card({ hl: true, badge: 'Buy', kind: 'lab', title: 'Best use of ' + r2(epL) + ' EP', time: timeText(RISim.timeToNextRP(lab.ptsL, lab.maxRP, buy.rateL)), timeSub: 'to the next RP',
+   blocks: [['Levels', chipsOf(names.map((n, i) => buy.add[i] ? [n + ' +' + format(buy.add[i]), lab.levels[i] + ' → ' + (lab.levels[i] + buy.add[i])] : null).filter(Boolean))]],
+   foot: [kv('Costs ', r2(buy.costL) + ' EP'), kv('Lab Points/s ', r2(rate) + ' → ' + r2(buy.rateL))] }));
+ } else nodes.push(card({ badge: 'Buy', kind: 'no', title: 'Your EP does not buy any Lab level yet', muted: true }));
  el('labNow').replaceChildren(...nodes);
  const epRate = el('labEpRate').value.trim() ? parseScore(el('labEpRate').value) : null;
  const proj = RISim.labProject({ ...lab, epL }, sn, epRate ?? -Infinity, 24, [1, 6, 24], p.gameSpeed || 1, mods);
@@ -1932,20 +1941,20 @@ function renderDil() {
  const on = !!imported && !!imported.profile?.dil;
  el('dilPlan').disabled = !on || simBusy;
  if (!on) {
-  setText('dilInfo', imported ? 'This save was imported before Dilation tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
+  setInfo('dilInfo', imported ? 'This save was imported before Dilation tracking existed. Import it again on the Save tab.' : 'Import your save on the Save tab first.');
   el('dilNow').replaceChildren(); el('duTableWrap').hidden = true; setText('dilStatus', ''); renderDU(); renderTree(); return;
  }
  const p = imported.profile, d = RISim.dilationState(p);
  const animals = Math.max(p.maxAnimals || 0, p.animals.length), comp = p.ecDone.reduce((a, b) => a + b, 0);
  setText('dilStatus', d.unlocked ? 'Unlocked' : 'Locked');
- setText('dilInfo', (d.unlocked ? 'Dilation is unlocked. ' : 'Dilation unlocks at 81 animals; you have ' + animals + '. The numbers below preview what it would give with your current progression. ') +
-  (d.treeUnlocked ? 'The Dilation Tree is unlocked. ' : 'The Dilation Tree unlocks at 50 Eternity Challenge completions; you have ' + comp + '. ') +
+ setInfo('dilInfo', (d.unlocked ? 'Dilation is unlocked. ' : 'Dilation unlocks at 81 animals; you have ' + animals + '. The numbers below preview what it would give with your current progression. ') +
+  (d.treeUnlocked ? 'The Dilation Tree is unlocked.' : 'The Dilation Tree unlocks at 50 Eternity Challenge completions; you have ' + comp + '.'),
   'While Dilated, the common exponent, generator and star exponents, ascension power, lap speed and IP gain are penalized; EC10 applies the same penalties cubed without Dilating you. Dilation Upgrade 1 weakens all of them.');
- const lines = [
-  'Dilation Points: ' + dpText(d.dpL) + ' · best Dilated Score banked: ' + (d.maxScoreL > 0 ? numText(d.maxScoreL) : 'none') + ' · DP income: ' + dpText(RISim.dpIncomeL(d, d.maxScoreL)) + ' per second.',
-  (d.etersPerSec > 0 ? 'Passive Eternities (Middle-2): ' + format(Math.round(d.etersPerSec * 3600)) + ' per hour. ' : '') + 'Dilation Tree points: ' + d.dtpBought + ' bought, ' + d.dtpSpent + ' spent; the next one costs ' + numText(RISim.dtpCostL(d.dtpBought, d.dtpExp)) + ' DP. Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'
- ];
- el('dilNow').replaceChildren(...lines.map(t => { const q = document.createElement('p'); q.textContent = t; return q; }));
+ el('dilNow').replaceChildren(tiles([['Dilation Points', dpText(d.dpL), 'unspent'], ['DP income', dpText(RISim.dpIncomeL(d, d.maxScoreL)), 'per second'],
+  ['Banked Dilated Score', d.maxScoreL > 0 ? numText(d.maxScoreL) : 'none', 'sets the DP income'],
+  ['Tree points', d.dtpBought + ' bought · ' + d.dtpSpent + ' spent', 'next costs ' + numText(RISim.dtpCostL(d.dtpBought, d.dtpExp)) + ' DP'],
+  d.etersPerSec > 0 ? ['Passive Eternities', format(Math.round(d.etersPerSec * 3600)), 'per hour (Middle-2)'] : null]),
+  h('p', null, 'Tree levels: center ' + d.levels.c + ', top ' + d.levels.t.join('/') + ', middle ' + d.levels.m.join('/') + ', bottom ' + d.levels.b.join('/') + '.'));
  el('duTableWrap').hidden = false;
  el('duTable').replaceChildren(...RISim.DU_INFO.map((name, i) => {
   const tr = document.createElement('tr');
@@ -1956,13 +1965,10 @@ function renderDil() {
  if (simBusy) return;
  const r = data['dil/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.dil;
  if (!r) { el('dilOut').replaceChildren(); return; }
- const a = document.createElement('p'), b = document.createElement('p');
- a.className = 'best';
- a.textContent = 'Best Dilated run: ' + buildText(r.rp) + ' reaches Score ' + numText(r.peakL) + ' in ' + timeText(r.time) + '.';
- b.textContent = r.improves ? 'Banking it gives ' + dpText(r.dpAfterL) + ' DP per second (now ' + dpText(r.dpNowL) + ').' +
-  (r.exit ? ' Leave after about ' + timeText(r.exit.time) + ' (Score ' + numText(r.exit.scoreL) + ', ' + dpText(r.exit.dpL) + ' DP per second): staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') :
-  'That is not above your banked best, so DP income stays at ' + dpText(r.dpNowL) + ' per second. A Dilated run only pays once your build or Dilation Upgrades improve.';
- el('dilOut').replaceChildren(a, b);
+ el('dilOut').replaceChildren(card({ hl: r.improves, badge: 'Dilated run', kind: r.improves ? 'dilation' : 'no', title: 'Best Dilated run', time: timeText(r.exit ? r.exit.time : r.time), timeSub: r.exit ? 'then leave' : 'full run',
+  blocks: [['Build', rpChips(r.rp)]],
+  notes: [r.improves ? (r.exit ? 'Staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') : 'That is not above your banked best, so DP income stays the same. A Dilated run only pays once your build or Dilation Upgrades improve.'],
+  foot: [kv('Peak Score ', numText(r.peakL)), r.improves ? kv('DP income ', dpText(r.dpNowL) + ' → ' + dpText(r.exit ? r.exit.dpL : r.dpAfterL)) : kv('DP income ', dpText(r.dpNowL))] }));
 }
 function renderTree() {
  const on = !!imported && !!imported.profile?.dil;
@@ -1970,22 +1976,19 @@ function renderTree() {
  if (simBusy) return;
  const r = on && data['tree/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.tree;
  if (!r) { el('treeOut').replaceChildren(); return; }
- const nodes = [], line = (t, cls) => { const q = document.createElement('p'); q.textContent = t; if (cls) q.className = cls; nodes.push(q); };
- if (!r.unlocked) line('The Dilation Tree is still locked (50 Eternity Challenge completions). The plan below previews it.');
- line(r.buy ? 'Buy ' + r.buy + ' tree point' + (r.buy > 1 ? 's' : '') + ' for ' + dpText(r.buyCostL) + ' DP.' :
-  'Your ' + dpText(r.dpL) + ' DP does not buy another tree point' + (r.nextCostL !== null ? ' (next costs ' + dpText(r.nextCostL) + ' DP).' : '; all 65 are bought.'));
- if (!r.steps.length) line(r.free ? 'No node is open for a point.' : 'No free tree points to place.', 'best');
+ const nodes = [];
+ const buyNote = r.buy ? 'Buy ' + r.buy + ' tree point' + (r.buy > 1 ? 's' : '') + ' for ' + dpText(r.buyCostL) + ' DP first.' :
+  'Your ' + dpText(r.dpL) + ' DP does not buy another tree point' + (r.nextCostL !== null ? ' (next costs ' + dpText(r.nextCostL) + ' DP).' : '; all 65 are bought.');
+ if (!r.steps.length) nodes.push(card({ badge: 'Tree', kind: 'no', title: r.free ? 'No node is open for a point' : 'No free tree points to place', muted: true,
+  notes: [r.unlocked ? '' : 'The Dilation Tree is still locked (50 Eternity Challenge completions). This previews it.', buyNote] }));
  else {
-  line('Place ' + r.steps.length + ' point' + (r.steps.length > 1 ? 's' : '') + ': ' + duGainText(r.total) + ' in total.', 'best');
-  const ol = document.createElement('ol');
-  for (const st of r.steps) {
-   const li = document.createElement('li');
-   li.textContent = st.node + ' → level ' + st.level + ' (' + RISim.TREE_INFO[st.node] + '): ' + duGainText(st) + (st.node === 'Middle-2' && st.etersPerSec ? ', ' + format(Math.round(st.etersPerSec * 3600)) + ' Eternities per hour' : '') + '.';
-   ol.append(li);
-  }
-  nodes.push(ol);
   const L = r.levels;
-  line('Tree after the plan (loadout text): C' + L.c + ';T' + L.t.join(',') + ';M' + L.m.join(',') + ';B' + L.b.join(',') + '. Loading a loadout counts as a respec, so buy the points by hand.');
+  nodes.push(card({ hl: true, badge: 'Tree', kind: 'tree', title: 'Place ' + r.steps.length + ' point' + (r.steps.length > 1 ? 's' : ''),
+   notes: [r.unlocked ? '' : 'The Dilation Tree is still locked (50 Eternity Challenge completions). This previews it.', buyNote,
+    'Loadout text after the plan: C' + L.c + ';T' + L.t.join(',') + ';M' + L.m.join(',') + ';B' + L.b.join(',') + '. Loading a loadout counts as a respec, so buy the points by hand.'],
+   foot: [kv('In total: ', duGainText(r.total))] }));
+  nodes.push(timeline(r.steps.map(st => card({ badge: 'Tree', kind: 'tree', title: st.node + ' → level ' + st.level, notes: [RISim.TREE_INFO[st.node]],
+   foot: [duGainText(st), st.node === 'Middle-2' && st.etersPerSec ? format(Math.round(st.etersPerSec * 3600)) + ' Eternities per hour' : null] }))));
  }
  el('treeOut').replaceChildren(...nodes);
 }
@@ -2003,11 +2006,9 @@ function renderDU() {
  const r = on && data['du/' + imported.at + '/' + settings().rp + '/' + el('dilCap').value]?.du;
  el('duPlanWrap').hidden = !r || !r.options.length;
  if (!r) { el('duOut').replaceChildren(); el('duPlanTable').replaceChildren(); return; }
- const q = document.createElement('p');
- q.className = 'best';
- q.textContent = r.best ? 'Buy ' + r.best.levels + ' levels of DU' + r.best.du + ' (' + RISim.DU_INFO[r.best.du - 1] + '): ' + duGainText(r.best) + '.' :
-  r.options.length ? 'None of the upgrades you can afford changes these numbers.' : 'Your ' + dpText(r.dpL) + ' DP does not buy any Dilation Upgrade level yet.';
- el('duOut').replaceChildren(q);
+ el('duOut').replaceChildren(r.best ? card({ hl: true, badge: 'Buy', kind: 'dp', title: 'DU' + r.best.du + ' +' + format(r.best.levels) + ' levels', time: dpText(r.best.costL), timeSub: 'DP',
+  notes: [RISim.DU_INFO[r.best.du - 1]], foot: [duGainText(r.best)] }) :
+  card({ badge: 'Buy', kind: 'no', title: r.options.length ? 'None of the upgrades you can afford changes these numbers.' : 'Your ' + dpText(r.dpL) + ' DP does not buy any Dilation Upgrade level yet.', muted: true }));
  const f = d => Math.abs(d) > 1e-4 ? factor(d) : '–';
  el('duPlanTable').replaceChildren(...r.options.map(o => {
   const tr = document.createElement('tr');
@@ -2155,6 +2156,34 @@ function h(tag, cls, ...kids) {
  return e;
 }
 const KIND_LABEL = { ec: 'Challenge', supernova: 'Supernova', dilation: 'Dilated run', farm: 'Farm EP' };
+// shared overview pieces: summary tiles, cards (badge, title, time, labelled blocks, footer), chips
+function tiles(list) {
+ return h('div', 'psum', ...list.filter(Boolean).map(([label, value, sub]) => h('div', null, h('span', null, label), h('strong', null, value), sub ? h('small', null, sub) : null)));
+}
+function chipsOf(items) {
+ return h('div', 'chips', ...items.map(x => Array.isArray(x) ? h('span', 'chip', x[0], x[1] ? h('em', null, x[1]) : null) : h('span', 'chip', x)));
+}
+function card(o) {
+ const head = h('div', 'phead', o.badge ? h('span', 'badge b-' + (o.kind || 'no'), o.badge) : null, h('span', 'ptitle', o.title),
+  o.time !== undefined ? h('span', 'ptime' + (o.muted ? ' muted' : ''), o.time, o.timeSub ? h('small', null, o.timeSub) : null) : null, ...(o.buttons || []));
+ const c = h('div', 'pcard' + (o.hl ? ' hl' : ''), head);
+ for (const [label, node] of o.blocks || []) if (node) c.append(h('div', 'pblock', label ? h('span', null, label) : null, node));
+ for (const t of o.notes || []) if (t) c.append(h('p', 'pnote', t));
+ const foot = (o.foot || []).filter(Boolean);
+ if (foot.length) c.append(h('div', 'pfoot', ...foot.map(x => typeof x === 'string' ? h('span', null, x) : x)));
+ return c;
+}
+const kv = (k, v, cls) => h('span', cls || null, k, h('b', null, v));
+const cardList = cards => h('div', 'cards', ...cards);
+const timeline = cards => h('ol', 'ptl', ...cards.map(c => h('li', 'pstep', c)));
+// a short lead sentence, the rest of the explanation folded away
+function setInfo(id, lead, more) {
+ setText(id, lead);
+ let d = el(id).nextElementSibling;
+ if (!d || !d.classList.contains('how')) { d = h('details', 'how', h('summary', null, 'How it works'), h('p')); el(id).after(d); }
+ d.hidden = !more;
+ if (more) d.lastChild.textContent = more;
+}
 function rpChips(rp) {
  const short = ['IP', 'Asc', 'Star', 'EP', 'Gen', 'Common'];
  const parts = rp.map((v, i) => v ? h('span', 'chip', short[i] + ' ' + format(v)) : null).filter(Boolean);
@@ -2263,28 +2292,55 @@ function renderNext() {
  renderPath();
  const on = !!imported;
  el('findNext').disabled = !on || simBusy;
- if (!on) { setText('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }
- setText('nextInfo', 'Checks every Eternity Challenge you have unlocked at its next difficulty, your next Supernova, a Dilated run (once Dilation is unlocked) and EP farming with your own setup. Each challenge gets its fastest RP build (at ' +
+ if (!on) { setInfo('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }
+ setInfo('nextInfo', 'One step only: the best thing to do right now, and every challenge and Supernova side by side.', 'Checks every Eternity Challenge you have unlocked at its next difficulty, your next Supernova, a Dilated run (once Dilation is unlocked) and EP farming with your own setup. Each challenge gets its fastest RP build (at ' +
   format(settings().rp) + ' RP) from simulated runs. Unspent Dilation Points go first into the Dilation Upgrades that speed up the best of these most, and every candidate is timed with them. The order: a clear within 10 minutes; otherwise a Dilated run if it at least doubles your Dilation Points per second; otherwise any clear; otherwise farm EP. Import a fresh save after each step.');
  if (simBusy) return;
  const valid = nextResult && nextResult.importedAt === imported.at && nextResult.rp === settings().rp && nextResult.action;
  setText('nextStatus', valid ? 'Simulated' : '');
  if (!valid) { el('nextOut').replaceChildren(); return; }
- const wrap = document.createElement('div');
- const head = document.createElement('p');
- head.className = 'best';
- head.textContent = nextActionText(nextResult);
- const extra = nextExtras(nextResult).map(t => { const q = document.createElement('p'); q.textContent = t; return q; });
- const list = document.createElement('ol');
- for (const c of nextResult.results) {
-  const li = document.createElement('li');
-  li.append(candText(c));
-  if (!c.unsupported) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open'; b.onclick = () => openCandidate(c); li.append(b); }
-  list.append(li);
+ el('nextOut').replaceChildren(nextView(nextResult));
+}
+function nextView(n) {
+ const a = n.action, wrap = h('div');
+ // the recommendation
+ const blocks = [];
+ if (n.dpBuy) blocks.push(['First buy · ' + dpText(n.dpBuy.costL) + ' DP', chipsOf(n.dpBuy.buys.map(x => ['DU' + x.du + ' ' + x.from + ' → ' + (x.from + x.n), RISim.DU_INFO[x.du - 1]]))]);
+ let rec;
+ if (a.kind === 'dilation') {
+  const d = a.dilation;
+  rec = card({ hl: true, badge: 'Do next', kind: 'dilation', title: 'Dilated run', time: timeText(d.exit ? d.exit.time : d.time), timeSub: 'then leave', blocks: [...blocks, ['Build', rpChips(d.rp)]],
+   notes: ['Enter when you would Eternity anyway.'], foot: [kv('DP income ', dpText(d.dpNowL) + ' → ' + dpText(d.exit ? d.exit.dpL : d.dpAfterL)), 'per second'] });
+ } else if (a.kind === 'farm') {
+  const f = a.farm;
+  rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '', blocks: f ? [['Build', rpChips(imported.profile.rp)]] : [],
+   notes: [f ? 'Nothing clears yet' + (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.' : 'Nothing clears and your setup does not reach an Eternity in 10 minutes. Gain RP, animals or Lab levels first.'],
+   foot: f ? [kv('EP/s ', scoreFmt(Math.floor(f.rateL * 100) / 100))] : [] });
+ } else {
+  const p = a.pick, w = p.without;
+  rec = card({ hl: true, badge: 'Do next', kind: p.kind, title: stepTitle(p), time: timeText(p.time), blocks: [...blocks, ['Build', p.kind === 'ec' && p.ec === 7 ? chipsOf(['Lab RP has no effect in EC7']) : rpChips(p.rp)]],
+   foot: [n.dpBuy && w ? kv('Without those upgrades: ', w.reached ? timeText(w.time) : 'does not clear') : null],
+   buttons: [Object.assign(h('button', null, 'Open'), { type: 'button', onclick: () => openCandidate(p) })] });
  }
- const sub = document.createElement('h3'); sub.textContent = 'Challenges and Supernova';
- wrap.append(head, ...extra, sub, list);
- el('nextOut').replaceChildren(wrap);
+ wrap.append(rec);
+ // side notes: Lab, Dilation, tree, DP
+ const names = ['Base', 'Mult', 'Power'], side = [];
+ if (n.labNext) side.push(card({ badge: 'Lab', kind: 'lab', title: n.labNext.time === 0 ? 'Your EP already buys more Lab levels' : 'Next Lab level: ' + names[n.labNext.upgrade],
+  time: n.labNext.time === 0 ? 'now' : timeText(n.labNext.time), timeSub: n.labNext.time === 0 ? '' : 'of farming', muted: true, foot: [kv('Costs ', scoreFmt(Math.floor(n.labNext.costL * 100) / 100) + ' EP')] }));
+ if (n.dilation && a.kind !== 'dilation') side.push(card({ badge: 'Dilation', kind: 'dilation', title: n.dilation.improves ? 'A Dilated run raises DP income' : 'A Dilated run would not beat your banked Score', muted: true,
+  foot: n.dilation.improves ? [kv('DP income ', dpText(n.dilation.dpNowL) + ' → ' + dpText(n.dilation.dpAfterL)), 'less than double, so not first'] : [] }));
+ if (n.tree) { const t = n.tree.steps[0]; side.push(card({ badge: 'Tree', kind: 'tree', title: (n.tree.buy ? 'Buy ' + n.tree.buy + ' point' + (n.tree.buy > 1 ? 's' : '') + ', then ' : 'Next point: ') + t.node, foot: [RISim.TREE_INFO[t.node], duGainText(t)] })); }
+ if (n.spend && n.spend.best) { const b = n.spend.best; side.push(card({ badge: 'DP', kind: 'dp', title: b.levels + ' levels of DU' + b.du, foot: [RISim.DU_INFO[b.du - 1], duGainText(b)] })); }
+ if (side.length) wrap.append(h('h3', null, 'Also worth knowing'), cardList(side));
+ // every option
+ wrap.append(h('h3', null, 'Challenges and Supernova'), cardList(n.results.map(c => {
+  if (c.unsupported) return card({ badge: KIND_LABEL[c.kind], kind: c.kind, title: stepTitle(c), time: 'not simulated', muted: true });
+  return card({ badge: KIND_LABEL[c.kind], kind: c.kind, title: stepTitle(c), time: c.reached ? timeText(c.time) : Math.round(c.progress * 100) + '%', timeSub: c.reached ? '' : 'of the goal (log)', muted: !c.reached,
+   blocks: [['Build', c.kind === 'ec' && c.ec === 7 ? chipsOf(['Lab RP has no effect in EC7']) : rpChips(c.rp)]],
+   foot: [c.reached ? null : kv('Best ', scoreFmt(Math.floor(c.scoreL)) + ' of ' + scoreFmt(c.goalL)), c.without ? kv('Without the DP purchases: ', c.without.reached ? timeText(c.without.time) : 'does not clear') : null],
+   buttons: [Object.assign(h('button', null, 'Open'), { type: 'button', onclick: () => openCandidate(c) })] });
+ })));
+ return wrap;
 }
 el('findNext').onclick = () => withBusy(async () => {
  const rp = settings().rp;

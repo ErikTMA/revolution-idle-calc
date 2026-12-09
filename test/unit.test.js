@@ -10,7 +10,7 @@ class Element {
   this.value = value;
   this.children = [];
   this.events = {};
-  this.classList = {toggle() {}};
+  this.classList = {toggle() {}, contains: c => (this.className || '').split(' ').includes(c)};
   this.validity = {valid:true};
  }
  get valueAsNumber() { return this.value === '' ? NaN : Number(this.value); }
@@ -23,6 +23,11 @@ class Element {
  createTHead() { return this.insertCell(); }
  createTBody() { return this.insertCell(); }
  setAttribute() {}
+ after(e) { this.next = e; }
+ get nextElementSibling() { return this.next || null; }
+ get lastChild() { return this.children[this.children.length - 1]; }
+ get firstChild() { return this.children[0]; }
+ get childNodes() { return this.children; }
 }
 const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Element()]));
 elements.get('rp').value = '358';
