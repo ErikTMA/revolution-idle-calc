@@ -1108,7 +1108,8 @@ function epPower(q, settings, budget = 40) {
   const p = { ...q, ec: 0, target: 'ep', rp: extra >= 0 ? rp : q.rp }, s = { ...settings, maxTime: 600 };
   const o = optimizeRP(p, s, budget);
   const r = simulate({ ...p, rp: o.rp }, s);
-  return { rateL: r.farm && r.farm.best ? r.farm.best.rateL : NEG, epL: r.farm && r.farm.best ? r.farm.best.epL : NEG, rp: o.rp };
+  const b = r.farm && r.farm.best;
+  return { rateL: b ? b.rateL : NEG, epL: b ? b.epL : NEG, time: b ? b.time : null, rp: o.rp };
 }
 // time passing: DP income from the banked Dilated Score, Lab Points into RP, EP into the best Lab levels, passive Eternities
 function passTime(q, secs, epRateL) {
@@ -1174,7 +1175,7 @@ function pathFarm(q, pow, settings) {
   const wait = q.lab && q.lab.levels[0] > 0 ? Math.min(Math.max(timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)), 1800), 24 * 3600) : 3600;
   const pt = passTime(q, wait, pow.rateL);
   const pw = epPower(pt.q, settings);
-  return { q: { ...pt.q, rp: pw.rp }, pow: pw, step: { kind: 'farm', time: wait, rp: pow.rp, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
+  return { q: { ...pt.q, rp: pw.rp }, pow: pw, step: { kind: 'farm', time: wait, rp: pow.rp, eternity: pow.time ? { time: pow.time, epL: pow.epL } : null, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
     dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null }, idle: pt.rpGained === 0 && !pt.labBuy && !dp };
 }
 const PATH_CALLS = { pathEval, epPower, pathFarm };

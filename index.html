@@ -931,8 +931,8 @@ function renderFarm() {
  if (r.bestCurve) {
   const pk = r.pick;
   nodes.push(tiles([['Best EP per second', rng(pk.rateLo, pk.rateHi), 'at about ' + lenText(pk.time) + ' per Eternity'], ['EP per Eternity', rng(pk.epLo, pk.epHi), 'at that length'], cur]));
-  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: lenText(pk.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)]],
-   foot: [kv('Set auto-Eternity to wait about ', pk.time + ' s')] }));
+  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: lenText(pk.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)], autoEtBlock(pk.time, pk.epLo)],
+   notes: ['The EP target is the lowest EP per Eternity of the simulated runs at that length, so a slow run still ends near it.'] }));
   el('farmTableWrap').hidden = false;
   el('farmTable').replaceChildren(...r.bestCurve.map(x => {
    const tr = document.createElement('tr'); const cc = r.curCurve?.find(y => y.time === x.time);
@@ -943,7 +943,7 @@ function renderFarm() {
  } else {
   el('farmTableWrap').hidden = true;
   nodes.push(tiles([['Best EP per second', scoreFmt(Math.floor(b.rateL * 100) / 100), 'Eternities of about ' + timeText(b.time)], ['EP per Eternity', scoreFmt(Math.floor(b.epL * 100) / 100), ''], cur]));
-  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: timeText(b.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)]], notes: ['Run it again for the range by run length.'] }));
+  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: timeText(b.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)], autoEtBlock(b.time, b.epL - 1)], notes: ['Run it again for the range by run length.'] }));
  }
  if (c) nodes.push(card({ badge: 'Yours', title: 'Your current setup', time: scoreFmt(Math.floor(c.rateL * 100) / 100), timeSub: 'EP per second', muted: true, blocks: [['RP', rpChips(c.rp)]],
   foot: [kv('Eternities of about ', timeText(c.time)), c.atWait ? kv('Auto-Eternity at ', scoreFmt(Math.floor(c.minEPL)) + ' EP') : kv('Ended at its own best length', ''),
@@ -2195,6 +2195,15 @@ function stepTitle(st) {
  if (st.kind === 'supernova') return 'Supernova ' + st.level;
  return 'EC' + st.ec + ' D' + st.difficulty + ' · ' + challenges[st.ec - 1][0];
 }
+// Auto-Eternity recommendation for a farming build: the game ends an Eternity once BOTH the wait (real seconds) has passed
+// and the EP gain reached the target. The EP target sits a little under the simulated EP per Eternity, so slower runs
+// (Infinity timing varies) still end near the best length; the wait stays at 1 s so the EP target decides.
+function autoEtBlock(time, targetL) {
+ const s = imported.settings || {};
+ const yours = s.autoEternity ? 'Yours now: EP gain ≥ ' + (s.eternityMinEPL > -Infinity ? scoreFmt(Math.floor(s.eternityMinEPL * 100) / 100) : '1') + ', wait ' + format(s.eternityWait || 0) + ' s' : 'Yours now: auto-Eternity is off';
+ return ['Auto-Eternity · ends each Eternity at about ' + timeText(time), h('div', null,
+  chipsOf([['EP gain ≥ ' + scoreFmt(Math.floor(targetL * 100) / 100), 'EP target'], ['Wait 1 s', 'time wait']]), h('div', 'pfoot', h('span', null, yours)))];
+}
 function pathStepCard(st, prevRateL) {
  const head = h('div', 'phead', h('span', 'badge b-' + st.kind, KIND_LABEL[st.kind]), h('span', 'ptitle', stepTitle(st)),
   h('span', 'ptime', timeText(st.time), h('small', null, 'done at ' + timeText(st.total))));
@@ -2207,6 +2216,7 @@ function pathStepCard(st, prevRateL) {
   card.append(h('div', 'pblock', h('span', null, 'Build · leave after ' + timeText(st.time)), rpChips(st.rp)));
   card.append(h('div', 'pfoot', h('span', null, 'DP income ', h('b', null, (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' → ' + dpText(st.dpBuy.dpTo)), ' per second, spent in the next steps')));
  } else card.append(h('div', 'pblock', h('span', null, 'Build'), rpChips(st.rp)));
+ if (st.kind === 'farm' && st.eternity) { const [label, node] = autoEtBlock(st.eternity.time, st.eternity.epL - 1); card.append(h('div', 'pblock', h('span', null, label), node)); }
  const foot = h('div', 'pfoot');
  if (st.kind === 'farm') {
   const near = (st.others || []).filter(o => !o.reached && o.goalL).sort((a, b) => b.scoreL / b.goalL - a.scoreL / a.goalL)[0];
@@ -2313,7 +2323,7 @@ function nextView(n) {
    notes: ['Enter when you would Eternity anyway.'], foot: [kv('DP income ', dpText(d.dpNowL) + ' → ' + dpText(d.exit ? d.exit.dpL : d.dpAfterL)), 'per second'] });
  } else if (a.kind === 'farm') {
   const f = a.farm;
-  rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '', blocks: f ? [['Build', rpChips(imported.profile.rp)]] : [],
+  rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '', blocks: f ? [['Build', rpChips(imported.profile.rp)], autoEtBlock(f.time, f.epL - 1)] : [],
    notes: [f ? 'Nothing clears yet' + (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.' : 'Nothing clears and your setup does not reach an Eternity in 10 minutes. Gain RP, animals or Lab levels first.'],
    foot: f ? [kv('EP/s ', scoreFmt(Math.floor(f.rateL * 100) / 100))] : [] });
  } else {
