@@ -594,4 +594,19 @@ assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain
     console.log('Passed path planner run.');
   });
 }
-console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles, IP planner and path planner checks.');
+{ // in-game macro: runs steps while the owned blocks cover them and nothing manual changes, stops with the reason
+  const b0 = S.profileFromSave({ infinity: {}, eternity: {} });
+  const rp = b0.rp.slice(), ec = { kind: 'ec', ec: 10, difficulty: 2, time: 30, rp }, farm = { kind: 'farm', time: 99.2, rp };
+  const pre = { ...b0, achList: [70, 74, 84] };
+  let m = S.pathMacro(pre, [farm, ec]);
+  assert.deepEqual(m.lines, ['WaitForSeconds(100)']);
+  assert.equal(m.stop.why, 'block'); assert.equal(m.stop.ach, 170); assert.equal(m.stop.step, 1);
+  assert.equal(m.own.Eternate, true); assert.equal(m.own.Dilate, false);
+  const late = { ...b0, achList: [84, 121, 170] };
+  m = S.pathMacro(late, [ec, { kind: 'dilation', time: 12.5, rp }, { kind: 'supernova', level: 40, rp }]);
+  assert.deepEqual(m.lines, ['EnterEC(10, 2, True)', 'Dilate(True)', 'WaitForSeconds(13)', 'Dilate(False)']);
+  assert.equal(m.stop.why, 'supernova'); assert.equal(m.steps, 2);
+  assert.equal(S.pathMacro(late, [{ ...ec, rp: rp.map((v, i) => v + i) }]).stop.why, 'rp', 'a new RP build is manual');
+  assert.equal(S.pathMacro(late, [{ ...ec, dpBuy: { buys: [{ du: 1, from: 0, n: 1 }] } }]).stop.why, 'du', 'DU purchases are manual');
+}
+console.log('Passed save parsing, simulator invariants, RP optimizer, Supernova plan, EP farming, animal, Lab, automation, AP, game speed, Dilation, Unity, Attacks, Minerals, Elements, Tarot, Plague, Singularity, Particles, IP planner, path planner and macro checks.');

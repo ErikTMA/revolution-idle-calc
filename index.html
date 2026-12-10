@@ -2242,6 +2242,32 @@ function renderPath() {
  if (!valid) { el('pathOut').replaceChildren(); return; }
  showPath(pathResult);
 }
+// The in-game macro for the start of the path: what it can run, where it stops and which block unlocks next
+function macroCard(steps) {
+ const p = imported.profile, m = RISim.pathMacro(p, steps), st = m.stop && steps[m.stop.step];
+ const achText = a => 'Achievement ' + a + ' (' + RISim.MACRO_ACH_HOW[a] + ')';
+ const why = !m.stop ? '' : m.stop.why === 'supernova' ? 'no macro block presses Supernova before Unity'
+  : m.stop.why === 'block' ? 'the ' + (m.stop.block === 'EnterEC' ? 'Enter Eternity Challenge' : 'Dilate') + ' block unlocks at ' + achText(m.stop.ach)
+  : m.stop.why === 'du' ? 'it buys Dilation Upgrades first, and no block buys those'
+  : 'it needs a different RP build, and no block sets RP';
+ const stopText = st ? 'Step ' + (m.stop.step + 1) + ' (' + stepTitle(st) + ') is manual: ' + why + '.' : '';
+ const own = m.own, have = Object.keys(own).filter(b => own[b]), next = Object.keys(own).filter(b => !own[b]);
+ const nextAch = [...new Set(next.map(b => RISim.MACRO_ACH[b]))].sort((a, b) => a - b);
+ const dil = RISim.dilationState(p);
+ const dtpNote = !own.Dilate ? (dil.treeUnlocked ? 'The first DTP costs ' + dpText(RISim.dtpCostL(dil.dtpBought || 0)) + ' DP.'
+  : 'The Dilation Tree, where DTP are bought, opens at 50 EC completions (you have ' + p.ecDone.reduce((a, b) => a + b, 0) + '); the first DTP then costs ' + dpText(RISim.dtpCostL(0)) + ' DP.') : '';
+ const blocks = [];
+ if (m.lines.length) {
+  const code = m.lines.join('\n');
+  const copy = h('button', null, 'Copy'); copy.type = 'button';
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(code); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select and copy'; } };
+  blocks.push(['Import in the Macro Builder · runs steps 1–' + m.steps + ', loop mode Once', h('div', null, h('pre', 'scroll', h('code', null, code)), copy)]);
+ }
+ return card({ badge: 'Macro', kind: m.lines.length ? 'ec' : 'no', title: m.lines.length ? 'In-game macro for the first ' + m.steps + ' step' + (m.steps > 1 ? 's' : '') : 'In-game macro: not possible for step 1 yet',
+  blocks, notes: [stopText, m.lines.length ? 'Set the RP build and auto-Eternity from the step cards first; the macro only enters challenges, dilates and waits.' : '',
+   'Blocks you have: Wait, If, Repeat, Infinite, Prestige, Promote, Respec' + (have.length ? ', ' + have.join(', ') : '') + '. The game\'s own automation already prestiges, infinites and eternates, so these add nothing to farming.',
+   nextAch.length ? 'Next blocks: ' + nextAch.map(a => next.filter(b => RISim.MACRO_ACH[b] === a).join('/') + ' at ' + achText(a)).join(' · ') + '. ' + dtpNote : ''] });
+}
 function showPath(r, busy) {
  const wrap = h('div');
  const steps = r.steps || [];
@@ -2253,6 +2279,8 @@ function showPath(r, busy) {
   wrap.append(h('div', 'psum', tile('Total time', timeText(r.total), steps.length + ' step' + (steps.length > 1 ? 's' : '')),
    tile('EP per second', rateText(r.endRateL), 'from ' + rateText(r.startRateL) + (r.endRateL > r.startRateL ? ', ' + factor(r.endRateL - r.startRateL) : '')),
    tile('Unity needs', scoreFmt(Math.floor(r.goalL * 100) / 100) + ' EP', r.done ? 'reached' : 'plan again from a fresh save to continue')));
+
+  wrap.append(macroCard(steps));
  }
  let prev = r.startRateL ?? -Infinity;
  const list = h('ol', 'ptl');

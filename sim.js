@@ -1182,6 +1182,38 @@ const PATH_CALLS = { pathEval, epPower, pathFarm };
 const syncCall = (fn, ...args) => Promise.resolve(PATH_CALLS[fn](...args));
 // `call(fn, ...args)` runs one of PATH_CALLS and returns a promise: the page passes a pool of workers so the options
 // of a step are simulated in parallel; Node and the single worker run them one after another.
+// In-game macros (the Macro Builder, opened by the first Eternity). Its import text ("revoscript") is one block per
+// line, Name(arg, ...), nested blocks indented with tabs, conditions as "WaitUntil (DP >= 1e12)" joined by && || ^.
+// Achievement number that unlocks each block (game code: MacroExtension.UnlockedAt + 1); blocks not listed are free
+// (If, Repeat, Wait, Infinite, Prestige, Promote, Respec ...) or bought with Souls (Go to Macro, Alert, Play Sound ...).
+// Nothing presses Supernova, buys Dilation Upgrades, Lab levels or RP: before Unity those stay manual.
+const MACRO_ACH = { EnterIC: 74, ExitIC: 74, BreakInfinity: 76, Eternate: 84, Dilate: 121, EnterEC: 170, ExitEC: 170, LoadDT: 177, DTU: 177 };
+const MACRO_ACH_HOW = { 74: '4 Eternities', 76: '8 Eternities', 84: '100 Eternities', 121: 'buy your first DTP', 170: 'Unity: clear the easy trial group', 177: 'own 50 DTP' };
+function macroBlocks(p) {
+  const has = n => p.achList ? p.achList.includes(n) : (p.achievements || 0) >= n;
+  return Object.fromEntries(Object.entries(MACRO_ACH).map(([b, a]) => [b, has(a)]));
+}
+// One macro for the start of a planned path: it runs the steps in order while each can be done by blocks the player
+// owns and needs no manual change (RP build, Dilation Upgrades). The first step that cannot is where it stops.
+function pathMacro(p, steps) {
+  const own = macroBlocks(p), lines = [], sec = t => Math.max(1, Math.ceil(t));
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+  let rp = p.rp, i = 0, stop = null;
+  for (; i < steps.length; i++) {
+    const st = steps[i];
+    const block = st.kind === 'ec' ? 'EnterEC' : st.kind === 'dilation' ? 'Dilate' : null;
+    if (st.kind === 'supernova') { stop = { why: 'supernova' }; break; }
+    if (block && !own[block]) { stop = { why: 'block', block, ach: MACRO_ACH[block] }; break; }
+    if (st.dpBuy && st.dpBuy.buys && st.dpBuy.buys.length) { stop = { why: 'du' }; break; }
+    if (st.rp && !same(st.rp, rp)) { stop = { why: 'rp' }; break; }
+    if (st.kind === 'ec') lines.push(`EnterEC(${st.ec}, ${st.difficulty}, True)`);
+    else if (st.kind === 'dilation') lines.push('Dilate(True)', `WaitForSeconds(${sec(st.time)})`, 'Dilate(False)');
+    else lines.push(`WaitForSeconds(${sec(st.time)})`);   // farming: auto-Eternity does the work meanwhile
+    rp = st.rp || rp;
+  }
+  if (stop) stop.step = i;
+  return { lines, steps: i, stop, own };
+}
 async function planPath(profile, settings = {}, opts = {}, onProgress, call = syncCall) {
   const maxSteps = opts.maxSteps || 8, horizon = opts.horizon || 6 * 3600, budget = opts.budget || 120;
   let q = { ...profile, ec: 0, rp: profile.rp.slice() }, total = 0;
@@ -3923,7 +3955,7 @@ const api = { spendDPFor, planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, I
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,
   SUITS, SUIT_RES, SUIT_ELEM, CARD_NAMES, ARCANA, CARD_E2, CARD_USE, ARC_USE, REG_REWARD, ARCAN_REWARD, CHAL_GOAL, CHAL_METRIC, CHAL_RARITY, ART_MAX, ART_TH, ART_NAMES, ART_USE, UPG_N, UPG_INFO, DEVIL_DEBUFFS, TM0,
-  elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, planPath, passTime, epPower, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
+  elementsFromSave, elemNodes, elemHooks, elemCore, elementState, elemTimes, planElements, simulateElements, elementsReport, elemAvail, ELEMENTS, ELEM_PREV, ELEM_COSTL, ELEM_INFO, ELEM_LAST, mineralsFromSave, mineralState, mineralCore, mineralIncomeL, simulateMinerals, planMinerals, prestigePlan, mineralsReport, minUpgCostL, minUpgEffect, polCostL, polishEffect, specialEffects, mergeNextExp, MIN_UPG, MIN_UPG_INFO, MIN_UPG_MAX, MIN_LOGT, POLISH, POLISH_INFO, SPECIALS, simulateAttacks, planAttacks, attackHPL, attackGoldL, relicCostL, relicEffects, attacksFromSave, RELIC_DATA, RELIC_NAMES, RELIC_USE, planPlanets, unityLayer, unityFromSave, statValueL, unityBonusesL, ZODIAC_STATS, PLANET_STATS, PLANETS, SIGNS, RARITIES, PLANET_BONUS, signSeason, signStats, ETR_MIL, ANIMAL_MIL, EC_MIL, planTree, TREE_NODES, TREE_INFO, treeOpen, measureDil, farmNow, planDU, duAffordable, decideNext, duCostL, dtpCostL, dilationState, dpIncomeL, planDilation, DU_INFO, planAP, AUTO_SPACE, tuneAutomation, lpRateL, labCostL, rpCostL, bestLabPurchase, timeToNextRP, labProject, ANIMALS, animalUnlocked, apCostL, apAffordable, apStatus, adviseAnimals, simulate, simulateSupernovas, planSupernovas, nextSteps, planPath, pathMacro, macroBlocks, MACRO_ACH, MACRO_ACH_HOW, passTime, epPower, farmEP, epGainL, supernovaReqL, derive, objective, optimizeRP, activeRP, profileFromSave, settingsFromSave, bigL, animalId, DEFAULT_SETTINGS, EC_GOAL, EC_PENALTY, EC_REWARD, lAdd, lSub };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.RISim = api;
 // Web Worker protocol: {id, profile, settings} -> {id, result} (and {id, progress})
