@@ -1145,7 +1145,7 @@ function pathEval(q, c, pow, settings, budget) {
     const d = planDilation(q, settings, 600);
     // only when it at least doubles DP income (the DP pays off later, when it is spent)
     if (!d.improves || (d.dpNowL > NEG && (d.exit ? d.exit.dpL : d.dpAfterL) - d.dpNowL < LOG2)) return null;
-    time = d.exit ? d.exit.time : d.time; rp = d.rp; dpBuy = { dpFrom: d.dpNowL, dpTo: d.exit ? d.exit.dpL : d.dpAfterL };
+    time = d.exit ? d.exit.time : d.time; rp = d.rp; dpBuy = { dpFrom: d.dpNowL, dpTo: d.exit ? d.exit.dpL : d.dpAfterL, scoreL: d.exit ? d.exit.scoreL : d.peakL };
     after = { ...q, dil: { ...q.dil, maxScoreL: d.exit ? d.exit.scoreL : d.peakL } };
   } else {
     const gp = c.kind === 'ec' ? { ...q, ec: c.ec, difficulty: c.difficulty } : { ...q, ec: 0, target: 'supernova' };

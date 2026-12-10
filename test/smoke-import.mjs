@@ -113,6 +113,7 @@ await page.selectOption('#dilCap', '60');
 await page.click('#dilPlan');
 await page.waitForFunction(() => /Best Dilated run/.test(document.getElementById('dilOut').textContent), null, { timeout: 240000 });
 console.log('   ', (await text('#dilOut')).slice(0, 200));
+{ const t = await text('#dilOut'); check(!/then leave/.test(t) || /Leave at Score \d\.\d\de[\d,]+/.test(t), 'Dilated run shows the Score to leave at in game format'); }
 await page.click('#duPlan');
 await page.waitForFunction(() => /does not buy|Buy \d+ levels|None of the upgrades/.test(document.getElementById('duOut').textContent), null, { timeout: 120000 });
 check(/does not buy any Dilation Upgrade/.test(await text('#duOut')), 'DP spending plan for a save without DP');

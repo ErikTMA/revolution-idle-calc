@@ -1229,6 +1229,9 @@ el('apUse').onclick = () => {
 // ---------------------------------------------------------------- dilation
 // log10 value → readable number: plain below a million (4 significant digits), e-notation above
 const numText = l => l === -Infinity ? '0' : l < 6 ? format(Number((10 ** l).toPrecision(4))) : 'e' + format(Math.floor(l * 100) / 100);
+// Score as the game writes it (Dilation Stats): 5.74e40,338
+const gameNum = l => { if (!(l >= 6)) return numText(l); let e = Math.floor(l), m = Math.floor(10 ** (l - e) * 100) / 100; if (m >= 10) { m = 1; e++; }
+ return m.toFixed(2) + 'e' + e.toLocaleString('en-US'); };
 const dpText = numText;
 function duEffectText(i, d) {
  const x = v => format(Math.round(v * 1000) / 1000);
@@ -1968,7 +1971,7 @@ function renderDil() {
  el('dilOut').replaceChildren(card({ hl: r.improves, badge: 'Dilated run', kind: r.improves ? 'dilation' : 'no', title: 'Best Dilated run', time: timeText(r.exit ? r.exit.time : r.time), timeSub: r.exit ? 'then leave' : 'full run',
   blocks: [['Build', rpChips(r.rp)]],
   notes: [r.improves ? (r.exit ? 'Staying the full ' + timeText(r.time) + ' adds less than 10% more DP income.' : '') : 'That is not above your banked best, so DP income stays the same. A Dilated run only pays once your build or Dilation Upgrades improve.'],
-  foot: [kv('Peak Score ', numText(r.peakL)), r.improves ? kv('DP income ', dpText(r.dpNowL) + ' → ' + dpText(r.exit ? r.exit.dpL : r.dpAfterL)) : kv('DP income ', dpText(r.dpNowL))] }));
+  foot: [r.exit ? kv('Leave at Score ', gameNum(r.exit.scoreL)) : '', kv('Peak Score ', numText(r.peakL)), r.improves ? kv('DP income ', dpText(r.dpNowL) + ' → ' + dpText(r.exit ? r.exit.dpL : r.dpAfterL)) : kv('DP income ', dpText(r.dpNowL))] }));
 }
 function renderTree() {
  const on = !!imported && !!imported.profile?.dil;
@@ -2112,7 +2115,7 @@ function nextActionText(n) {
 }
 function nextActionCore(n) {
  const a = n.action;
- if (a.kind === 'dilation') return 'Do next: a Dilated run with ' + buildText(a.dilation.rp) + (a.dilation.exit ? ', leaving after about ' + timeText(a.dilation.exit.time) : '') +
+ if (a.kind === 'dilation') return 'Do next: a Dilated run with ' + buildText(a.dilation.rp) + (a.dilation.exit ? ', leaving once Current max Score reaches ' + gameNum(a.dilation.exit.scoreL) + ' (about ' + timeText(a.dilation.exit.time) + ')' : '') +
   '. Enter when you would Eternity anyway. DP income goes from ' + dpText(a.dilation.dpNowL) + ' to ' + dpText(a.dilation.exit ? a.dilation.exit.dpL : a.dilation.dpAfterL) + ' per second.';
  if (a.kind === 'farm') {
   const f = a.farm;
@@ -2213,7 +2216,7 @@ function pathStepCard(st, prevRateL) {
   card.append(h('div', 'pblock', h('span', null, 'First buy · ' + dpText(st.dpBuy.costL) + ' DP'), h('div', 'chips', ...chips)));
  }
  if (st.kind === 'dilation') {
-  card.append(h('div', 'pblock', h('span', null, 'Build · leave after ' + timeText(st.time)), rpChips(st.rp)));
+  card.append(h('div', 'pblock', h('span', null, 'Build · leave at Score ' + gameNum(st.dpBuy.scoreL) + ' (about ' + timeText(st.time) + ')'), rpChips(st.rp)));
   card.append(h('div', 'pfoot', h('span', null, 'DP income ', h('b', null, (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' → ' + dpText(st.dpBuy.dpTo)), ' per second, spent in the next steps')));
  } else card.append(h('div', 'pblock', h('span', null, 'Build'), rpChips(st.rp)));
  if (st.kind === 'farm' && st.eternity) { const [label, node] = autoEtBlock(st.eternity.time, st.eternity.epL - 1); card.append(h('div', 'pblock', h('span', null, label), node)); }
@@ -2348,7 +2351,7 @@ function nextView(n) {
  if (a.kind === 'dilation') {
   const d = a.dilation;
   rec = card({ hl: true, badge: 'Do next', kind: 'dilation', title: 'Dilated run', time: timeText(d.exit ? d.exit.time : d.time), timeSub: 'then leave', blocks: [...blocks, ['Build', rpChips(d.rp)]],
-   notes: ['Enter when you would Eternity anyway.'], foot: [kv('DP income ', dpText(d.dpNowL) + ' → ' + dpText(d.exit ? d.exit.dpL : d.dpAfterL)), 'per second'] });
+   notes: ['Enter when you would Eternity anyway. Leave when Current max Score (Dilation Stats) reaches ' + gameNum(d.exit ? d.exit.scoreL : d.peakL) + '.'], foot: [kv('DP income ', dpText(d.dpNowL) + ' → ' + dpText(d.exit ? d.exit.dpL : d.dpAfterL)), 'per second'] });
  } else if (a.kind === 'farm') {
   const f = a.farm;
   rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '', blocks: f ? [['Build', rpChips(imported.profile.rp)], autoEtBlock(f.time, f.epL - 1)] : [],
