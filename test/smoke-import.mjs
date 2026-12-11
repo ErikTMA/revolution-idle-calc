@@ -33,6 +33,7 @@ await page.waitForFunction(() => document.querySelector('#pathOut .psum') && doc
 console.log('   ', (await text('#pathOut')).slice(0, 300));
 check(/Total time/.test(await text('#pathOut .psum')) && /Build/.test(await text('#pathOut .pstep')) && /Simulated/.test(await text('#pathStatus')), 'fastest path plans a step as a card');
 check(/In-game macro/.test(await text('#pathOut')) && /Achievement 1(21|70)/.test(await text('#pathOut')), 'fastest path shows the in-game macro card');
+check(/A clear takes you out of the challenge/.test(await text('#pathOut')) || !/Challenge/.test(await text('#pathOut')), 'path EC steps warn about the next difficulty');
 await page.click('#nextOut .pcard.hl button');
 check(await page.locator('#panel-challenges').isVisible() && (await page.inputValue('#ec')) === '6', 'Open jumps to the challenge');
 check(/Simulated/.test(await text('#status')), 'recommended build shown as Simulated');

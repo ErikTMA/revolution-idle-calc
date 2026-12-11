@@ -2207,6 +2207,8 @@ function autoEtBlock(time, targetL) {
  return ['Auto-Eternity · ends each Eternity at about ' + timeText(time), h('div', null,
   chipsOf([['EP gain ≥ ' + scoreFmt(Math.floor(targetL * 100) / 100), 'EP target'], ['Wait 1 s', 'time wait']]), h('div', 'pfoot', h('span', null, yours)))];
 }
+// After a clear the game leaves the challenge by itself and selects the next difficulty; entering again starts that one.
+const ecAfterText = (ec, d) => 'A clear takes you out of the challenge by itself' + (d < 5 ? ', and the game sets EC' + ec + ' to D' + (d + 1) + '. Do not enter D' + (d + 1) + ' until a step lists it.' : '.');
 function pathStepCard(st, prevRateL) {
  const head = h('div', 'phead', h('span', 'badge b-' + st.kind, KIND_LABEL[st.kind]), h('span', 'ptitle', stepTitle(st)),
   h('span', 'ptime', timeText(st.time), h('small', null, 'done at ' + timeText(st.total))));
@@ -2219,6 +2221,7 @@ function pathStepCard(st, prevRateL) {
   card.append(h('div', 'pblock', h('span', null, 'Build · leave at Score ' + gameNum(st.dpBuy.scoreL) + ' (about ' + timeText(st.time) + ')'), rpChips(st.rp)));
   card.append(h('div', 'pfoot', h('span', null, 'DP income ', h('b', null, (st.dpBuy.dpFrom > -Infinity ? dpText(st.dpBuy.dpFrom) : '0') + ' → ' + dpText(st.dpBuy.dpTo)), ' per second, spent in the next steps')));
  } else card.append(h('div', 'pblock', h('span', null, 'Build'), rpChips(st.rp)));
+ if (st.kind === 'ec') card.append(h('div', 'pfoot', h('span', null, ecAfterText(st.ec, st.difficulty))));
  if (st.kind === 'farm' && st.eternity) { const [label, node] = autoEtBlock(st.eternity.time, st.eternity.epL - 1); card.append(h('div', 'pblock', h('span', null, label), node)); }
  const foot = h('div', 'pfoot');
  if (st.kind === 'farm') {
@@ -2360,6 +2363,7 @@ function nextView(n) {
  } else {
   const p = a.pick, w = p.without;
   rec = card({ hl: true, badge: 'Do next', kind: p.kind, title: stepTitle(p), time: timeText(p.time), blocks: [...blocks, ['Build', p.kind === 'ec' && p.ec === 7 ? chipsOf(['Lab RP has no effect in EC7']) : rpChips(p.rp)]],
+   notes: [p.kind === 'ec' ? ecAfterText(p.ec, p.difficulty) : ''],
    foot: [n.dpBuy && w ? kv('Without those upgrades: ', w.reached ? timeText(w.time) : 'does not clear') : null],
    buttons: [Object.assign(h('button', null, 'Open'), { type: 'button', onclick: () => openCandidate(p) })] });
  }
