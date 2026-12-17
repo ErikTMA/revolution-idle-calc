@@ -56,7 +56,9 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <section aria-labelledby="pathTitle">
 <div class="row spread"><h2 id="pathTitle">Fastest path</h2><span id="pathStatus" class="status"></span></div>
 <p id="pathInfo">Import your save on the Save tab first.</p>
-<details id="pathHow" hidden><summary>How the path is planned</summary><p>Every step simulates each unlocked Eternity Challenge at its next difficulty, the next Supernova and a Dilated run. Each gets its fastest RP build and the Dilation Upgrades that speed it up most. Then the step's time passes: DP income, Lab Points turn into RP, and the EP from the runs buys Lab levels. The option that raises your EP per second most for the time it takes comes next. When two completions are both possible, both orders are simulated and the faster one is kept. When nothing clears, farming spends DP on the upgrades that raise EP per second. Import a fresh save every step or two; the real game drifts from the simulation.</p></details>
+<details id="pathHow" hidden><summary>How the path is planned</summary>
+<p>Every step simulates each unlocked Eternity Challenge at its next difficulty, the next Supernova and a Dilated run. Each gets its fastest RP build and the Dilation Upgrades that speed it up most. The planner tracks DP income, converts Lab Points to RP and spends EP on Lab levels. It compares EP per second in ordinary Eternities up to 24 hours long and picks the largest gain for the time spent. When two completions are both possible, it tries both orders and keeps the faster one.</p>
+<p>When nothing clears, the planner spends DP on upgrades that raise EP per second. It aims to farm until the next RP, with a minimum of 30 minutes and a check for new options after at most 4 hours. Without an active Lab it plans for 1 hour. If the recommended Eternity takes longer, the step lasts one full Eternity. You can import a fresh save and check for clears during a long run without ending it.</p></details>
 <div class="row"><label class="inline">Steps <select id="pathSteps"><option value="3">3</option><option value="6" selected>6</option><option value="10">10</option></select></label><button class="primary" type="button" id="planPath">Plan my path</button></div>
 <div id="pathOut" role="status"></div>
 </section>
@@ -154,7 +156,7 @@ main{max-width:1080px;padding:48px 24px;margin:auto}h1{font-size:clamp(2rem,5vw,
 <section aria-labelledby="farmTitle">
 <div class="row spread"><h2 id="farmTitle">EP farming</h2><span id="farmStatus" class="status"></span></div>
 <p id="farmInfo">Import your save on the Save tab first.</p>
-<div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300" selected>5 minutes</option><option value="1800">30 minutes</option><option value="7200">2 hours</option></select></label></div>
+<div class="form"><label>Longest Eternity to consider<select id="farmCap"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option><option value="7200">2 hours</option></select></label></div>
 <div class="row" style="margin-top:12px"><button class="primary" type="button" id="farmBest">Find fastest EP build</button></div>
 <div id="farmOut" role="status"></div>
 <div class="scroll"><table class="num" id="farmTableWrap" hidden><thead><tr><th>Eternity length</th><th>EP per Eternity</th><th>EP per second</th><th>Your build, EP per second</th></tr></thead><tbody id="farmTable"></tbody></table></div>
@@ -912,14 +914,17 @@ el('snCurrent').onclick = () => withBusy(async () => {
 });
 
 // ---------------------------------------------------------------- EP farming
-const farmKey = () => imported ? 'farm/' + imported.at + '/' + settings().rp + '/' + el('farmCap').value : null;
+const longFarmCaps = [4 * 3600, 6 * 3600, 12 * 3600, RISim.EP_HORIZON];
+for (const cap of longFarmCaps) el('farmCap').add(new Option(cap / 3600 + ' hours', String(cap)));
+el('farmCap').value = String(RISim.EP_HORIZON);
+const farmKey = (cap = el('farmCap').value) => imported ? 'farm-v2/' + imported.at + '/' + settings().rp + '/' + cap : null;
 const perHour = sec => format(Math.round(3600 / sec * 10) / 10);
 function renderFarm() {
  const on = !!imported;
  el('farmBest').disabled = !on || simBusy;
  if (!on) { setInfo('farmInfo', 'Import your save on the Save tab first. This finds the RP build and Eternity length that earn the most EP per second in ordinary Eternities.'); setText('farmStatus', ''); return; }
  setInfo('farmInfo', 'The RP build and Eternity length that earn the most EP per second.', 'Simulates ordinary Eternities with your progression and automation, at ' + format(settings().rp) +
-  ' RP, and finds the RP build and Eternity length with the most EP per second, within the length you choose. EP per Eternity grows with the IP you hold, mostly in the first minute or two. Ranges show how much a run of that length varies with Infinity timing; real runs vary just as much. Eternities longer than a few minutes are not yet confirmed: real run histories show EP levelling off after a few minutes, while the simulator keeps it growing slowly, so treat the long rows as optimistic.');
+  ' RP, and finds the RP build and Eternity length with the most EP per second, within the length you choose. EP per second can peak early or keep rising for hours. Ranges show how much the simulated result varies with Infinity timing. If the longest run wins, longer runs may still improve. Check the estimate against your in-game EP before changing automation.');
  if (simBusy) return;
  const r = data[farmKey()]?.farm;
  setText('farmStatus', r ? 'Simulated' : '');
@@ -928,7 +933,10 @@ function renderFarm() {
  const rng = (lo, hi) => Math.abs(hi - lo) < .05 ? scoreFmt(Math.floor(lo * 10) / 10) : scoreFmt(Math.floor(lo * 10) / 10) + ' to ' + scoreFmt(Math.floor(hi * 10) / 10);
  const lenText = t => t >= 3600 ? t / 3600 + ' h' : t >= 60 ? t / 60 + ' min' : t + ' s';
  const nodes = [], cur = null;
- if (r.bestCurve) {
+ if (!b.time) {
+  el('farmTableWrap').hidden = true;
+  nodes.push(h('p', null, 'No build reached an Eternity within the selected time. Try a longer limit or gain more RP.'));
+ } else if (r.pick) {
   const pk = r.pick;
   nodes.push(tiles([['Best EP per second', rng(pk.rateLo, pk.rateHi), 'at about ' + lenText(pk.time) + ' per Eternity'], ['EP per Eternity', rng(pk.epLo, pk.epHi), 'at that length'], cur]));
   nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: lenText(pk.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)], autoEtBlock(pk.time, pk.epLo)],
@@ -943,7 +951,7 @@ function renderFarm() {
  } else {
   el('farmTableWrap').hidden = true;
   nodes.push(tiles([['Best EP per second', scoreFmt(Math.floor(b.rateL * 100) / 100), 'Eternities of about ' + timeText(b.time)], ['EP per Eternity', scoreFmt(Math.floor(b.epL * 100) / 100), ''], cur]));
-  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: timeText(b.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)], autoEtBlock(b.time, b.epL - 1)], notes: ['Run it again for the range by run length.'] }));
+  nodes.push(card({ hl: true, badge: 'Farm EP', kind: 'farm', title: 'Best build', time: timeText(b.time), timeSub: 'per Eternity', blocks: [['RP', rpChips(b.rp)], autoEtBlock(b.time, b.epL - 1)], notes: ['No sampled run length reached an Eternity. This estimate uses the best single simulation.'] }));
  }
  if (c) nodes.push(card({ badge: 'Yours', title: 'Your current setup', time: scoreFmt(Math.floor(c.rateL * 100) / 100), timeSub: 'EP per second', muted: true, blocks: [['RP', rpChips(c.rp)]],
   foot: [kv('Eternities of about ', timeText(c.time)), c.atWait ? kv('Auto-Eternity at ', scoreFmt(Math.floor(c.minEPL)) + ' EP') : kv('Ended at its own best length', ''),
@@ -967,6 +975,7 @@ function goalOptions() {
  out.push({ key: 'sn', label: 'Supernova ' + (p.supernova + 1), goal: { kind: 'supernova' } });
  out.push({ key: 'farm60', label: 'EP farming, Eternities up to 1 minute', goal: { kind: 'farm', cap: 60 } });
  out.push({ key: 'farm7200', label: 'EP farming, Eternities up to 2 hours', goal: { kind: 'farm', cap: 7200 } });
+ out.push({ key: 'farm' + RISim.EP_HORIZON, label: 'EP farming, Eternities up to ' + timeText(RISim.EP_HORIZON), goal: { kind: 'farm', cap: RISim.EP_HORIZON } });
  return out;
 }
 function goalText(x) {
@@ -1052,9 +1061,9 @@ el('animalAdvise').onclick = () => withBusy(async () => {
 // ---------------------------------------------------------------- laboratory
 function farmRates() {
  const out = [];
- for (const cap of [60, 7200, 300, 1800, 10]) {
-  const r = data['farm/' + imported.at + '/' + settings().rp + '/' + cap]?.farm;
-  if (r) out.push({ cap, best: r.best, current: r.current });
+ for (const cap of [...longFarmCaps].reverse().concat([60, 7200, 300, 1800, 10])) {
+  const r = data[farmKey(cap)]?.farm;
+  if (r?.best.time) out.push({ cap, best: r.best, current: r.current });
  }
  return out;
 }
@@ -2084,7 +2093,8 @@ for (const g of Object.keys(groups)) el('grp-' + g).onclick = () => showTab(last
 if (typeof addEventListener !== 'undefined') addEventListener('hashchange', () => showTab(location.hash.slice(1), false));
 
 // ---------------------------------------------------------------- next step finder
-const nextKey = 'revolution-idle-next-v1';
+const nextKey = 'revolution-idle-next-v2';
+const noFarmText = 'Nothing clears and your setup does not reach an Eternity within ' + timeText(RISim.EP_HORIZON) + '. Gain RP, animals or Lab levels first.';
 let nextResult = null;
 try { nextResult = JSON.parse(localStorage.getItem(nextKey)); } catch {}
 function buildText(rp) {
@@ -2119,7 +2129,7 @@ function nextActionCore(n) {
   '. Enter when you would Eternity anyway. DP income goes from ' + dpText(a.dilation.dpNowL) + ' to ' + dpText(a.dilation.exit ? a.dilation.exit.dpL : a.dilation.dpAfterL) + ' per second.';
  if (a.kind === 'farm') {
   const f = a.farm;
-  if (!f) return 'Nothing clears and your setup does not reach an Eternity in 10 minutes. Gain RP, animals or Lab levels first.';
+  if (!f) return noFarmText;
   return 'Do next: farm EP with your current setup (' + scoreFmt(Math.floor(f.rateL * 100) / 100) + ' EP per second, Eternities of about ' + timeText(f.time) + '). Nothing clears yet' +
    (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.';
  }
@@ -2144,7 +2154,7 @@ function duGainText(o) {
  return parts.length ? parts.join(', ') : 'no measurable effect';
 }
 // ---------------------------------------------------------------- fastest path
-const pathKey = 'revolution-idle-path-v1';
+const pathKey = 'revolution-idle-path-v2';
 let pathResult = null;
 try { pathResult = JSON.parse(localStorage.getItem(pathKey)); } catch {}
 const rateText = l => scoreFmt(Math.floor(l * 100) / 100);
@@ -2200,12 +2210,16 @@ function stepTitle(st) {
 }
 // Auto-Eternity recommendation for a farming build: the game ends an Eternity once BOTH the wait (real seconds) has passed
 // and the EP gain reached the target. The EP target sits a little under the simulated EP per Eternity, so slower runs
-// (Infinity timing varies) still end near the best length; the wait stays at 1 s so the EP target decides.
+// (Infinity timing varies) still end near the best length; the wait stays at 1 s so the EP target decides. From one hour
+// on the wait decides instead (see below).
 function autoEtBlock(time, targetL) {
- const s = imported.settings || {};
+ const s = imported.settings || {}, long = time >= 3600;
  const yours = s.autoEternity ? 'Yours now: EP gain ≥ ' + (s.eternityMinEPL > -Infinity ? scoreFmt(Math.floor(s.eternityMinEPL * 100) / 100) : '1') + ', wait ' + format(s.eternityWait || 0) + ' s' : 'Yours now: auto-Eternity is off';
  return ['Auto-Eternity · ends each Eternity at about ' + timeText(time), h('div', null,
-  chipsOf([['EP gain ≥ ' + scoreFmt(Math.floor(targetL * 100) / 100), 'EP target'], ['Wait 1 s', 'time wait']]), h('div', 'pfoot', h('span', null, yours)))];
+  // Long runs: the wait ends the Eternity; the EP target sits 5 orders lower so a slow run still ends (a target near the
+  // top of a long run may never be reached, and then the Eternity never ends).
+  long ? chipsOf([['Wait ' + format(Math.round(time)) + ' s', 'time wait'], ['EP gain ≥ ' + scoreFmt(Math.floor((targetL - 5) * 100) / 100), 'safety floor']])
+   : chipsOf([['EP gain ≥ ' + scoreFmt(Math.floor(targetL * 100) / 100), 'EP target'], ['Wait 1 s', 'time wait']]), h('div', 'pfoot', h('span', null, yours)))];
 }
 // After a clear the game leaves the challenge by itself and selects the next difficulty; entering again starts that one.
 const ecAfterText = (ec, d) => 'A clear takes you out of the challenge by itself' + (d < 5 ? ', and the game sets EC' + ec + ' to D' + (d + 1) + '. Do not enter D' + (d + 1) + ' until a step lists it.' : '.');
@@ -2225,6 +2239,7 @@ function pathStepCard(st, prevRateL) {
  if (st.kind === 'farm' && st.eternity) { const [label, node] = autoEtBlock(st.eternity.time, st.eternity.epL - 1); card.append(h('div', 'pblock', h('span', null, label), node)); }
  const foot = h('div', 'pfoot');
  if (st.kind === 'farm') {
+  if (st.eternity?.time > RISim.FARM_RECHECK) foot.append(h('span', null, 'Long run: import a save after ' + timeText(RISim.FARM_RECHECK) + ' to check for new clears, without ending this Eternity.'));
   const near = (st.others || []).filter(o => !o.reached && o.goalL).sort((a, b) => b.scoreL / b.goalL - a.scoreL / a.goalL)[0];
   foot.append(h('span', null, 'Nothing else clears within an hour' + (near ? ' · closest: ' + candName(near) + ' at ' + Math.round(100 * Math.min(1, near.scoreL / near.goalL)) + '%' : '')));
  }
@@ -2338,7 +2353,7 @@ function renderNext() {
  el('findNext').disabled = !on || simBusy;
  if (!on) { setInfo('nextInfo', 'Import your save on the Save tab first. The finder then simulates every challenge you can do next with your progression.'); setText('nextStatus', ''); el('nextOut').replaceChildren(); return; }
  setInfo('nextInfo', 'One step only: the best thing to do right now, and every challenge and Supernova side by side.', 'Checks every Eternity Challenge you have unlocked at its next difficulty, your next Supernova, a Dilated run (once Dilation is unlocked) and EP farming with your own setup. Each challenge gets its fastest RP build (at ' +
-  format(settings().rp) + ' RP) from simulated runs. Unspent Dilation Points go first into the Dilation Upgrades that speed up the best of these most, and every candidate is timed with them. The order: a clear within 10 minutes; otherwise a Dilated run if it at least doubles your Dilation Points per second; otherwise any clear; otherwise farm EP. Import a fresh save after each step.');
+  format(settings().rp) + ' RP) from simulated runs. Unspent Dilation Points go first into the Dilation Upgrades that speed up the best of these most, and every candidate is timed with them. A clear within 10 minutes takes priority. Next comes a Dilated run that at least doubles your DP income, then any other clear, then EP farming with Eternities up to ' + timeText(RISim.EP_HORIZON) + '. Import a fresh save after each step.');
  if (simBusy) return;
  const valid = nextResult && nextResult.importedAt === imported.at && nextResult.rp === settings().rp && nextResult.action;
  setText('nextStatus', valid ? 'Simulated' : '');
@@ -2357,8 +2372,9 @@ function nextView(n) {
    notes: ['Enter when you would Eternity anyway. Leave when Current max Score (Dilation Stats) reaches ' + gameNum(d.exit ? d.exit.scoreL : d.peakL) + '.'], foot: [kv('DP income ', dpText(d.dpNowL) + ' → ' + dpText(d.exit ? d.exit.dpL : d.dpAfterL)), 'per second'] });
  } else if (a.kind === 'farm') {
   const f = a.farm;
-  rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '', blocks: f ? [['Build', rpChips(imported.profile.rp)], autoEtBlock(f.time, f.epL - 1)] : [],
-   notes: [f ? 'Nothing clears yet' + (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.' : 'Nothing clears and your setup does not reach an Eternity in 10 minutes. Gain RP, animals or Lab levels first.'],
+  rec = card({ hl: true, badge: 'Do next', kind: 'farm', title: 'Farm EP', time: f ? timeText(f.time) : '–', timeSub: f ? 'per Eternity' : '',
+   blocks: f ? [['Build', rpChips(imported.profile.rp)], f.atWait ? ['Auto-Eternity', 'Keep your current EP target and wait time.'] : autoEtBlock(f.time, f.epL - 1)] : [],
+   notes: [f ? 'Nothing clears yet' + (n.dilation ? ' and a Dilated run would not double your DP income' : '') + '.' : noFarmText],
    foot: f ? [kv('EP/s ', scoreFmt(Math.floor(f.rateL * 100) / 100))] : [] });
  } else {
   const p = a.pick, w = p.without;

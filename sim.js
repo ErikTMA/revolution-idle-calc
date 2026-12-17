@@ -752,7 +752,7 @@ function simulate(profile, settings = {}, onProgress) {
   if (unsupported) return { reached: false, unsupported, c };
   while (r.t < s.maxTime) {
     // one game frame (60 fps) while things change fast; longer steps later in long runs
-    const dt = Math.min(5, Math.max(1 / s.fps, r.t / 600 / s.accuracy));
+    const dt = Math.min(farming ? s.maxTime - r.t : Infinity, 5, Math.max(1 / s.fps, r.t / 600 / s.accuracy));
     r.t += dt; r.timeInf += dt * c.gameSpeed;
     if (r.scoreL >= c.goalL) break;
     prestigeValues(r, c);
@@ -792,7 +792,8 @@ function simulate(profile, settings = {}, onProgress) {
         if (s.farmEnd && !farm.at && r.t >= s.farmEnd.wait && ep >= s.farmEnd.minEPL) farm.at = { rateL: rate, time: r.t, epL: ep };
         if (s.farmTimes) for (const ft of s.farmTimes) if (r.t >= ft && !(farm.points ||= {})[ft]) farm.points[ft] = { rateL: rate, time: r.t, epL: ep };
       }
-      if (farm.best && r.t > 3 * farm.best.time + 10) break;
+      // An explicit auto-Eternity wait or EP target can be much later than the peak.
+      if (s.farmEnd ? farm.at : farm.best && r.t > 3 * farm.best.time + 10) break;
     }
     while (nextSnap < s.checkpoints.length && r.t >= s.checkpoints[nextSnap]) { snaps.push(snapshot(r)); nextSnap++; }
     if (r.t >= nextTrace) {
@@ -1049,7 +1050,9 @@ function spendDPFor(profile, settings, target, onProgress, maxSteps = 24) {
   const gp = target.kind === 'ec' ? { ...profile, ec: target.ec, difficulty: target.difficulty } : { ...profile, ec: 0, target: 'supernova' };
   let runs = 0;
   const value = du => {
-    const r = simulate({ ...gp, dil: { ...gp.dil, du }, rp: target.rp }, settings);
+    // Match optimizeRP's clear window, including its one-hour default. A seven-day probe can
+    // otherwise spend minutes finding upgrades that still won't clear in the subsequent search.
+    const r = simulate({ ...gp, dil: { ...gp.dil, du }, rp: target.rp }, { maxTime: 3600, ...settings });
     if (onProgress && ++runs % 10 === 0) onProgress({ runs });
     return r.reached ? -r.time : r.scoreL - 1e12;   // any clear beats any non-clear; faster is better
   };
@@ -1095,24 +1098,32 @@ function levelsCostL(i, lv, n) { let t = NEG; for (let k = 1; k <= n; k++) t = l
 
 // ---------------------------------------------------------------- path planner
 // Chains steps toward the end of the Eternity stage (Unity needs 1.08e2466 EP, which only a strong enough Eternity can
-// give, so progress is measured as the best EP per second of a 10-minute Eternity). Every step compares the next
+// give, so progress is measured as the best EP per second over ordinary Eternities up to EP_HORIZON). Every step compares the next
 // difficulty of each unlocked Eternity Challenge, the next Supernova and a Dilated run. Each candidate gets its fastest
 // RP build and the Dilation Upgrades that speed it up most; then the step's time passes (DP income, Lab Points into RP,
 // EP from the runs into Lab levels) and the candidate is scored by EP-per-second gain per second spent. The best one is
 // applied and the next step starts from the new state.
 const UNITY_EPL = L(1.08) + 2466;
+const EP_HORIZON = 24 * 3600;
+const FARM_RECHECK = 4 * 3600;
 function epPower(q, settings, budget = 40) {
-  // warm start from the current build (new RP go to Common), so the measure only moves when the state changes
+  // Warm start from the previous winner. Also try new RP in EP Gain, which leaves Infinity
+  // timing intact even when adding them to Common makes a previously strong build worse.
   const rp = (q.rp || [0, 0, 0, 0, 0, 0]).slice(), extra = q.maximumRP - rp.reduce((a, b) => a + b, 0);
   if (extra > 0) rp[5] += extra;
-  const p = { ...q, ec: 0, target: 'ep', rp: extra >= 0 ? rp : q.rp }, s = { ...settings, maxTime: 600 };
+  const p = { ...q, ec: 0, target: 'ep', rp: extra >= 0 ? rp : q.rp }, s = { ...settings, maxTime: EP_HORIZON };
   const o = optimizeRP(p, s, budget);
-  const r = simulate({ ...p, rp: o.rp }, s);
-  const b = r.farm && r.farm.best;
+  const b = simulate({ ...p, rp: o.rp }, s).farm.best;
+  if (extra > 0) {
+    const keep = rp.slice();
+    keep[5] -= extra; keep[3] += extra;
+    const alt = simulate({ ...p, rp: keep }, s).farm.best;
+    if (alt && (!b || alt.rateL > b.rateL)) return { ...alt, rp: keep };
+  }
   return { rateL: b ? b.rateL : NEG, epL: b ? b.epL : NEG, time: b ? b.time : null, rp: o.rp };
 }
 // time passing: DP income from the banked Dilated Score, Lab Points into RP, EP into the best Lab levels, passive Eternities
-function passTime(q, secs, epRateL) {
+function passTime(q, secs, epRateL, eternityTime = 0) {
   const d = dilationState(q);
   const dil = { ...q.dil };
   const inc = dpIncomeL(d, d.maxScoreL);
@@ -1120,11 +1131,17 @@ function passTime(q, secs, epRateL) {
   let lab = q.lab, rp = q.maximumRP, labBuy = null;
   if (lab && lab.levels[0] > 0) {
     let epL = lab.epL ?? NEG;
-    if (epRateL > NEG) epL = lAdd(epL, epRateL + L(Math.max(secs, 1e-9)));
+    // Only completed farm runs pay EP. A day-long run cannot use its payout to earn
+    // Lab Points retroactively. For repeated runs approximate later income at the final levels.
+    const paid = eternityTime ? Math.floor(secs / eternityTime) * eternityTime : secs;
+    if (epRateL > NEG && paid > 0) epL = lAdd(epL, epRateL + L(paid));
     const b = bestLabPurchase(lab.levels, epL, q.supernova || 0, d);
     const levels = lab.levels.map((v, i) => v + b.add[i]);
     if (b.add.some(Boolean)) { epL = lSub(epL, b.costL); labBuy = b.add; }
-    let ptsL = lAdd(lab.ptsL ?? NEG, lpRateL(levels, q.supernova || 0, d) + L(Math.max(secs, 1e-9)));
+    const first = Math.min(eternityTime, secs);
+    let ptsL = lab.ptsL ?? NEG;
+    if (first > 0) ptsL = lAdd(ptsL, lpRateL(lab.levels, q.supernova || 0, d) + L(first));
+    if (secs > first) ptsL = lAdd(ptsL, lpRateL(levels, q.supernova || 0, d) + L(secs - first));
     while (ptsL >= rpCostL(rp)) { ptsL = lSub(ptsL, rpCostL(rp)); rp++; }
     lab = { ...lab, levels, ptsL, maxRP: rp, epL };
   }
@@ -1162,21 +1179,27 @@ function pathEval(q, c, pow, settings, budget) {
     after = c.kind === 'ec' ? { ...base, ecDone: base.ecDone.map((v, k) => k === c.ec - 1 ? c.difficulty : v), eternities: base.eternities + 1 }
       : { ...base, supernova: base.supernova + 1, eternities: base.eternities + 1 };
   }
-  const pt = passTime(after, time, pow.rateL);
+  // A short clear cannot fund Lab purchases at a rate that requires a much longer Eternity.
+  const rateL = pow.time > time ? simulate({ ...q, rp: pow.rp, ec: 0, target: 'ep' }, { ...settings, maxTime: time }).farm.best?.rateL ?? NEG : pow.rateL;
+  const pt = passTime({ ...after, rp: pow.rp }, time, rateL);
   const pw = epPower(pt.q, settings);
   const gain = pw.rateL - pow.rateL;
   return { ...c, reached: true, time, rp, dpBuy, without, gain, perHour: gain / time * 3600, q: pt.q, pow: pw, rpGained: pt.rpGained, labBuy: pt.labBuy };
 }
-// Farm step: spend DP on the upgrades that raise EP per second, farm until the next RP (at least 30 minutes).
+// Aim for the next RP (30 min minimum, one hour without a Lab), rechecking after at most
+// four hours unless the recommended Eternity itself takes longer. Always finish at least one.
 function pathFarm(q, pow, settings) {
-  const d = dilationState(q);
-  const dp = spendDPForPower(q, settings, pow.rp);
+  const dp = spendDPForPower(q, settings, pow);
   if (dp) q = dp.profile;
-  const wait = q.lab && q.lab.levels[0] > 0 ? Math.min(Math.max(timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)), 1800), 24 * 3600) : 3600;
-  const pt = passTime(q, wait, pow.rateL);
+  const farm = dp ? dp.farm : pow;
+  const d = dilationState(q);
+  const next = q.lab && q.lab.levels[0] > 0 ? timeToNextRP(q.lab.ptsL, q.maximumRP, lpRateL(q.lab.levels, q.supernova || 0, d)) : 3600;
+  const wait = Math.max(farm.time || 0, 1800, Math.min(next, FARM_RECHECK));
+  const pt = passTime({ ...q, rp: pow.rp }, wait, farm.rateL, farm.time || 0);
   const pw = epPower(pt.q, settings);
-  return { q: { ...pt.q, rp: pw.rp }, pow: pw, step: { kind: 'farm', time: wait, rp: pow.rp, eternity: pow.time ? { time: pow.time, epL: pow.epL } : null, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
-    dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null }, idle: pt.rpGained === 0 && !pt.labBuy && !dp };
+  return { q: { ...pt.q, rp: pw.rp }, pow: pw, step: { kind: 'farm', time: wait, rp: pow.rp, eternity: farm.time ? { time: farm.time, epL: farm.epL } : null, gain: pw.rateL - pow.rateL, rpGained: pt.rpGained, labBuy: pt.labBuy, rateL: pw.rateL,
+    dpBuy: dp ? { buys: dp.buys, costL: dp.costL, leftL: dp.leftL } : null },
+    idle: pt.rpGained === 0 && !pt.labBuy && !dp && !(next > wait && Number.isFinite(next)) && pt.q.eternities === q.eternities && !(pt.q.dil.dpL > d.dpL) };
 }
 const PATH_CALLS = { pathEval, epPower, pathFarm };
 const syncCall = (fn, ...args) => Promise.resolve(PATH_CALLS[fn](...args));
@@ -1244,8 +1267,8 @@ async function planPath(profile, settings = {}, opts = {}, onProgress, call = sy
       const dl = evals.find(e => e.kind === 'dilation' && e.reached);
       if (dl && !steps.some(st => st.kind === 'dilation' && st.total === total)) {
         total += dl.time;
-        steps.push({ ...strip(dl), total, rateL: pow.rateL, others: evals.filter(e => e !== dl).map(strip) });
-        q = dl.q; tell({}); continue;
+        steps.push({ ...strip(dl), total, rateL: dl.pow.rateL, others: evals.filter(e => e !== dl).map(strip) });
+        q = dl.q; pow = dl.pow; tell({}); continue;
       }
       tell({ phase: 'farm' });
       const f = await call('pathFarm', q, pow, settings);
@@ -1267,55 +1290,57 @@ async function planPath(profile, settings = {}, opts = {}, onProgress, call = sy
   return { steps, total, startRateL: start.rateL, endRateL: pow.rateL, goalL: UNITY_EPL, done: pow.epL >= UNITY_EPL };
 }
 const strip = e => { const { q, pow, ...rest } = e; return rest; };
-// Greedy DP spend for EP per second while farming (one simulated 10-minute Eternity per try, fixed RP build).
-function spendDPForPower(q, settings, rp) {
+// Greedy DP spend for EP per second at fixed RP. Keep the winning run for the target and Lab income.
+function spendDPForPower(q, settings, pow) {
   const dil = dilationState(q);
   if (!dil.unlocked || !(dil.dpL > NEG)) return null;
-  const s = { ...settings, maxTime: 600 };
-  const value = du => { const r = simulate({ ...q, ec: 0, target: 'ep', rp, dil: { ...q.dil, du } }, s); return r.farm && r.farm.best ? r.farm.best.rateL : NEG; };
-  let du = [...dil.du], dpL = dil.dpL, cur = value(du), spent = NEG;
+  const s = { ...settings, maxTime: EP_HORIZON };
+  const value = du => simulate({ ...q, ec: 0, target: 'ep', rp: pow.rp, dil: { ...q.dil, du } }, s).farm.best;
+  let du = [...dil.du], dpL = dil.dpL, cur = pow, spent = NEG;
   const bought = Array(9).fill(0);
   for (let step = 0; step < 60; step++) {
     let best = null;
-    for (let i = 0; i < 9; i++) {
+    // DU1, DU2 and DU9 affect Dilation or Lab income only.
+    for (let i = 2; i <= 7; i++) {
       const c = duCostL(i, du[i] + 1);
       if (c > dpL) continue;
       const d = [...du]; d[i]++;
-      const v = value(d), score = (v - cur) / 10 ** (c - dil.dpL);
-      if (v > cur + 1e-9 && (!best || score > best.score)) best = { i, c, v, score };
+      const v = value(d);
+      if (!v || v.rateL <= cur.rateL + 1e-9) continue;
+      const score = (v.rateL - cur.rateL) / 10 ** (c - dil.dpL);
+      if (!best || score > best.score) best = { i, c, v, score };
     }
     if (!best) break;
     du[best.i]++; bought[best.i]++; dpL = lSub(dpL, best.c); spent = lAdd(spent, best.c); cur = best.v;
   }
   if (!bought.some(Boolean)) return null;
-  return { profile: { ...q, dil: { ...q.dil, du, dpL } }, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
+  return { profile: { ...q, dil: { ...q.dil, du, dpL } }, farm: cur, buys: bought.map((n, i) => ({ du: i + 1, n, from: dil.du[i] })).filter(x => x.n), costL: spent, leftL: dpL };
 }
 // EP farming: the RP build and Eternity length with the most EP per second in ordinary Eternities, compared with the
 // player's current build ended at their auto-Eternity wait (or at its own best length when auto-Eternity is off).
 function farmEP(profile, settings = {}, onProgress) {
   const p = { ...profile, ec: 0, target: 'ep' };
-  const s = { maxTime: 7200, ...settings };
+  const s = { ...settings, maxTime: Math.min(settings.maxTime ?? EP_HORIZON, EP_HORIZON) };
   const best = optimizeRP(p, s, 300, q => onProgress && onProgress({ runs: q.runs, best: q.best }));
   const bestRun = simulate({ ...p, rp: best.rp }, s);
   let current = null;
   if (profile.rp.reduce((a, b) => a + b, 0) <= profile.maximumRP) {
-    const auto = settings.autoEternity;
-    const run = simulate(p, { ...s, farmEnd: auto ? { wait: settings.eternityWait || 0, minEPL: settings.eternityMinEPL ?? NEG } : undefined, maxTime: Math.max(s.maxTime, 600) });
-    current = run.farm && (auto && run.farm.at ? run.farm.at : run.farm.best) || null;
-    if (current) current = { ...current, rp: profile.rp, atWait: !!(auto && run.farm.at), minEPL: settings.eternityMinEPL };
+    current = farmNow(p, settings);
+    if (current) current = { ...current, rp: profile.rp, minEPL: settings.eternityMinEPL };
   }
   // EP per Eternity and per second at several run lengths. Infinity timing makes single runs noisy (real runs of the same
   // length differ several-fold), so each length is simulated at several frame rates and reported as a range.
-  const lengths = [10, 20, 30, 40, 60, 120, 300, 600, 1800, 3600, 7200].filter(t => t <= s.maxTime);
+  const lengths = [10, 20, 30, 40, 60, 120, 300, 600, 1800, 3600, 7200, 4 * 3600, 6 * 3600, 12 * 3600, EP_HORIZON].filter(t => t <= s.maxTime);
   const curve = rp => {
     const pts = {};
     for (const fps of [60, 100, 144, 240]) {
-      const r = simulate({ ...p, rp }, { ...s, fps, maxTime: s.maxTime + 1, stopOnStall: false, farmTimes: lengths });
+      const r = simulate({ ...p, rp }, { ...s, fps, stopOnStall: false, farmTimes: lengths });
       for (const t of lengths) { const q = r.farm.points?.[t]; if (q) (pts[t] ||= []).push(q); }
     }
     return lengths.filter(t => pts[t]).map(t => {
       const ep = pts[t].map(q => q.epL).sort((x, y) => x - y), rt = pts[t].map(q => q.rateL).sort((x, y) => x - y);
-      return { time: t, epLo: ep[0], epHi: ep[ep.length - 1], rateLo: rt[0], rateHi: rt[rt.length - 1], rateMid: (rt[1] + rt[rt.length - 2]) / 2 };
+      return { time: t, epLo: ep[0], epHi: ep[ep.length - 1], rateLo: rt[0], rateHi: rt[rt.length - 1],
+        rateMid: (rt[Math.floor((rt.length - 1) / 2)] + rt[Math.floor(rt.length / 2)]) / 2 };
     });
   };
   const bestCurve = curve(best.rp);
@@ -1761,9 +1786,10 @@ function planDilation(profile, settings = {}, cap = 60, onProgress) {
 // EP per second of the player's own build and auto-Eternity rule (one simulated ordinary Eternity)
 function farmNow(profile, settings = {}) {
   const auto = settings.autoEternity;
-  const run = simulate({ ...profile, ec: 0, target: 'ep' }, { ...settings, maxTime: 600,
+  const run = simulate({ ...profile, ec: 0, target: 'ep' }, { ...settings, maxTime: EP_HORIZON,
     farmEnd: auto ? { wait: settings.eternityWait || 0, minEPL: settings.eternityMinEPL ?? NEG } : undefined });
-  return run.farm && (auto && run.farm.at ? run.farm.at : run.farm.best) || null;
+  const point = run.farm.at || run.farm.best;
+  return point && { ...point, atWait: !!run.farm.at };
 }
 const withDU = (profile, i, add) => {
   const du = dilationState(profile).du.slice(); du[i] += add;
@@ -1860,7 +1886,8 @@ function decideNext(profile, settings, results, onProgress) {
   if (profile.lab && farm) {
     const lv = profile.lab.levels, costs = [0, 1, 2].map(i => labCostL(i, lv[i]));
     const costL = Math.min(...costs), i = costs.indexOf(costL), ep = profile.lab.epL ?? NEG;
-    labNext = { upgrade: i, costL, time: ep >= costL ? 0 : 10 ** (lSub(costL, ep) - farm.rateL) };
+    // EP arrives when the Eternity ends, even when its average rate would cover the price sooner.
+    labNext = { upgrade: i, costL, time: ep >= costL ? 0 : Math.max(farm.time, 10 ** (lSub(costL, ep) - farm.rateL)) };
   }
   let dilation = null, spend = null;
   if (dil.unlocked) {
@@ -1901,7 +1928,7 @@ function planPlanets(profile, settings = {}, onProgress, budget = 400) {
     if (!cache.has(key)) {
       // EP: the best EP per second over an ordinary Eternity (stable; an auto-Eternity cut-off makes single runs jumpy)
       const q = prof(pl), d = dilationState(q);
-      const f = simulate({ ...q, ec: 0, target: 'ep' }, { ...settings, maxTime: 600 }).farm;
+      const f = simulate({ ...q, ec: 0, target: 'ep' }, { ...settings, maxTime: EP_HORIZON }).farm;
       const dRun = d.unlocked ? simulate({ ...q, ec: 0, target: 'score', dilated: true }, { ...settings, maxTime: 60, stopOnStall: false }) : null;
       const m = { epL: f && f.best ? f.best.rateL : NEG, dpL: dRun ? dpIncomeL(d, Math.max(d.maxScoreL, dRun.scoreL)) : NEG,
         lpL: q.lab && q.lab.levels[0] ? lpRateL(q.lab.levels, q.supernova || 0, d) : NEG };
@@ -3950,7 +3977,7 @@ function particlesReport(profile, opts = {}, onProgress) {
 // EP farming runs are ranked by best EP per second (log10); runs that never reach an Eternity rank by IP reached.
 const objective = res => res.peak === 'ip' ? res.stats.IPL : res.farm ? (res.farm.best ? res.farm.best.rateL : res.stats.IPL - 1e6) : res.reached ? 1e15 - res.time : res.scoreL;
 
-const api = { spendDPFor, planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, IU_INFO, particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
+const api = { EP_HORIZON, FARM_RECHECK, spendDPFor, planIP, ipOptions, infinityFromSave, IU_COL, IU_ROW, IU_INFO, particlesFromSave, ptGrades, ptMods, ptCore, ptCostL, ptPBL, rankReqL, simulateParticles, planParticles, prestigeParticles, gradeTimes, particlesReport, ptScore, ptState,
   spawnedSC, etpPrice, sumETP, sparkCost, PT_NAMES, PT_UPG, PT_GRADES, PT_MS, PT_MS_INFO, PT_PREQ, PT0, SPARK_TYPES, SPARK_RAR, SPARK_USE, ET_NAME, ET_INFO, ET_COST, singularityFromSave, singCore, singMods, singLocal, singGrow, singReqL, singularityReport, singZodiacStat, singZodiacScore, singZodiacStats, rfpMaxAtomsPow, elemCostL,
   SG_TH, SG_READY, SG_MS, SG_MS_INFO, SG_MA, SG_MA_INFO, SG_MP_INFO, SG_TREE, SG_EFF, SG_BUFFS, SG_ZSTAT, SG0, plagueFromSave, plagueMods, plagueCore, plagueStatEffL, plagueVirus, plagueRewardL, simulatePlagueStage, simulateUniverse, plPeakWithin, erChances, erpNeedL, erPreview, plagueFarmL, plagueReport,
   PL_TYPES, PL_IMM, PL_POP, PL_REWARD, PL_STATS, PL_STAT_USE, ER_TYPES, ER_RAR, ER_UPG, ER_UPG_MAX, ER_UPG_WIKI, PM0, tarotFromSave, tarotCalc, tarotMods, tarotState, tarotUpg, tarotDrawEV, planTarot, tarotReport, tarotGsbL, logPowL, goldGain, goldMult, flushPlan, artState, artPartEff, artPartCostL, chanceOld, xLevel,

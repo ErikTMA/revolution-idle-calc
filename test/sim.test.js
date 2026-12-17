@@ -65,6 +65,30 @@ assert.ok(farm.current && farm.best.rateL >= farm.current.rateL - 1e-9);
 const capped = S.farmEP({ ...base, ec: 0 }, { maxTime: 10 });
 assert.ok(capped.best.time <= 11 && capped.best.rateL <= farm.best.rateL + 1e-9);
 assert.ok(farm.bestCurve.length >= 3 && farm.bestCurve.every(x => x.rateLo <= x.rateHi && x.epLo <= x.epHi) && farm.pick);
+{
+  const early = S.simulate({ ...base, ec: 0, target: 'ep' }, { maxTime: 600 }).farm.best;
+  assert.ok(early.time < 600);
+  assert.equal(S.farmNow(base).rateL, early.rateL, 'a short peak stays the same');
+  const delayed = S.farmNow(base, { autoEternity: true, eternityWait: 3600 });
+  assert.ok(delayed.atWait && delayed.time >= 3600, 'an explicit wait can outlast the peak');
+
+  // Zero spendable RP keeps the search small. Free levels and Supernova bonuses keep EP/s growing.
+  const long = { ...base, ec: 0, eternities: 10000, ecDone: Array(10).fill(5), animals: all, supernova: 30,
+    maximumRP: 0, rp: Array(6).fill(0), dil: { du: [0, 0, 60, 50, 50, 50, 0, 0, 0], dpL: 12, maxScoreL: 1e12 } };
+  const short = S.simulate({ ...long, target: 'ep' }, { maxTime: 600 }).farm.best;
+  const full = S.farmEP(long);
+  assert.ok(full.best.time > 600 && full.best.time <= S.EP_HORIZON && full.best.rateL > short.rateL);
+  assert.ok(full.pick.time > 7200 && full.bestCurve.at(-1).time === 24 * 3600);
+  // Give the Supernova too little time to clear. Only DU7 is affordable among the EP boosters.
+  S.planPath(long, { maxTime: .01 }, { maxSteps: 1 }).then(r => {
+    const [step] = r.steps;
+    assert.equal(step.kind, 'farm');
+    assert.equal(step.dpBuy.buys[0].du, 7);
+    assert.ok(step.eternity.time > 600 && step.time === step.eternity.time);
+    assert.ok(step.rateL > r.startRateL && step.eternity.epL > full.best.epL, 'target includes the DP purchase');
+    assert.equal(step.rateL, step.eternity.epL - Math.log10(step.eternity.time));
+  });
+}
 // animals
 assert.equal(S.ANIMALS.length, 81);
 assert.equal(S.ANIMALS.reduce((x, a) => x + a[2], 0), 1524);
@@ -589,6 +613,10 @@ assert.ok(ptR.plan.options.every((o, i, a) => i === 0 || a[i - 1].gain >= o.gain
   assert.ok(t.q.maximumRP > 10 && t.rpGained === t.q.maximumRP - 10, 'Lab Points became RP');
   assert.ok(t.q.dil.dpL > 0, 'DP income was banked');
   assert.ok(t.labBuy && t.labBuy.some(Boolean), 'EP bought Lab levels');
+  const single = S.passTime(q, 3600, 2, 3600);
+  const beforePayout = S.passTime({ ...q, lab: { ...q.lab, epL: -Infinity } }, 3600, -Infinity);
+  assert.deepEqual(single.labBuy, t.labBuy);
+  assert.equal(single.q.lab.ptsL, beforePayout.q.lab.ptsL, 'the first payout cannot boost earlier Lab income');
   S.planPath(b0, {}, { maxSteps: 2, budget: 10 }).then(r => {
     assert.ok(r.steps.length >= 1 && r.steps.every((st, i) => st.time > 0 && Math.abs(st.total - (i ? r.steps[i - 1].total : 0) - st.time) < 1e-6), 'step times add up');
     console.log('Passed path planner run.');
